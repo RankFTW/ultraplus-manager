@@ -8,7 +8,9 @@ variables:
 
 build:
   stage: build
-  image: choco:v2.6.0-windows-umm
+  image:
+    name: choco:v2.6.0-windows-umm
+    pull_policy: if-not-present
   tags:
     - windows
   before_script:
@@ -31,7 +33,9 @@ build:
 
 package_release:
   stage: package
-  image: choco:v2.6.0-windows-umm
+  image:
+    name: choco:v2.6.0-windows-umm
+    pull_policy: if-not-present
   tags:
     - windows
   dependencies:
@@ -48,7 +52,9 @@ package_release:
 
 package_dev:
   stage: package
-  image: choco:v2.6.0-windows-umm
+  image:
+    name: choco:v2.6.0-windows-umm
+    pull_policy: if-not-present
   tags:
     - windows
   dependencies:
