@@ -1,0 +1,5 @@
+{
+  "game_install_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\MGSDelta",
+  "executable_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\MGSDelta\\MGSDelta\\Binaries\\Win64\\MGSDelta-Win64-Shipping.exe",
+  "dlss_dll_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\MGSDelta\\Engine\\Plugins\\Marketplace\\nvidia\\DLSS\\Binaries\\ThirdParty\\Win64\\nvngx_dlss.dll"
+}

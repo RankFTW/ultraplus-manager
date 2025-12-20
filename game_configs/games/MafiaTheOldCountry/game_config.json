@@ -1,0 +1,16 @@
+{
+  "name": "MafiaTheOldCountry",
+  "full_name": "Mafia: The Old Country",
+  "version": "0.1.1_beta2",
+  "ue_game_path": "MafiaTheOldCountry",
+  "nexus_url": "",
+  "flags": {
+    "gamepass": false,
+    "no_console": false,
+    "no_ue4ss": false,
+    "no_pak": false,
+    "without_ue4ss": true
+  },
+  "custom_repak": null,
+  "ue4ss_version": null
+}

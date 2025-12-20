@@ -1,93 +1,142 @@
-# ultraplus-mod-manager-2
+# UltraPlus Mod Manager 2
 
+A Windows desktop application for managing UltraPlus graphics enhancement mods for Unreal Engine games. Built with WinUI 3 and .NET 8.
 
+## Project Overview
 
-## Getting started
+UltraPlus Mod Manager is a specialized tool that installs and manages graphics enhancement modifications for modern Unreal Engine games. It provides a unified interface for applying visual improvements, ray tracing enhancements, and performance optimizations across 60+ supported games.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Architecture
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+### Technology Stack
+- **Framework**: .NET 8 with WinUI 3
+- **UI**: XAML with MVVM pattern
+- **Target Platform**: Windows 10/11 (x64)
+- **Package Management**: Self-contained deployment
 
-## Add your files
+### Core Components
 
-* [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+#### Models (`src/Models/`)
+- `Game.cs` - Represents a game with installation status, paths, and UltraPlus mod state
+- `GameConfig.cs` - Configuration structure for game-specific settings
+- `ConfigSetting.cs` - Individual mod configuration parameters
+- `GameAddon.cs` - Additional mod components (paks, addons)
+- `ModVersion.cs` - Version tracking for mod updates
+
+#### Services (`src/Services/`)
+- `GameDetectionService.cs` - Automatically discovers installed games
+- `ModService.cs` - Handles mod installation/uninstallation via Python scripts
+- `ConfigService.cs` - Manages mod configuration files and settings
+- `GamePathService.cs` - Resolves game installation paths and mod directories
+- `S3ModService.cs` - Downloads mod files from cloud storage
+- `UpdateService.cs` - Handles application and mod updates
+
+#### ViewModels (`src/ViewModels/`)
+- `MainViewModel.cs` - Primary UI state management
+- `ConfigViewModel.cs` - Mod configuration interface
+- `SettingsViewModel.cs` - Application preferences
+
+### Game Configuration System
+
+Each supported game has a configuration structure in `game_configs/games/[GameName]/`:
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/ultra-plus/ultraplus-mod-manager-2.git
-git branch -M main
-git push -uf origin main
+GameName/
+├── game_config.json     # Game metadata and paths
+├── dev_config.json      # Development settings
+├── paks/               # Pre-built mod packages
+│   └── [ModName]/
+└── addons/             # Additional components
+    └── [AddonName]/
 ```
 
-## Integrate with your tools
+#### Game Config Schema
+```json
+{
+  "name": "GameName",
+  "full_name": "Display Name",
+  "ue_game_path": "UnrealEngineProjectName",
+  "nexus_url": "https://nexusmods.com/...",
+  "flags": {
+    "gamepass": false,
+    "no_pak": false,
+    "no_ue4ss": false
+  },
+  "exe_path": "relative/path/to/executable.exe",
+  "install_folder": "Steam Install Folder Name"
+}
+```
 
-* [Set up project integrations](https://gitlab.com/ultra-plus/ultraplus-mod-manager-2/-/settings/integrations)
+### Mod Installation Process
 
-## Collaborate with your team
+1. **Game Detection**: Scans Steam/GamePass libraries for supported games
+2. **Path Resolution**: Locates game installation and mod directories
+3. **Mod Download**: Fetches latest mod files from S3 storage
+4. **Installation**: 
+   - Copies `.pak` files to `[Game]/[UEProject]/Content/Paks/~mods/`
+   - Installs UE4SS (Unreal Engine 4 Scripting System) if needed
+   - Applies configuration files
+5. **Configuration**: Generates `UltraPlusConfig.ini` with user settings
 
-* [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+### Configuration Categories
 
-## Test and Deploy
+The mod system organizes settings into logical groups (defined in `UltraPlusSettings_UI.json`):
 
-Use the built-in continuous integration in GitLab.
+- **System & Display**: DLSS, Frame Generation, FOV, HDR
+- **Lighting & Illumination**: Lumen, dynamic lighting, ambient occlusion
+- **Reflections**: Screen-space and ray-traced reflections
+- **Visual Effects**: Post-processing, bloom, motion blur
+- **Ray Tracing**: RTGI, RTAO, RT shadows and reflections
+- **Level of Detail**: Draw distances, LOD bias, foliage quality
+- **Fog & Atmosphere**: Volumetric fog, cloud quality
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+### Supported Games
 
-***
+The application supports 60+ modern Unreal Engine games including:
+- S.T.A.L.K.E.R. 2: Heart of Chornobyl
+- Silent Hill 2 (2024)
+- Black Myth: Wukong
+- Hogwarts Legacy
+- Lies of P
+- Lords of the Fallen
+- And many more...
 
-# Editing this README
+Game support is defined in `gamedata.json` with search terms and metadata.
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+### Build System
 
-## Suggestions for a good README
+#### Python Scripts
+- `build_game_data.py` - Generates game database from configs
+- `update_version.py` - Updates version numbers across files
+- `extract_thumbnails.py` - Processes game thumbnail images
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+#### Build Process
+1. Version update via Python script
+2. Game data generation from individual configs
+3. .NET compilation with embedded resources
+4. Inno Setup installer creation
 
-## Name
-Choose a self-explaining name for your project.
+### File Structure Context
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+```
+ultraplus-mod-manager-2/
+├── src/                    # C# source code
+│   ├── Models/            # Data models
+│   ├── Services/          # Business logic
+│   ├── ViewModels/        # UI state management
+│   └── Views/             # XAML UI definitions
+├── game_configs/          # Per-game configuration
+│   └── games/            # Individual game configs
+├── Assets/               # UI resources
+│   ├── Icon/             # Application icons
+│   └── Thumbnails/       # Game artwork
+├── installer/            # Installation package data
+└── [Build Scripts]       # Python automation
+```
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+### Key Dependencies
+- Microsoft.WindowsAppSDK (WinUI 3)
+- System.Text.Json (Configuration parsing)
+- Microsoft.Win32.Registry (Game detection)
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+This architecture enables automated game detection, centralized mod management, and a consistent user experience across diverse Unreal Engine titles.

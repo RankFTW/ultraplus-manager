@@ -1,0 +1,16 @@
+{
+  "name": "Expedition33",
+  "full_name": "Clair Obscur: Expedition 33",
+  "version": "2.3.0",
+  "ue_game_path": "Sandfall",
+  "nexus_url": "https://www.nexusmods.com/clairobscurexpedition33/mods/175",
+  "flags": {
+    "gamepass": true,
+    "no_console": false,
+    "no_ue4ss": false,
+    "no_pak": false,
+    "extensions_v2": true
+  },
+  "custom_repak": null,
+  "ue4ss_version": ""
+}

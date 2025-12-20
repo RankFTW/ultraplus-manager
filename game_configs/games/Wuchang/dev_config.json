@@ -1,0 +1,8 @@
+{
+  "game_install_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Wuchang Fallen Feathers",
+  "executable_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Wuchang Fallen Feathers\\Project_Plague\\Binaries\\Win64\\Project_Plague-Win64-Shipping.exe",
+  "dlss_dll_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Wuchang Fallen Feathers\\Engine\\Plugins\\Runtime\\Nvidia\\DLSS\\Binaries\\ThirdParty\\Win64\\nvngx_dlss.dll",
+  "gamepass_install_path": "C:\\XboxGames\\WUCHANG- Fallen Feathers",
+  "gamepass_executable_path": "C:\\XboxGames\\WUCHANG- Fallen Feathers\\Content\\Project_Plague\\Binaries\\WinGDK\\Project_Plague-WinGDK-Shipping.exe",
+  "gamepass_dlss_dll_path": "C:\\XboxGames\\WUCHANG- Fallen Feathers\\Content\\Engine\\Plugins\\Runtime\\Nvidia\\DLSS\\Binaries\\ThirdParty\\Win64\\nvngx_dlss.dll"
+}

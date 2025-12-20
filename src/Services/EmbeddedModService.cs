@@ -1,0 +1,827 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Threading.Tasks;
+using UltraPlusModManager.Models;
+using Microsoft.UI.Xaml;
+
+namespace UltraPlusModManager.Services
+{
+    public class EmbeddedModService
+    {
+
+        public async Task<bool> InstallMod(Game game)
+        {
+            // Show install options dialog
+            var optionsDialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+            {
+                Title = "Install Ultra+ Mod",
+                Content = "Choose installation method:",
+                PrimaryButtonText = "Download Latest",
+                SecondaryButtonText = "Browse File",
+                CloseButtonText = "Cancel",
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+            
+            var result = await optionsDialog.ShowAsync();
+            if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.None) return false;
+            
+            if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+            {
+                return await InstallFromS3(game);
+            }
+            else
+            {
+                return await InstallFromFile(game);
+            }
+        }
+        
+        public async Task<bool> InstallFromS3(Game game)
+        {
+            try
+            {
+                var versionService = new ModVersionService();
+                var availableVersions = await versionService.GetLast5VersionsAsync(game.Name, game.Platform);
+                
+                if (!availableVersions.Any())
+                {
+                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                    {
+                        Title = "No Mods Available",
+                        Content = $"No Ultra+ mods found for {game.DisplayName} in the online repository.",
+                        CloseButtonText = "OK",
+                        XamlRoot = App.MainWindow.Content.XamlRoot
+                    };
+                    await dialog.ShowAsync();
+                    return false;
+                }
+                
+                var selectedMod = await ShowVersionSelectionDialog(game, availableVersions);
+                if (selectedMod == null) return false;
+                
+                var s3Service = new S3ModService();
+                var zipData = await s3Service.DownloadModAsync(selectedMod);
+                
+                return await InstallModFromData(game, zipData, selectedMod.Version);
+            }
+            catch (Exception ex)
+            {
+                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                {
+                    Title = "Download Failed",
+                    Content = $"Failed to download mod: {ex.Message}",
+                    CloseButtonText = "OK",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                await dialog.ShowAsync();
+                return false;
+            }
+        }
+        
+        public async Task<bool> InstallFromFile(Game game)
+        {
+            var tcs = new TaskCompletionSource<Windows.Storage.StorageFile>();
+            
+            App.MainWindow.DispatcherQueue.TryEnqueue(async () =>
+            {
+                try
+                {
+                    var picker = new Windows.Storage.Pickers.FileOpenPicker();
+                    picker.FileTypeFilter.Add(".zip");
+                    picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Downloads;
+                    
+                    var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
+                    WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+
+                    var file = await picker.PickSingleFileAsync();
+                    tcs.SetResult(file);
+                }
+                catch (Exception ex)
+                {
+                    tcs.SetException(ex);
+                }
+            });
+            
+            var file = await tcs.Task;
+            if (file == null) return false;
+            
+            System.Diagnostics.Debug.WriteLine($"File picked: {file.Name}");
+            
+            var hasGameName = file.Name.Contains(game.Name, StringComparison.OrdinalIgnoreCase);
+            var hasUltra = file.Name.Contains("Ultra", StringComparison.OrdinalIgnoreCase);
+            var hasGamePass = file.Name.Contains("gamepass", StringComparison.OrdinalIgnoreCase);
+            
+            if (!hasGameName || !hasUltra || (game.Platform == "GamePass" && !hasGamePass))
+            {
+                var requiredText = game.Platform == "GamePass" 
+                    ? $"'{game.Name}', 'Ultra', and 'gamepass'"
+                    : $"'{game.Name}' and 'Ultra'";
+                
+                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                {
+                    Title = "Invalid Mod File",
+                    Content = $"Selected file must contain {requiredText} in the filename.",
+                    CloseButtonText = "OK",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                await dialog.ShowAsync();
+                return false;
+            }
+            
+            System.Diagnostics.Debug.WriteLine("Reading file buffer...");
+            var buffer = await Windows.Storage.FileIO.ReadBufferAsync(file);
+            System.Diagnostics.Debug.WriteLine($"Buffer size: {buffer.Length}");
+            
+            var zipData = await Task.Run(() => {
+                var data = new byte[buffer.Length];
+                using (var dataReader = Windows.Storage.Streams.DataReader.FromBuffer(buffer))
+                {
+                    dataReader.ReadBytes(data);
+                }
+                return data;
+            });
+            
+            System.Diagnostics.Debug.WriteLine("Calling InstallModFromData...");
+            return await InstallModFromData(game, zipData, "Local File");
+        }
+        
+        private async Task<bool> InstallModFromData(Game game, byte[] zipData, string version)
+        {
+            try
+            {
+                System.Diagnostics.Debug.WriteLine("Starting InstallModFromData...");
+                
+                var result = await Task.Run(() => {
+                    System.Diagnostics.Debug.WriteLine("Extracting ZIP...");
+                    var modFiles = ExtractZipFiles(zipData);
+                    System.Diagnostics.Debug.WriteLine($"Extracted {modFiles.Count} files");
+                    
+                    var configPath = game.GetConfigPath();
+                    var hasExistingConfig = configPath != null && File.Exists(configPath);
+                    string backupContent = null;
+                    
+                    if (hasExistingConfig)
+                    {
+                        backupContent = File.ReadAllText(configPath);
+                    }
+                    
+                    System.Diagnostics.Debug.WriteLine("Installing files...");
+                    var success = InstallModFiles(game, modFiles, version);
+                    System.Diagnostics.Debug.WriteLine($"Install result: {success}");
+                    
+                    if (success)
+                    {
+                        var newConfigPath = game.GetConfigPath();
+                        if (newConfigPath != null && File.Exists(newConfigPath))
+                        {
+                            var defaultPath = newConfigPath.Replace(".ini", ".default");
+                            File.Copy(newConfigPath, defaultPath, true);
+                            
+                            if (hasExistingConfig)
+                            {
+                                var tempBackupPath = newConfigPath + ".temp";
+                                File.WriteAllText(tempBackupPath, backupContent);
+                                MergeConfigs(tempBackupPath, newConfigPath);
+                                File.Delete(tempBackupPath);
+                            }
+                        }
+                    }
+                    
+                    return success;
+                });
+                
+                System.Diagnostics.Debug.WriteLine("InstallModFromData complete");
+                return result;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"InstallModFromData error: {ex.Message}");
+                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                {
+                    Title = "Installation Failed",
+                    Content = ex.Message,
+                    CloseButtonText = "OK",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                await dialog.ShowAsync();
+                return false;
+            }
+        }
+
+        public async Task<bool> UpdateMod(Game game, bool mergeConfig = true)
+        {
+            return await InstallMod(game);
+        }
+        
+        public async Task<bool> CheckForModUpdate(Game game)
+        {
+            try
+            {
+                var versionService = new ModVersionService();
+                var availableVersions = await versionService.GetLast5VersionsAsync(game.Name, game.Platform);
+                
+                if (!availableVersions.Any()) return false;
+                
+                var latestMod = availableVersions.First();
+                var currentVersion = game.GetUltraPlusVersion();
+                
+                return !string.Equals(currentVersion, latestMod.Version, StringComparison.OrdinalIgnoreCase) && 
+                       currentVersion != "Unknown";
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public async Task<bool> UninstallMod(Game game)
+        {
+            var dataService = new DataPersistenceService();
+            var registry = dataService.LoadData<InstallRegistry>("install_registry.json");
+            
+            if (!registry.Installations.ContainsKey(game.Name))
+            {
+                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                {
+                    Title = "Cannot Uninstall",
+                    Content = "No installation data found for this game. Cannot safely uninstall.",
+                    CloseButtonText = "OK",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                await dialog.ShowAsync();
+                return false;
+            }
+            
+            var deleteAllDialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+            {
+                Title = "Uninstall Options",
+                Content = "Delete UE4SS files too or just Ultra+ components?",
+                PrimaryButtonText = "Just Ultra+",
+                SecondaryButtonText = "All + UE4SS",
+                CloseButtonText = "Cancel",
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+            
+            var result = await deleteAllDialog.ShowAsync();
+            if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.None) return false;
+            
+            try
+            {
+                var metadata = registry.Installations[game.Name];
+                
+                if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Secondary)
+                {
+                    // Delete all UE4SS
+                    var ue4ssPath = GamePathService.GetUE4SSPath(game);
+                    
+                    System.Diagnostics.Debug.WriteLine($"Attempting to delete UE4SS folder: {ue4ssPath}");
+                    if (ue4ssPath != null && Directory.Exists(ue4ssPath))
+                    {
+                        Directory.Delete(ue4ssPath, true);
+                        System.Diagnostics.Debug.WriteLine($"Deleted UE4SS folder: {ue4ssPath}");
+                    }
+                    
+                    // Delete all tracked files (including dwmapi.dll and PAK files)
+                    foreach (var filePath in metadata.InstalledFiles)
+                    {
+                        if (File.Exists(filePath))
+                        {
+                            File.Delete(filePath);
+                            System.Diagnostics.Debug.WriteLine($"Deleted file: {filePath}");
+                        }
+                    }
+                }
+                else
+                {
+                    // Delete only UltraPlusExtensions folder
+                    var ue4ssPath = GamePathService.GetUE4SSPath(game);
+                    var ultraPlusPath = ue4ssPath != null 
+                        ? Path.Combine(ue4ssPath, "Mods", "UltraPlusExtensions")
+                        : null;
+                    
+                    System.Diagnostics.Debug.WriteLine($"Attempting to delete UltraPlus folder: {ultraPlusPath}");
+                    if (ultraPlusPath != null && Directory.Exists(ultraPlusPath))
+                    {
+                        Directory.Delete(ultraPlusPath, true);
+                        System.Diagnostics.Debug.WriteLine($"Deleted UltraPlus folder: {ultraPlusPath}");
+                    }
+                        
+                    // Delete PAK files from tracked files
+                    foreach (var filePath in metadata.InstalledFiles)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Checking file: {filePath}, exists: {File.Exists(filePath)}");
+                        if (File.Exists(filePath) && (filePath.Contains("Content\\Paks") || filePath.Contains("Content/Paks")))
+                        {
+                            File.Delete(filePath);
+                            System.Diagnostics.Debug.WriteLine($"Deleted PAK file: {filePath}");
+                        }
+                    }
+                }
+                
+                // Remove from registry
+                registry.Installations.Remove(game.Name);
+                dataService.SaveData("install_registry.json", registry);
+                
+                return true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Uninstall failed: {ex.Message}");
+                throw new Exception($"Uninstallation failed: {ex.Message}");
+            }
+        }
+
+
+
+        private bool InstallModFiles(Game game, Dictionary<string, byte[]> modFiles, string version = "1.0")
+        {
+            var installedFiles = new List<string>();
+            try
+            {
+                var basePath = GamePathService.GetInstallPath(game);
+                
+                if (!Directory.Exists(basePath))
+                {
+                    throw new Exception($"Game directory not found: {basePath}");
+                }
+                
+                System.Diagnostics.Debug.WriteLine($"Installing to base path: {basePath}");
+                
+                if (!modFiles.Any())
+                {
+                    throw new Exception("No files found in the mod archive.");
+                }
+                
+                foreach (var file in modFiles)
+                {
+                    if (file.Key.EndsWith("/")) continue;
+                    
+                    var relativePath = file.Key;
+                    // Strip Windows/ prefix for Steam games with Windows folder structure
+                    if (game.Platform == "Steam" &&
+                        game.Config?.exe_path?.StartsWith("Windows/", StringComparison.OrdinalIgnoreCase) == true &&
+                        relativePath.StartsWith("Windows/", StringComparison.OrdinalIgnoreCase))
+                    {
+                        relativePath = relativePath.Substring(8); // Remove "Windows/"
+                    }
+                    
+                    var targetPath = Path.Combine(basePath, relativePath);
+                    System.Diagnostics.Debug.WriteLine($"Installing file: {targetPath}");
+                    
+                    try
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(targetPath));
+                        File.WriteAllBytes(targetPath, file.Value);
+                        installedFiles.Add(targetPath);
+                    }
+                    catch (Exception ex)
+                    {
+                        throw new Exception($"Failed to install file '{Path.GetFileName(targetPath)}': {ex.Message}");
+                    }
+                }
+                
+                if (!installedFiles.Any())
+                {
+                    throw new Exception("No files were installed from the mod archive.");
+                }
+                
+                // Save install metadata
+                SaveInstallMetadata(game, installedFiles, version);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                // Clean up any partially installed files
+                foreach (var filePath in installedFiles)
+                {
+                    try
+                    {
+                        if (File.Exists(filePath))
+                        {
+                            File.Delete(filePath);
+                        }
+                    }
+                    catch { }
+                }
+                System.Diagnostics.Debug.WriteLine($"Install failed: {ex.Message}");
+                throw;
+            }
+        }
+
+        private Dictionary<string, byte[]> ExtractZipFiles(byte[] zipData)
+        {
+            var files = new Dictionary<string, byte[]>();
+            try
+            {
+                using var stream = new MemoryStream(zipData);
+                using var archive = new System.IO.Compression.ZipArchive(stream);
+                
+                if (archive.Entries.Count == 0)
+                {
+                    throw new Exception("The ZIP file appears to be empty or corrupted.");
+                }
+                
+                foreach (var entry in archive.Entries)
+                {
+                    try
+                    {
+                        using var entryStream = entry.Open();
+                        using var ms = new MemoryStream();
+                        entryStream.CopyTo(ms);
+                        files[entry.FullName] = ms.ToArray();
+                    }
+                    catch (Exception ex)
+                    {
+                        throw new Exception($"Failed to extract '{entry.FullName}' from ZIP: {ex.Message}");
+                    }
+                }
+            }
+            catch (Exception ex) when (!(ex.Message.Contains("Failed to extract") || ex.Message.Contains("ZIP file appears")))
+            {
+                throw new Exception($"Invalid or corrupted ZIP file: {ex.Message}");
+            }
+            
+            return files;
+        }
+
+        private void BackupConfig(Game game)
+        {
+            try
+            {
+                var configPath = game.GetConfigPath();
+                if (configPath != null && File.Exists(configPath))
+                {
+                    var backupPath = configPath + ".backup";
+                    File.Copy(configPath, backupPath, true);
+                    System.Diagnostics.Debug.WriteLine($"Backup created: {backupPath}, exists: {File.Exists(backupPath)}");
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine($"Config not found: {configPath}");
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Backup failed: {ex.Message}");
+            }
+        }
+
+        private void RestoreConfig(Game game)
+        {
+            try
+            {
+                var configPath = game.GetConfigPath();
+                if (configPath != null)
+                {
+                    var backupPath = configPath + ".backup";
+                    System.Diagnostics.Debug.WriteLine($"Looking for backup: {backupPath}, exists: {File.Exists(backupPath)}");
+                    
+                    if (File.Exists(backupPath))
+                    {
+                        if (File.Exists(configPath))
+                        {
+                            MergeConfigs(backupPath, configPath);
+                        }
+                        File.Delete(backupPath);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Restore failed: {ex.Message}");
+            }
+        }
+
+        private void MergeConfigs(string backupPath, string currentPath)
+        {
+            if (!currentPath.EndsWith("UltraPlusConfig.ini", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var backupLines = File.ReadAllLines(backupPath);
+            var currentLines = File.ReadAllLines(currentPath).ToList();
+            
+            foreach (var line in backupLines)
+            {
+                if (line.Contains("=") && !line.TrimStart().StartsWith(";"))
+                {
+                    var key = line.Split('=')[0];
+                    var existingIndex = currentLines.FindIndex(l => l.StartsWith(key + "="));
+                    if (existingIndex >= 0)
+                    {
+                        currentLines[existingIndex] = line;
+                    }
+                }
+            }
+            
+            File.WriteAllLines(currentPath, currentLines);
+        }
+        
+        public Task<bool> RestoreDefaults(Game game)
+        {
+            try
+            {
+                var configPath = game.GetConfigPath();
+                if (configPath != null)
+                {
+                    var defaultPath = configPath.Replace(".ini", ".default");
+                    if (File.Exists(defaultPath))
+                    {
+                        File.Copy(defaultPath, configPath, true);
+                        return Task.FromResult(true);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"RestoreDefaults service error: {ex.Message}");
+                throw;
+            }
+            return Task.FromResult(false);
+        }
+
+        private void SaveInstallMetadata(Game game, List<string> installedFiles, string version = "1.0")
+        {
+            var dataService = new DataPersistenceService();
+            var registry = dataService.LoadData<InstallRegistry>("install_registry.json");
+            
+            registry.Installations[game.Name] = new InstallMetadata
+            {
+                GameKey = game.Name,
+                InstallDate = DateTime.Now,
+                InstalledFiles = installedFiles,
+                Version = version
+            };
+            
+            dataService.SaveData("install_registry.json", registry);
+        }
+        
+        public async Task<bool> InstallAddon(Game game, Windows.Storage.StorageFile file = null)
+        {
+            if (file == null)
+            {
+                return await InstallAddonFromS3(game);
+            }
+            
+            try
+            {
+                var buffer = await Windows.Storage.FileIO.ReadBufferAsync(file);
+                var zipData = new byte[buffer.Length];
+                using (var dataReader = Windows.Storage.Streams.DataReader.FromBuffer(buffer))
+                {
+                    dataReader.ReadBytes(zipData);
+                }
+                return await InstallAddonFromZipData(game, zipData, file.Name);
+            }
+            catch (Exception ex)
+            {
+                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                {
+                    Title = "Add-on Installation Failed",
+                    Content = ex.Message,
+                    CloseButtonText = "OK",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                await dialog.ShowAsync();
+                return false;
+            }
+        }
+        
+        private async Task<bool> InstallAddonFromZipData(Game game, byte[] zipData, string fileName)
+        {
+            var installedFiles = new List<string>();
+            try
+            {
+                var addonFiles = ExtractZipFiles(zipData);
+                
+                // Check if ZIP contains PAK/UCAS/UTOC files
+                var modFiles = addonFiles.Where(f => 
+                    f.Key.EndsWith(".pak", StringComparison.OrdinalIgnoreCase) ||
+                    f.Key.EndsWith(".ucas", StringComparison.OrdinalIgnoreCase) ||
+                    f.Key.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase)).ToList();
+                if (!modFiles.Any())
+                {
+                    throw new Exception("The selected ZIP file does not contain any PAK, UCAS, or UTOC files.");
+                }
+                
+                // Install files to Content/Paks/~mods
+                var gameContentPath = GamePathService.GetGameContentPath(game);
+                var targetPath = GamePathService.GetPakModsPath(game);
+                
+                if (!Directory.Exists(gameContentPath))
+                {
+                    throw new Exception($"Game content directory not found: {gameContentPath}");
+                }
+                
+                Directory.CreateDirectory(targetPath);
+                
+                foreach (var addonFile in modFiles)
+                {
+                    var destFileName = Path.GetFileName(addonFile.Key);
+                    var destPath = Path.Combine(targetPath, destFileName);
+                    File.WriteAllBytes(destPath, addonFile.Value);
+                    installedFiles.Add(destPath);
+                }
+                
+                if (!installedFiles.Any())
+                {
+                    throw new Exception("No PAK files were installed.");
+                }
+                
+                // Save addon install metadata
+                SaveAddonInstallMetadata(game, fileName, installedFiles);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                // Clean up any partially installed files
+                foreach (var filePath in installedFiles)
+                {
+                    try
+                    {
+                        if (File.Exists(filePath))
+                        {
+                            File.Delete(filePath);
+                        }
+                    }
+                    catch { }
+                }
+                
+                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                {
+                    Title = "Add-on Installation Failed",
+                    Content = ex.Message,
+                    CloseButtonText = "OK",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                await dialog.ShowAsync();
+                return false;
+            }
+        }
+        
+        public async Task<bool> UninstallAddon(Game game, GameAddon addon)
+        {
+            try
+            {
+                var dataService = new DataPersistenceService();
+                var registry = dataService.LoadData<Dictionary<string, List<InstallMetadata>>>("addon_registry.json");
+                
+                if (!registry.ContainsKey(game.Name))
+                {
+                    throw new Exception($"No addon installation data found for {game.DisplayName}.");
+                }
+                
+                var gameAddons = registry[game.Name];
+                var addonToRemove = gameAddons.FirstOrDefault(a => a.Version.Contains(addon.FileName, StringComparison.OrdinalIgnoreCase));
+                
+                if (addonToRemove == null)
+                {
+                    throw new Exception($"No installation data found for addon '{addon.Name}'.");
+                }
+                
+                var deletedFiles = 0;
+                var failedFiles = new List<string>();
+                
+                // Delete tracked files
+                foreach (var filePath in addonToRemove.InstalledFiles)
+                {
+                    try
+                    {
+                        if (File.Exists(filePath))
+                        {
+                            File.Delete(filePath);
+                            deletedFiles++;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        failedFiles.Add($"{Path.GetFileName(filePath)}: {ex.Message}");
+                    }
+                }
+                
+                // Remove from registry
+                gameAddons.Remove(addonToRemove);
+                dataService.SaveData("addon_registry.json", registry);
+                
+                if (failedFiles.Any())
+                {
+                    throw new Exception($"Partially uninstalled. Failed to delete {failedFiles.Count} files: {string.Join(", ", failedFiles.Take(3))}{(failedFiles.Count > 3 ? "..." : "")}");
+                }
+                
+                return true;
+            }
+            catch (Exception ex)
+            {
+                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                {
+                    Title = "Add-on Uninstall Failed",
+                    Content = ex.Message,
+                    CloseButtonText = "OK",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                await dialog.ShowAsync();
+                return false;
+            }
+        }
+        
+        private void SaveAddonInstallMetadata(Game game, string addonFileName, List<string> installedFiles)
+        {
+            var dataService = new DataPersistenceService();
+            var registry = dataService.LoadData<Dictionary<string, List<InstallMetadata>>>("addon_registry.json");
+            
+            if (!registry.ContainsKey(game.Name))
+                registry[game.Name] = new List<InstallMetadata>();
+            
+            registry[game.Name].Add(new InstallMetadata
+            {
+                GameKey = game.Name,
+                InstallDate = DateTime.Now,
+                InstalledFiles = installedFiles,
+                Version = addonFileName
+            });
+            
+            dataService.SaveData("addon_registry.json", registry);
+        }
+        
+        public async Task<bool> InstallAddonFromS3(Game game, string addonName = null)
+        {
+            try
+            {
+                var versionService = new ModVersionService();
+                var availableAddons = await versionService.GetAvailableAddonsAsync(game.Name, addonName);
+                
+                if (!availableAddons.Any())
+                {
+                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                    {
+                        Title = "No Add-ons Available",
+                        Content = $"No add-ons found for {game.DisplayName} in the online repository.",
+                        CloseButtonText = "OK",
+                        XamlRoot = App.MainWindow.Content.XamlRoot
+                    };
+                    await dialog.ShowAsync();
+                    return false;
+                }
+                
+                var selectedAddon = await ShowVersionSelectionDialog(game, availableAddons, "Add-on");
+                if (selectedAddon == null) return false;
+                
+                var s3Service = new S3ModService();
+                var zipData = await s3Service.DownloadModAsync(selectedAddon);
+                
+                return await InstallAddonFromZipData(game, zipData, selectedAddon.FileName);
+            }
+            catch (Exception ex)
+            {
+                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                {
+                    Title = "Download Failed",
+                    Content = $"Failed to download add-on: {ex.Message}",
+                    CloseButtonText = "OK",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                await dialog.ShowAsync();
+                return false;
+            }
+        }
+        
+        private async Task<ModVersion> ShowVersionSelectionDialog(Game game, List<ModVersion> versions, string type = "Version")
+        {
+            var stackPanel = new Microsoft.UI.Xaml.Controls.StackPanel();
+            var radioButtons = new List<Microsoft.UI.Xaml.Controls.RadioButton>();
+            
+            foreach (var version in versions)
+            {
+                var radioButton = new Microsoft.UI.Xaml.Controls.RadioButton()
+                {
+                    Content = $"v{version.Version} ({version.LastModified:yyyy-MM-dd})",
+                    Tag = version,
+                    IsChecked = version == versions.First()
+                };
+                radioButtons.Add(radioButton);
+                stackPanel.Children.Add(radioButton);
+            }
+            
+            var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+            {
+                Title = $"Select {type} for {game.DisplayName}",
+                Content = stackPanel,
+                PrimaryButtonText = "Download",
+                CloseButtonText = "Cancel",
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+            
+            var result = await dialog.ShowAsync();
+            if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+            {
+                return radioButtons.FirstOrDefault(rb => rb.IsChecked == true)?.Tag as ModVersion;
+            }
+            return null;
+        }
+        
+
+        
+
+    }
+}

@@ -1,0 +1,8 @@
+{
+  "game_install_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\EternalStrands",
+  "executable_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\EternalStrands\\EternalStrands\\Binaries\\Win64\\EternalStrandsSteam-Win64-Shipping.exe",
+  "dlss_dll_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\EternalStrands\\EternalStrands\\Plugins\\DLSS\\Binaries\\ThirdParty\\Win64\\nvngx_dlss.dll",
+  "gamepass_executable_path": "C:\\XboxGames\\Eternal Strands\\Content\\EternalStrands\\Binaries\\WinGDK\\EternalStrands-WinGDK-Shipping.exe",
+  "gamepass_dlss_dll_path": "C:\\XboxGames\\Eternal Strands\\Content\\EternalStrands\\Plugins\\DLSS\\Binaries\\ThirdParty\\Win64\\nvngx_dlss.dll",
+  "gamepass_install_path": "C:\\XboxGames\\Eternal Strands"
+}

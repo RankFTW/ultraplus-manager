@@ -1,0 +1,17 @@
+{
+  "name": "TormentedSouls2",
+  "full_name": "Tormented Souls 2",
+  "version": "0.1.0_beta1",
+  "ue_game_path": "TormentedSouls2",
+  "nexus_url": "https://www.nexusmods.com/theouterworlds2/mods/21",
+  "flags": {
+    "gamepass": true,
+    "no_console": false,
+    "no_ue4ss": false,
+    "without_ue4ss": false,
+    "no_pak": true,
+    "extensions_v2": true
+  },
+  "custom_repak": null,
+  "ue4ss_version": ""
+}

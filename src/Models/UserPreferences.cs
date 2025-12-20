@@ -1,0 +1,26 @@
+using System.Collections.Generic;
+
+namespace UltraPlusModManager.Models
+{
+    public class UserPreferences
+    {
+        public string Theme { get; set; } = "Default"; // Default, Light, Dark
+        public string DefaultGameKey { get; set; } = ""; // Game key to select by default
+        public bool CompactScreenshots { get; set; } = false; // Compact vs Standard screenshots
+        public bool ShowCategorizedConfig { get; set; } = false; // Show categorized vs alphabetical config
+        public bool ShowDefaults { get; set; } = false; // Show default values as subtext
+        public bool ShowAdvancedSeparately { get; set; } = true; // Show Advanced section separately
+        public bool ShowCategories { get; set; } = false; // Show category headers
+        public List<string> CustomGamePassPaths { get; set; } = new();
+        public FirstTimeGuidance Guidance { get; set; } = new();
+    }
+
+    public class FirstTimeGuidance
+    {
+        public bool HasSeenInstallModGuidance { get; set; } = false;
+        public bool HasSeenManualGameGuidance { get; set; } = false;
+        public bool HasSeenConfigChangeGuidance { get; set; } = false;
+        public bool HasSeenAddonInstallGuidance { get; set; } = false;
+        public bool HasSeenLaunchGameGuidance { get; set; } = false;
+    }
+}

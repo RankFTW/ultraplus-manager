@@ -1,0 +1,606 @@
+{
+  "Version": "1.0.0",
+  "SupportedGames": {
+    "AbioticFactor": {
+      "game_name": "AbioticFactor",
+      "ue_game_path": "AbioticFactor",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "AbioticFactor/Binaries/Win64/AbioticFactor-Win64-Shipping.exe",
+      "install_folder": "AbioticFactor"
+    },
+    "Abyssus": {
+      "game_name": "Abyssus",
+      "ue_game_path": "RGame",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "RGame/Binaries/Win64/RGame-Win64-Shipping.exe",
+      "install_folder": "Abyssus"
+    },
+    "AtomicHeart": {
+      "game_name": "AtomicHeart",
+      "ue_game_path": "AtomicHeart",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "install_folder": "Atomic Heart"
+    },
+    "Avowed": {
+      "game_name": "Avowed",
+      "ue_game_path": "Alabama",
+      "nexus_url": "https://www.nexusmods.com/avowed/mods/38",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [
+        {
+          "Name": "EnhancedRayTracing",
+          "FileName": "EnhancedRayTracing",
+          "Description": ""
+        }
+      ],
+      "exe_path": "Alabama/Binaries/Win64/Avowed-Win64-Shipping.exe",
+      "install_folder": "Avowed"
+    },
+    "Banishers": {
+      "game_name": "Banishers",
+      "ue_game_path": "NWD",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "NWD/Binaries/Win64/Banishers-Win64-Shipping - Copy.exe",
+      "install_folder": "Banishers Ghosts of New Eden"
+    },
+    "CallistoProtocol": {
+      "game_name": "CallistoProtocol",
+      "ue_game_path": "TheCallistoProtocol",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "TheCallistoProtocol/Binaries/Win64/TheCallistoProtocol-Win64-Shipping.exe",
+      "install_folder": "The Callisto Protocol"
+    },
+    "EchoesOfTheEnd": {
+      "game_name": "EchoesOfTheEnd",
+      "ue_game_path": "TheDarken",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "TheDarken/Binaries/Win64/TheDarken-Win64-Shipping.exe",
+      "install_folder": "Echoes_of_the_End"
+    },
+    "EternalStrands": {
+      "game_name": "EternalStrands",
+      "ue_game_path": "EternalStrands",
+      "nexus_url": "https://www.nexusmods.com/avowed/mods/38",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "EternalStrands/Binaries/Win64/EternalStrandsSteam-Win64-Shipping.exe",
+      "install_folder": "EternalStrands"
+    },
+    "Expedition33": {
+      "game_name": "Expedition33",
+      "ue_game_path": "Sandfall",
+      "nexus_url": "https://www.nexusmods.com/clairobscurexpedition33/mods/175",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [
+        {
+          "Name": "performance-foliage",
+          "FileName": "performance-foliage",
+          "Description": ""
+        },
+        {
+          "Name": "vanilla-scalability",
+          "FileName": "vanilla-scalability",
+          "Description": ""
+        }
+      ],
+      "exe_path": "Sandfall/Binaries/Win64/Sandfall-Win64-Shipping.exe",
+      "install_folder": "Expedition 33"
+    },
+    "FallenOrder": {
+      "game_name": "FallenOrder",
+      "ue_game_path": "SwGame",
+      "nexus_url": "https://www.nexusmods.com/starwarsjedifallenorder/mods/778",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "SwGame/Binaries/Win64/SwGame-Win64-Shipping.exe",
+      "install_folder": "Jedi Fallen Order"
+    },
+    "Ghostrunner2": {
+      "game_name": "Ghostrunner2",
+      "ue_game_path": "Ghostrunner2",
+      "nexus_url": "https://www.nexusmods.com/ghostrunner2/mods/33",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "GhostRunner2/Game/Binaries/Win64/Ghostrunner2-Win64-Shipping.exe",
+      "install_folder": "Ghostrunner2"
+    },
+    "Grounded2": {
+      "game_name": "Grounded2",
+      "ue_game_path": "Augusta",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "Augusta/Binaries/WinGRTS/Grounded2-WinGRTS-Shipping.exe",
+      "install_folder": "Grounded2"
+    },
+    "Hogwarts": {
+      "game_name": "Hogwarts",
+      "ue_game_path": "Phoenix",
+      "nexus_url": "https://www.nexusmods.com/hogwartslegacy/mods/660",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "Phoenix/Binaries/Win64/HogwartsLegacy.exe",
+      "install_folder": "Hogwarts Legacy"
+    },
+    "ImmortalsOfAveum": {
+      "game_name": "ImmortalsOfAveum",
+      "ue_game_path": "P3",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "x64/Windows/P3/Binaries/Win64/ImmortalsOfAveum-Win64-Shipping.exe",
+      "install_folder": "Immortals of Aveum"
+    },
+    "KakuAncientSeal": {
+      "game_name": "KakuAncientSeal",
+      "ue_game_path": "KakuAncientSeal",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "KakuAncientSeal/Binaries/Win64/KakuAncientSeal_protected.exe",
+      "install_folder": "Kaku Ancient Seal"
+    },
+    "LiesOfP": {
+      "game_name": "LiesOfP",
+      "ue_game_path": "LiesofP",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [
+        {
+          "Name": "HDR",
+          "FileName": "HDR",
+          "Description": ""
+        },
+        {
+          "Name": "RayTracing",
+          "FileName": "RayTracing",
+          "Description": ""
+        }
+      ],
+      "exe_path": "LiesofP/Binaries/Win64/LOP-Win64-Shipping.exe",
+      "install_folder": "Lies of P"
+    },
+    "LordsOfTheFallen": {
+      "game_name": "LordsOfTheFallen",
+      "ue_game_path": "LOTF2",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "LOTF2/Binaries/Win64/LOTF2-Win64-Shipping.exe",
+      "install_folder": "Lords of the Fallen"
+    },
+    "MafiaTheOldCountry": {
+      "game_name": "MafiaTheOldCountry",
+      "ue_game_path": "MafiaTheOldCountry",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [
+        {
+          "Name": "fix_foliage",
+          "FileName": "fix_foliage",
+          "Description": ""
+        },
+        {
+          "Name": "quality",
+          "FileName": "quality",
+          "Description": ""
+        }
+      ],
+      "exe_path": "MafiaTheOldCountry/Binaries/Win64/MafiaTheOldCountry.exe",
+      "install_folder": "Mafia The Old Country"
+    },
+    "NinjaGaiden2": {
+      "game_name": "NinjaGaiden2",
+      "ue_game_path": "NINJAGAIDEN2BLACK",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "NINJAGAIDEN2BLACK/Binaries/Win64/NINJAGAIDEN2BLACK-Win64-Shipping.exe",
+      "install_folder": "NINJAGAIDEN2BLACK"
+    },
+    "Oblivion": {
+      "game_name": "Oblivion",
+      "ue_game_path": "OblivionRemastered",
+      "nexus_url": "https://www.nexusmods.com/oblivionremastered/mods/27",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [
+        {
+          "Name": "EnhancedRayTracing",
+          "FileName": "EnhancedRayTracing",
+          "Description": ""
+        },
+        {
+          "Name": "EnhancedRayTracing_LessVRAM",
+          "FileName": "EnhancedRayTracing_LessVRAM",
+          "Description": ""
+        }
+      ],
+      "exe_path": "OblivionRemastered/Binaries/Win64/OblivionRemastered-Win64-Shipping.exe",
+      "install_folder": "Oblivion Remastered"
+    },
+    "Remnant2": {
+      "game_name": "Remnant2",
+      "ue_game_path": "Remnant2",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "Remnant2/Binaries/Win64/Remnant2-Win64-Shipping.exe",
+      "install_folder": "Remnant2"
+    },
+    "Robocop": {
+      "game_name": "Robocop",
+      "ue_game_path": "Game",
+      "nexus_url": "https://www.nexusmods.com/robocoproguecity/mods/2",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "Game/Binaries/Win64/RoboCop-Win64-Shipping.exe",
+      "install_folder": "RoboCop Rogue City"
+    },
+    "RobocopUnfinishedBusiness": {
+      "game_name": "RobocopUnfinishedBusiness",
+      "ue_game_path": "Game",
+      "nexus_url": "https://www.nexusmods.com/robocoproguecity/mods/2",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "Game/Binaries/Win64/RoboCopUnfinishedBusiness-Win64-Shipping.exe",
+      "install_folder": "RoboCop Rogue City - Unfinished Business"
+    },
+    "Runescape": {
+      "game_name": "Runescape",
+      "ue_game_path": "RSDragonwilds",
+      "nexus_url": "https://www.nexusmods.com/runescapedragonwilds/mods/3",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "RSDragonwilds/Binaries/Win64/RSDragonwilds-Win64-Shipping.exe",
+      "install_folder": "RSDragonwilds"
+    },
+    "SenuasSagaHellblade2": {
+      "game_name": "SenuasSagaHellblade2",
+      "ue_game_path": "Hellblade2",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "Hellblade2/Binaries/Win64/Hellblade2-Win64-Shipping.exe",
+      "install_folder": "Senua's Saga Hellblade II"
+    },
+    "SilentHill2": {
+      "game_name": "SilentHill2",
+      "ue_game_path": "SHProto",
+      "nexus_url": "https://www.nexusmods.com/silenthill2/mods/24",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "SHProto/Binaries/Win64/SHProto-Win64-Shipping.exe",
+      "install_folder": "SILENT HILL 2"
+    },
+    "Stalker2": {
+      "game_name": "Stalker2",
+      "ue_game_path": "Stalker2",
+      "nexus_url": "https://www.nexusmods.com/stalker2heartofchornobyl/mods/484",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [
+        {
+          "Name": "FSR3-FG",
+          "FileName": "FSR3-FG",
+          "Description": ""
+        }
+      ],
+      "exe_path": "Stalker2/Binaries/Win64/Stalker2-Win64-Shipping.exe",
+      "install_folder": "S.T.A.L.K.E.R. 2 Heart of Chornobyl"
+    },
+    "StarTrekResurgence": {
+      "game_name": "StarTrekResurgence",
+      "ue_game_path": "StarTrekGame",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "StarTrekGame.exe",
+      "install_folder": "Star Trek Resurgence"
+    },
+    "StellarBlade": {
+      "game_name": "StellarBlade",
+      "ue_game_path": "SB",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "SB/Binaries/Win64/SB-Win64-Shipping.exe",
+      "install_folder": "StellarBlade"
+    },
+    "Stray": {
+      "game_name": "Stray",
+      "ue_game_path": "Hk_project",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "Hk_project/Binaries/Win64/Stray-Win64-Shipping.exe",
+      "install_folder": "Stray"
+    },
+    "Survivor": {
+      "game_name": "Survivor",
+      "ue_game_path": "SwGame",
+      "nexus_url": "https://www.nexusmods.com/starwarsjedisurvivor/mods/236",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "SwGame/Binaries/Win64/JediSurvivor.exe",
+      "install_folder": "Jedi Survivor"
+    },
+    "SwordOfTheSea": {
+      "game_name": "SwordOfTheSea",
+      "ue_game_path": "Surfer",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "Surfer/Binaries/Win64/SwordOfTheSea-Win64-Shipping.exe",
+      "install_folder": "Sword of the Sea"
+    },
+    "TankHead": {
+      "game_name": "TankHead",
+      "ue_game_path": "TankHead",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": []
+    },
+    "TheAlters": {
+      "game_name": "TheAlters",
+      "ue_game_path": "TheAlters",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "install_folder": "The Alters"
+    },
+    "TitanQuest2": {
+      "game_name": "TitanQuest2",
+      "ue_game_path": "TQ2",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "TQ2/Binaries/Win64/TQ2-Win64-Shipping.exe",
+      "install_folder": "Titan Quest II"
+    },
+    "Wuchang": {
+      "game_name": "Wuchang",
+      "ue_game_path": "Project_Plague",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [
+        {
+          "Name": "FG_Fix",
+          "FileName": "FG_Fix",
+          "Description": ""
+        },
+        {
+          "Name": "LUT",
+          "FileName": "LUT",
+          "Description": ""
+        },
+        {
+          "Name": "RT_PoolSize",
+          "FileName": "RT_PoolSize",
+          "Description": ""
+        }
+      ],
+      "exe_path": "Project_Plague/Binaries/Win64/Project_Plague-Win64-Shipping.exe",
+      "gamepass_exe_path": "Content/Project_Plague/Binaries/WinGDK/Project_Plague-WinGDK-Shipping.exe",
+      "install_folder": "Wuchang Fallen Feathers",
+      "gamepass_install_folder": "WUCHANG- Fallen Feathers"
+    },
+    "Wukong": {
+      "game_name": "Wukong",
+      "ue_game_path": "b1",
+      "nexus_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "addons": [],
+      "exe_path": "b1/Binaries/Win64/b1-Win64-Shipping.exe",
+      "install_folder": "BlackMythWukong"
+    }
+  },
+  "GameSearchTerms": {
+    "AbioticFactor": [
+      "AbioticFactor"
+    ],
+    "Abyssus": [
+      "Abyssus"
+    ],
+    "AtomicHeart": [
+      "AtomicHeart"
+    ],
+    "Avowed": [
+      "Avowed"
+    ],
+    "Banishers": [
+      "Banishers"
+    ],
+    "CallistoProtocol": [
+      "CallistoProtocol"
+    ],
+    "EchoesOfTheEnd": [
+      "EchoesOfTheEnd"
+    ],
+    "EternalStrands": [
+      "EternalStrands"
+    ],
+    "Expedition33": [
+      "Expedition33"
+    ],
+    "FallenOrder": [
+      "FallenOrder"
+    ],
+    "Ghostrunner2": [
+      "Ghostrunner2"
+    ],
+    "Grounded2": [
+      "Grounded2"
+    ],
+    "Hogwarts": [
+      "Hogwarts",
+      "Hogwarts",
+      "Legacy",
+      "HogwartsLegacy"
+    ],
+    "ImmortalsOfAveum": [
+      "ImmortalsOfAveum"
+    ],
+    "KakuAncientSeal": [
+      "KakuAncientSeal"
+    ],
+    "LiesOfP": [
+      "LiesOfP"
+    ],
+    "LordsOfTheFallen": [
+      "LordsOfTheFallen"
+    ],
+    "MafiaTheOldCountry": [
+      "MafiaTheOldCountry"
+    ],
+    "NinjaGaiden2": [
+      "NinjaGaiden2"
+    ],
+    "Oblivion": [
+      "Oblivion"
+    ],
+    "Remnant2": [
+      "Remnant2"
+    ],
+    "Robocop": [
+      "RoboCop Rogue City"
+    ],
+    "RobocopUnfinishedBusiness": [
+      "RoboCop Rogue City - Unfinished Business"
+    ],
+    "Runescape": [
+      "Runescape"
+    ],
+    "SenuasSagaHellblade2": [
+      "SenuasSagaHellblade2"
+    ],
+    "SilentHill2": [
+      "SilentHill2",
+      "SilentHill",
+      "Silent Hill"
+    ],
+    "Stalker2": [
+      "Stalker2",
+      "STALKER",
+      "Chornobyl",
+      "S.T.A.L.K.E.R."
+    ],
+    "StarTrekResurgence": [
+      "StarTrekResurgence"
+    ],
+    "StellarBlade": [
+      "StellarBlade"
+    ],
+    "Stray": [
+      "Stray"
+    ],
+    "Survivor": [
+      "Survivor"
+    ],
+    "SwordOfTheSea": [
+      "SwordOfTheSea"
+    ],
+    "TankHead": [
+      "TankHead"
+    ],
+    "TheAlters": [
+      "TheAlters"
+    ],
+    "TitanQuest2": [
+      "TitanQuest2"
+    ],
+    "Wuchang": [
+      "Wuchang"
+    ],
+    "Wukong": [
+      "Wukong",
+      "BlackMyth",
+      "Wukong",
+      "BlackMythWukong"
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "TheOuterWorlds2",
+  "full_name": "TheOuterWorlds2",
+  "version": "1.2.1",
+  "ue_game_path": "Arkansas",
+  "nexus_url": "https://www.nexusmods.com/theouterworlds2/mods/21",
+  "wiki_url": "https://github.com/The-Ultra-Place-Collaboration/UltraPlus-wiki/wiki/The-Outer-Worlds-2",
+  "flags": {
+    "gamepass": true,
+    "no_console": false,
+    "no_ue4ss": false,
+    "without_ue4ss": false,
+    "no_pak": false,
+    "extensions_v2": true
+  },
+  "custom_repak": null,
+  "ue4ss_version": ""
+}

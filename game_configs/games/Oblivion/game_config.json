@@ -1,0 +1,15 @@
+{
+  "name": "Oblivion",
+  "full_name": "The Elder Scrolls IV: Oblivion Remastered",
+  "version": "3.2.2_test",
+  "ue_game_path": "OblivionRemastered",
+  "nexus_url": "https://www.nexusmods.com/oblivionremastered/mods/27",
+  "flags": {
+    "gamepass": true,
+    "no_console": true,
+    "no_ue4ss": true,
+    "no_pak": false
+  },
+  "custom_repak": null,
+  "ue4ss_version": ""
+}

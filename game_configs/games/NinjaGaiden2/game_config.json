@@ -1,0 +1,16 @@
+{
+  "name": "NinjaGaiden2",
+  "full_name": "Ninja Gaiden 2 Black",
+  "version": "0.1.1",
+  "ue_game_path": "NINJAGAIDEN2BLACK",
+  "nexus_url": "",
+  "flags": {
+    "gamepass": true,
+    "no_console": false,
+    "no_ue4ss": false,
+    "no_pak": false,
+    "without_ue4ss": false
+  },
+  "custom_repak": null,
+  "ue4ss_version": null
+}

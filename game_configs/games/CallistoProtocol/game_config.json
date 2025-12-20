@@ -1,0 +1,15 @@
+{
+  "name": "CallistoProtocol",
+  "full_name": "The Callisto Protocol",
+  "version": "0.1.4",
+  "ue_game_path": "TheCallistoProtocol",
+  "nexus_url": "",
+  "flags": {
+    "gamepass": false,
+    "no_console": false,
+    "no_ue4ss": false,
+    "no_pak": false
+  },
+  "custom_repak": null,
+  "ue4ss_version": ""
+}

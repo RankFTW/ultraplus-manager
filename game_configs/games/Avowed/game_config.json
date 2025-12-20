@@ -1,0 +1,16 @@
+{
+  "name": "Avowed",
+  "full_name": "Avowed",
+  "version": "1.1.0",
+  "ue_game_path": "Alabama",
+  "nexus_url": "https://www.nexusmods.com/avowed/mods/38",
+  "flags": {
+    "gamepass": true,
+    "no_console": false,
+    "no_ue4ss": false,
+    "no_pak": false,
+    "extensions_v2": true
+  },
+  "custom_repak": null,
+  "ue4ss_version": ""
+}

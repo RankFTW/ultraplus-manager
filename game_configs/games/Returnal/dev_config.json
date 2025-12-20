@@ -1,0 +1,5 @@
+{
+  "game_install_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Returnal",
+  "executable_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Returnal\\Returnal\\Binaries\\Win64\\Returnal-Win64-Shipping.exe",
+  "dlss_dll_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Returnal\\Engine\\Binaries\\ThirdParty\\NVIDIA\\NGX\\Win64\\nvngx_dlss.dll"
+}
