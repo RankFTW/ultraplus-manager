@@ -39,10 +39,24 @@ package:
     paths:
       - installer/*.exe
     name: "UltraPlusModManager-$VERSION"
+    expire_in: never
+  only:
+    - tags
+
+package:dev:
+  stage: package
+  image: mcr.microsoft.com/windows/servercore:ltsc2022
+  tags:
+    - windows
+  dependencies:
+    - build
+  script:
+    - choco install innosetup -y
+    - '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
+  artifacts:
+    paths:
+      - installer/*.exe
+    name: "UltraPlusModManager-$VERSION-dev"
     expire_in: 1 week
-    rules:
-      - if: $CI_COMMIT_TAG
-        expire_in: never
   only:
     - main
-    - tags
