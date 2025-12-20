@@ -13,7 +13,7 @@ before_script:
 
 build:
   stage: build
-  image: mcr.microsoft.com/windows/servercore:ltsc2022
+  image: chocolatey/choco:windows-servercore-ltsc2022
   tags:
     - windows
   before_script:
@@ -29,7 +29,7 @@ build:
 
 package:
   stage: package
-  image: mcr.microsoft.com/windows/servercore:ltsc2022
+  image: chocolatey/choco:windows-servercore-ltsc2022
   tags:
     - windows
   dependencies:
@@ -47,7 +47,7 @@ package:
 
 package:dev:
   stage: package
-  image: mcr.microsoft.com/windows/servercore:ltsc2022
+  image: chocolatey/choco:windows-servercore-ltsc2022
   tags:
     - windows
   dependencies:
