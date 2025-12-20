@@ -6,38 +6,37 @@ variables:
   DOTNET_VERSION: "8.0"
   BUILD_CONFIGURATION: "Release"
 
-before_script:
-  - $VERSION = Get-Date -Format "yyyy.MM.dd"
-  - if ($env:CI_COMMIT_TAG) { $VERSION = $env:CI_COMMIT_TAG.TrimStart('v') }
-  - echo $VERSION > Version.txt
-
 build:
   stage: build
-  image: chocolatey/choco:v2.6.0-windows
+  image: choco:v2.6.0-windows-umm
   tags:
     - windows
   before_script:
-    - choco install dotnet-8.0-sdk python -y
-    - Import-Module $env:ChocolateyInstall\helpers\chocolateyProfile.psm1
+    - $VERSION = Get-Date -Format "yyyy.MM.dd"
+    - if ($env:CI_COMMIT_TAG) { $VERSION = $env:CI_COMMIT_TAG.TrimStart('v') }
+    - echo $VERSION > Version.txt
+    - echo "VERSION=$VERSION" >> build.env
     - python update_version.py
     - python build_game_data.py
   script:
-    - dotnet publish -c Release -p:Platform=x64
+    - dotnet publish -c Release -r win-x64 -p:Platform=x64 --self-contained
   artifacts:
     paths:
-      - bin/Release/net8.0-windows/
+      - bin/x64/Release/net8.0-windows10.0.19041.0/win-x64/publish/
+      - installer/
+      - installer.iss
+    reports:
+      dotenv: build.env
     expire_in: 1 hour
 
-package:
+package_release:
   stage: package
-  image: chocolatey/choco:v2.6.0-windows
+  image: choco:v2.6.0-windows-umm
   tags:
     - windows
   dependencies:
     - build
   script:
-    - choco install innosetup -y
-    - Import-Module $env:ChocolateyInstall\helpers\chocolateyProfile.psm1
     - '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
   artifacts:
     paths:
@@ -47,21 +46,19 @@ package:
   only:
     - tags
 
-package:dev:
+package_dev:
   stage: package
-  image: chocolatey/choco:v2.6.0-windows
+  image: choco:v2.6.0-windows-umm
   tags:
     - windows
   dependencies:
     - build
   script:
-    - choco install innosetup -y
-    - Import-Module $env:ChocolateyInstall\helpers\chocolateyProfile.psm1
     - '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
   artifacts:
     paths:
       - installer/*.exe
     name: "UltraPlusModManager-$VERSION-dev"
     expire_in: 1 week
-  only:
-    - main
+  except:
+    - tags
