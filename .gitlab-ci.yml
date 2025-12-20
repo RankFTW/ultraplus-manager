@@ -66,3 +66,22 @@ package_dev:
     expire_in: 1 week
   except:
     - tags
+
+
+release:
+  stage: package
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs:
+    - job: package_release
+      artifacts: true
+  script:
+    - echo "Creating release"
+  release:
+    tag_name: $CI_COMMIT_TAG
+    description: "Release $CI_COMMIT_TAG"
+    assets:
+      links:
+        - name: "UltraPlus Mod Manager Installer"
+          url: "$CI_PROJECT_URL/-/jobs/$CI_JOB_ID/artifacts/file/installer/UltraPlusModManager2-Setup.exe"
+  only:
+    - tags
