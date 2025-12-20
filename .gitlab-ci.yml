@@ -6,6 +6,10 @@ variables:
   DOTNET_VERSION: "8.0"
   BUILD_CONFIGURATION: "Release"
 
+before_script:
+  - $VERSION = Get-Date -Format "yyyy.MM.dd"
+  - if ($env:CI_COMMIT_TAG) { $VERSION = $env:CI_COMMIT_TAG.TrimStart('v') }
+
 build:
   stage: build
   image:
@@ -14,8 +18,6 @@ build:
   tags:
     - windows
   before_script:
-    - $VERSION = Get-Date -Format "yyyy.MM.dd"
-    - if ($env:CI_COMMIT_TAG) { $VERSION = $env:CI_COMMIT_TAG.TrimStart('v') }
     - $VERSION | Out-File -FilePath Version.txt -Encoding utf8 -NoNewline
     - echo "VERSION=$VERSION" >> build.env
     - python update_version.py
