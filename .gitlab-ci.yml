@@ -18,9 +18,9 @@ build:
     - windows
   before_script:
     - choco install dotnet-8.0-sdk python -y
-    - refreshenv
-    - py update_version.py
-    - py build_game_data.py
+    - Import-Module $env:ChocolateyInstall\helpers\chocolateyProfile.psm1
+    - python update_version.py
+    - python build_game_data.py
   script:
     - dotnet publish -c Release -p:Platform=x64
   artifacts:
@@ -37,6 +37,7 @@ package:
     - build
   script:
     - choco install innosetup -y
+    - Import-Module $env:ChocolateyInstall\helpers\chocolateyProfile.psm1
     - '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
   artifacts:
     paths:
@@ -55,6 +56,7 @@ package:dev:
     - build
   script:
     - choco install innosetup -y
+    - Import-Module $env:ChocolateyInstall\helpers\chocolateyProfile.psm1
     - '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
   artifacts:
     paths:
