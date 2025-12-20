@@ -1,0 +1,48 @@
+stages:
+  - build
+  - package
+
+variables:
+  DOTNET_VERSION: "8.0"
+  BUILD_CONFIGURATION: "Release"
+
+before_script:
+  - $VERSION = Get-Date -Format "yyyy.MM.dd"
+  - if ($env:CI_COMMIT_TAG) { $VERSION = $env:CI_COMMIT_TAG.TrimStart('v') }
+  - echo $VERSION > Version.txt
+  - python update_version.py
+  - python build_game_data.py
+
+build:
+  stage: build
+  image: mcr.microsoft.com/dotnet/sdk:8.0-windowsservercore-ltsc2022
+  tags:
+    - windows
+  script:
+    - dotnet publish -c Release -p:Platform=x64
+  artifacts:
+    paths:
+      - bin/Release/net8.0-windows/
+    expire_in: 1 hour
+
+package:
+  stage: package
+  image: mcr.microsoft.com/windows/servercore:ltsc2022
+  tags:
+    - windows
+  dependencies:
+    - build
+  script:
+    - choco install innosetup -y
+    - '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
+  artifacts:
+    paths:
+      - installer/*.exe
+    name: "UltraPlusModManager-$VERSION"
+    expire_in: 1 week
+    rules:
+      - if: $CI_COMMIT_TAG
+        expire_in: never
+  only:
+    - main
+    - tags
