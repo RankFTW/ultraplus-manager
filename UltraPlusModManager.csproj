@@ -42,11 +42,4 @@
     </Content>
     <EmbeddedResource Include="UltraPlusSettings_UI.json" />
   </ItemGroup>
-  
-  <Target Name="UpdateVersion" BeforeTargets="Clean;BeforeBuild">
-    <Exec Command="py update_version.py" WorkingDirectory="$(ProjectDir)" />
-  </Target>
-  <Target Name="GenerateGameData" BeforeTargets="BeforeBuild">
-    <Exec Command="py build_game_data.py" WorkingDirectory="$(ProjectDir)" />
-  </Target>
 </Project>
