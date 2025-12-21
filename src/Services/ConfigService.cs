@@ -362,81 +362,25 @@ namespace UltraPlusModManager.Services
             var configDir = Path.GetDirectoryName(configPath);
             var presetPath = Path.Combine(configDir, $"preset_{presetName}.ini");
             
-            System.Diagnostics.Debug.WriteLine($"ApplyPreset: presetName={presetName}, presetPath={presetPath}");
+            if (!File.Exists(presetPath)) return false;
             
-            if (!File.Exists(presetPath))
-            {
-                System.Diagnostics.Debug.WriteLine($"Preset file not found: {presetPath}");
-                return false;
-            }
-            
-            string[] lines;
-            try
-            {
-                lines = File.ReadAllLines(presetPath);
-            }
-            catch (IOException)
-            {
-                System.Diagnostics.Debug.WriteLine($"Unable to read preset file: {presetPath}");
-                return false;
-            }
-            catch (UnauthorizedAccessException)
-            {
-                System.Diagnostics.Debug.WriteLine($"Access denied to preset file: {presetPath}");
-                return false;
-            }
             var presetValues = new Dictionary<string, string>();
             
-            foreach (var line in lines)
+            foreach (var line in File.ReadAllLines(presetPath))
             {
                 var trimmed = line.Trim();
                 if (string.IsNullOrEmpty(trimmed) || trimmed.StartsWith(";")) continue;
                 
                 var match = Regex.Match(trimmed, @"^(\w+)=(.+)$");
                 if (match.Success)
-                {
                     presetValues[match.Groups[1].Value] = match.Groups[2].Value;
-                }
             }
-            
-            System.Diagnostics.Debug.WriteLine($"Loaded {presetValues.Count} preset values");
             
             foreach (var kvp in presetValues)
             {
-                try
-                {
-                    var currentSetting = currentSettings.FirstOrDefault(s => s.Key == kvp.Key);
-                    if (currentSetting != null)
-                    {
-                        // Validate the preset value is in the setting's options
-                        if (currentSetting.Options != null && currentSetting.Options.Length > 0)
-                        {
-                            if (currentSetting.Options.Contains(kvp.Value))
-                            {
-                                System.Diagnostics.Debug.WriteLine($"Applying: {kvp.Key} = {currentSetting.Value} -> {kvp.Value}");
-                                currentSetting.Value = kvp.Value;
-                            }
-                            else
-                            {
-                                System.Diagnostics.Debug.WriteLine($"Invalid preset value '{kvp.Value}' for {kvp.Key}, skipping");
-                            }
-                        }
-                        else
-                        {
-                            // No options validation needed, apply directly
-                            System.Diagnostics.Debug.WriteLine($"Applying: {kvp.Key} = {currentSetting.Value} -> {kvp.Value}");
-                            currentSetting.Value = kvp.Value;
-                        }
-                    }
-                    else
-                    {
-                        System.Diagnostics.Debug.WriteLine($"Setting not found: {kvp.Key}");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"Error applying preset value {kvp.Key}={kvp.Value}: {ex.Message}");
-                }
+                var setting = currentSettings.FirstOrDefault(s => s.Key == kvp.Key);
+                if (setting != null && (setting.Options == null || setting.Options.Length == 0 || setting.Options.Contains(kvp.Value)))
+                    setting.Value = kvp.Value;
             }
             
             return true;

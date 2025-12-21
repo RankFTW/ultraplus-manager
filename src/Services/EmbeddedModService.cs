@@ -12,13 +12,24 @@ namespace UltraPlusModManager.Services
     public class EmbeddedModService
     {
 
+        private bool _skipUE4SS = false;
+
         public async Task<bool> InstallMod(Game game)
         {
-            // Show install options dialog
+            // Show install options dialog with UE4SS checkbox
+            var stackPanel = new Microsoft.UI.Xaml.Controls.StackPanel();
+            var checkBox = new Microsoft.UI.Xaml.Controls.CheckBox()
+            {
+                Content = "I manage my own UE4SS, only install U+ files",
+                Margin = new Microsoft.UI.Xaml.Thickness(0, 10, 0, 0)
+            };
+            stackPanel.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock() { Text = "Choose installation method:" });
+            stackPanel.Children.Add(checkBox);
+            
             var optionsDialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
             {
                 Title = "Install Ultra+ Mod",
-                Content = "Choose installation method:",
+                Content = stackPanel,
                 PrimaryButtonText = "Download Latest",
                 SecondaryButtonText = "Browse File",
                 CloseButtonText = "Cancel",
@@ -27,6 +38,8 @@ namespace UltraPlusModManager.Services
             
             var result = await optionsDialog.ShowAsync();
             if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.None) return false;
+            
+            _skipUE4SS = checkBox.IsChecked == true;
             
             if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
             {
@@ -365,6 +378,18 @@ namespace UltraPlusModManager.Services
                         relativePath.StartsWith("Windows/", StringComparison.OrdinalIgnoreCase))
                     {
                         relativePath = relativePath.Substring(8); // Remove "Windows/"
+                    }
+                    
+                    // Skip UE4SS files if user manages their own
+                    if (_skipUE4SS)
+                    {
+                        var isUltraPlusExtensions = relativePath.Contains(Path.Combine("Mods", "UltraPlusExtensions")) ||
+                                                   relativePath.Contains("Mods/UltraPlusExtensions");
+                        var isPakFile = relativePath.Contains("Content") && 
+                                       (relativePath.EndsWith(".pak") || relativePath.EndsWith(".ucas") || relativePath.EndsWith(".utoc"));
+                        
+                        if (!isUltraPlusExtensions && !isPakFile)
+                            continue;
                     }
                     
                     var targetPath = Path.Combine(basePath, relativePath);

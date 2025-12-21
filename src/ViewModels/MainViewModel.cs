@@ -442,17 +442,6 @@ namespace UltraPlusModManager.ViewModels
                     // Reload configuration
                     LoadConfig();
                 }
-                else
-                {
-                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
-                    {
-                        Title = "Update Failed",
-                        Content = "Mod update failed. Please ensure the ZIP file is valid and contains the correct game files.",
-                        CloseButtonText = "OK",
-                        XamlRoot = App.MainWindow.Content.XamlRoot
-                    };
-                    await dialog.ShowAsync();
-                }
             }
             catch (Exception ex)
             {
@@ -648,11 +637,17 @@ namespace UltraPlusModManager.ViewModels
                 {
                     try
                     {
+                        foreach (var setting in ConfigSettings)
+                            setting.PropertyChanged -= Setting_PropertyChanged;
+                        
                         var success = _configService.ApplyPreset(configPath, presetName, ConfigSettings.ToList());
+                        
+                        foreach (var setting in ConfigSettings)
+                            setting.PropertyChanged += Setting_PropertyChanged;
                         
                         if (success)
                         {
-                            LoadConfig();
+                            await _configService.SaveConfig(configPath, ConfigSettings.ToList());
                         }
                         else
                         {
@@ -666,9 +661,9 @@ namespace UltraPlusModManager.ViewModels
                             await dialog.ShowAsync();
                         }
                     }
-                    catch (IOException ex)
+                    catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"IOException during preset application: {ex.Message}");
+                        System.Diagnostics.Debug.WriteLine($"Exception during preset application: {ex.Message}");
                     }
                 }
             }
