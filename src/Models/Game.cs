@@ -86,6 +86,10 @@ namespace UltraPlusModManager.Models
         
         public string UltraPlusVersion => HasUltraPlus ? GetUltraPlusVersion() : "Not Installed";
         public Visibility HasNoUltraPlus => !HasUltraPlus ? Visibility.Visible : Visibility.Collapsed;
+        public string NexusUrl => Config?.nexus_url;
+        public string WikiUrl => Config?.wiki_url;
+        public bool HasNexusUrl => !string.IsNullOrEmpty(NexusUrl);
+        public bool HasWikiUrl => !string.IsNullOrEmpty(WikiUrl);
         
         public void UpdateStatus()
         {
@@ -156,6 +160,7 @@ namespace UltraPlusModManager.Models
         public string full_name { get; set; }
         public string ue_game_path { get; set; }
         public string nexus_url { get; set; }
+        public string wiki_url { get; set; }
         public bool gamepass { get; set; }
         public bool no_pak { get; set; }
         public bool no_ue4ss { get; set; }
