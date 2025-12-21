@@ -82,6 +82,6 @@ release:
     assets:
       links:
         - name: "UltraPlus Mod Manager Installer"
-          url: "$CI_PROJECT_URL/-/jobs/$CI_JOB_ID/artifacts/file/installer/UltraPlusModManager2-Setup.exe"
+          url: "$CI_PROJECT_URL/-/jobs/artifacts/$CI_COMMIT_TAG/raw/installer/UltraPlusModManager2-Setup.exe?job=package_release"
   only:
     - tags
