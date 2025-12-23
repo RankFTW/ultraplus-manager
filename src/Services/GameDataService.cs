@@ -16,7 +16,7 @@ namespace UltraPlusModManager.Services
         public GameDataService()
         {
             _dataService = new DataPersistenceService();
-            var writablePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusModManager", "gamedata.json");
+            var writablePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", "gamedata.json");
             var readOnlyPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "gamedata.json");
             
             // Always prefer the application directory JSON (most up-to-date) over cached version
@@ -27,7 +27,7 @@ namespace UltraPlusModManager.Services
         public Dictionary<string, GameConfig> SupportedGames => _gameData?.SupportedGames ?? GeneratedGameData.SupportedGames;
         public Dictionary<string, string[]> GameSearchTerms => _gameData?.GameSearchTerms ?? GeneratedGameData.GameSearchTerms;
         public string Version => _gameData?.Version ?? "embedded";
-        public string DataSource => File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusModManager", "gamedata.json")) ? "S3" : "Embedded C#";
+        public string DataSource => File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", "gamedata.json")) ? "S3" : "Embedded C#";
 
         private void LoadGameData()
         {
@@ -47,7 +47,7 @@ namespace UltraPlusModManager.Services
 
         public void ReloadGameData()
         {
-            var writablePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusModManager", "gamedata.json");
+            var writablePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", "gamedata.json");
             var readOnlyPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "gamedata.json");
             
             // Always prefer the application directory JSON (most up-to-date) over cached version

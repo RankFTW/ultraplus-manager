@@ -12,15 +12,16 @@ namespace UltraPlusModManager.Services
     public class ThumbnailSyncService
     {
         private readonly HttpClient _httpClient;
-        private readonly string _s3BaseUrl = "https:/d25cpafae92g0h.cloudfront.net/thumbnails/";
+        private readonly string _s3BaseUrl = "https://d25cpafae92g0h.cloudfront.net/thumbnails/";
         private readonly string _localThumbnailsPath;
         
         public event Action ThumbnailsUpdated;
 
         public ThumbnailSyncService()
         {
-            _httpClient = new HttpClient();
-            _localThumbnailsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusModManager", "Thumbnails");
+            _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            _httpClient.DefaultRequestHeaders.Add("User-Agent", "UltraPlusModManager/1.0");
+            _localThumbnailsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", "Thumbnails");
         }
 
         public async Task<bool> SyncMissingThumbnails(IEnumerable<Game> games)
@@ -65,7 +66,9 @@ namespace UltraPlusModManager.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Failed to get manifest: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"Failed to get manifest: {ex.GetType().Name} - {ex.Message}");
+                if (ex.InnerException != null)
+                    System.Diagnostics.Debug.WriteLine($"Inner exception: {ex.InnerException.Message}");
                 return null;
             }
         }

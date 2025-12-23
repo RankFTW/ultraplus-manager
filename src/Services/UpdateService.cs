@@ -1,6 +1,8 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
+using System.Reflection;
 using System.Text.Json;
 using System.Threading.Tasks;
 using UltraPlusModManager.Models;
@@ -10,19 +12,25 @@ namespace UltraPlusModManager.Services
     public class UpdateService
     {
         private readonly HttpClient _httpClient;
-        private readonly string _gameDataUrl = "https://ultra-plus-mods.s3.amazonaws.com/gamedata.json";
+        private readonly string _s3BaseUrl = "https://d25cpafae92g0h.cloudfront.net/";
+        private readonly string _gameDataUrl = "https://d25cpafae92g0h.cloudfront.net/gamedata.json";
+        private readonly string _versionUrl = "https://d25cpafae92g0h.cloudfront.net/version.json";
+        private readonly string _modsManifestFile = "mods_manifest.json";
+        private readonly string _addonsManifestFile = "addons_manifest.json";
 
         public UpdateService()
         {
             _httpClient = new HttpClient();
             _httpClient.DefaultRequestHeaders.Add("User-Agent", "UltraPlusModManager");
+            _httpClient.DefaultRequestHeaders.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue { NoCache = true };
         }
 
         public async Task<bool> CheckForGameDataUpdate()
         {
             try
             {
-                var response = await _httpClient.GetAsync(_gameDataUrl, HttpCompletionOption.ResponseHeadersRead);
+                var url = $"{_gameDataUrl}?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+                var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
                 if (!response.IsSuccessStatusCode) return false;
                 
                 var lastModified = response.Content.Headers.LastModified?.DateTime;
@@ -44,7 +52,8 @@ namespace UltraPlusModManager.Services
         {
             try
             {
-                var gameDataContent = await _httpClient.GetStringAsync(_gameDataUrl);
+                var url = $"{_gameDataUrl}?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+                var gameDataContent = await _httpClient.GetStringAsync(url);
                 var gameDataPath = GetLocalGameDataPath();
                 Directory.CreateDirectory(Path.GetDirectoryName(gameDataPath));
                 await File.WriteAllTextAsync(gameDataPath, gameDataContent);
@@ -56,9 +65,84 @@ namespace UltraPlusModManager.Services
             }
         }
 
+        public async Task<bool> UpdateManifests()
+        {
+            var modsSuccess = await UpdateManifest(_modsManifestFile);
+            var addonsSuccess = await UpdateManifest(_addonsManifestFile);
+            return modsSuccess && addonsSuccess;
+        }
+
+        private async Task<bool> UpdateManifest(string manifestFile)
+        {
+            try
+            {
+                var url = $"{_s3BaseUrl}{manifestFile}?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+                var manifestContent = await _httpClient.GetStringAsync(url);
+                var manifestPath = GetLocalManifestPath(manifestFile);
+                Directory.CreateDirectory(Path.GetDirectoryName(manifestPath));
+                await File.WriteAllTextAsync(manifestPath, manifestContent);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         private string GetLocalGameDataPath()
         {
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusModManager", "gamedata.json");
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", "gamedata.json");
+        }
+
+        private string GetLocalManifestPath(string manifestFile)
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", manifestFile);
+        }
+
+        public async Task<VersionInfo> CheckForAppUpdate()
+        {
+            try
+            {
+                var url = $"{_versionUrl}?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+                var json = await _httpClient.GetStringAsync(url);
+                var remoteVersion = JsonSerializer.Deserialize<VersionInfo>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                
+                var currentVersion = Assembly.GetExecutingAssembly().GetName().Version;
+                var remoteVer = Version.Parse(remoteVersion.Version);
+                
+                return remoteVer > currentVersion ? remoteVersion : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        public async Task<bool> DownloadInstaller(string url, string savePath)
+        {
+            try
+            {
+                var response = await _httpClient.GetAsync(url);
+                response.EnsureSuccessStatusCode();
+                
+                Directory.CreateDirectory(Path.GetDirectoryName(savePath));
+                await using var fs = new FileStream(savePath, FileMode.Create);
+                await response.Content.CopyToAsync(fs);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public void LaunchInstaller(string installerPath)
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = installerPath,
+                UseShellExecute = true
+            });
         }
     }
 }

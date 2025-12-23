@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
@@ -15,11 +16,13 @@ namespace UltraPlusModManager.Services
         private readonly string _s3BaseUrl = "https://d25cpafae92g0h.cloudfront.net/";
         private readonly string _modsManifest = "mods_manifest.json";
         private readonly string _addonsManifest = "addons_manifest.json";
+        private readonly string _appDataPath;
 
         public ModVersionService()
         {
             _httpClient = new HttpClient();
             _httpClient.DefaultRequestHeaders.Add("User-Agent", "UltraPlusModManager/1.0");
+            _appDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager");
         }
 
         public async Task<List<ModVersion>> GetLast5VersionsAsync(string gameKey, string platform = null)
@@ -93,6 +96,13 @@ namespace UltraPlusModManager.Services
         {
             try
             {
+                var localPath = Path.Combine(_appDataPath, manifestFile);
+                if (File.Exists(localPath))
+                {
+                    var json = await File.ReadAllTextAsync(localPath);
+                    return JsonSerializer.Deserialize<ModManifest>(json);
+                }
+                
                 var response = await _httpClient.GetStringAsync($"{_s3BaseUrl}{manifestFile}");
                 return JsonSerializer.Deserialize<ModManifest>(response);
             }
@@ -108,7 +118,7 @@ namespace UltraPlusModManager.Services
             var vIndex = nameWithoutExt.LastIndexOf(" v");
             if (vIndex >= 0)
             {
-                return nameWithoutExt.Substring(vIndex + 2);
+                return nameWithoutExt.Substring(vIndex + 2).Replace("-gamepass", "").Replace("_gamepass", "");
             }
             return "Unknown";
         }

@@ -1,16 +1,16 @@
 [Setup]
-AppName=UltraPlus Mod Manager 2
-AppVersion=0.1.1
-VersionInfoVersion=0.1.1.0
-DefaultDirName={autopf}\UltraPlus Mod Manager 2
-DefaultGroupName=UltraPlus Mod Manager 2
+AppName=UltraPlus Manager
+AppVersion=1.0.8
+VersionInfoVersion=1.0.8.0
+DefaultDirName={autopf}\UltraPlus Manager
+DefaultGroupName=UltraPlus Manager
 OutputDir=installer
-OutputBaseFilename=UltraPlusModManager2-Setup
+OutputBaseFilename=UltraPlusManager-Setup
 Compression=lzma2/fast
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64compatible
-SetupIconFile=Assets\Icon\UMM_Dark.ico
-UninstallDisplayIcon={app}\UltraPlusModManager.exe
+SetupIconFile=Assets\Icon\U_LOGO_3.ico
+UninstallDisplayIcon={app}\UltraPlusManager.exe
 PrivilegesRequired=admin
 AllowUNCPath=no
 RestartIfNeededByRun=no
@@ -19,14 +19,17 @@ RestartApplications=yes
 
 
 
+[Tasks]
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"; Flags: unchecked
+
 [Files]
 Source: "bin\x64\Release\net8.0-windows10.0.19041.0\win-x64\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{group}\UltraPlus Mod Manager 2"; Filename: "{app}\UltraPlusModManager.exe"; IconFilename: "{app}\Assets\Icon\UMM_Dark.ico"
-Name: "{commondesktop}\UltraPlus Mod Manager 2"; Filename: "{app}\UltraPlusModManager.exe"; IconFilename: "{app}\Assets\Icon\UMM_Dark.ico"
+Name: "{group}\UltraPlus Manager"; Filename: "{app}\UltraPlusManager.exe"; IconFilename: "{app}\Assets\Icon\U_LOGO_3.ico"
+Name: "{commondesktop}\UltraPlus Manager"; Filename: "{app}\UltraPlusManager.exe"; IconFilename: "{app}\Assets\Icon\U_LOGO_3.ico"; Tasks: desktopicon
 
 
 
 [Run]
-Filename: "{app}\UltraPlusModManager.exe"; Description: "Launch UltraPlus Mod Manager"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\UltraPlusManager.exe"; Description: "Launch UltraPlus Manager"; Flags: nowait postinstall skipifsilent

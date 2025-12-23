@@ -1,10 +1,10 @@
 {
   "name": "SilentHill2",
   "full_name": "Silent Hill 2",
-  "version": "4.0.5_beta1",
+  "version": "4.0.5",
   "ue_game_path": "SHProto",
   "nexus_url": "https://www.nexusmods.com/silenthill2/mods/24",
-  "wiki_url": "https://github.com/The-Ultra-Place-Collaboration/UltraPlus-wiki/wiki/Silent-Hill-2",
+  "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Silent-Hill-2",
   "flags": {
     "gamepass": false,
     "no_console": false,

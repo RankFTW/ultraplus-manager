@@ -4,6 +4,7 @@
   "version": "0.1.8",
   "ue_game_path": "Bloodlines2",
   "nexus_url": "https://www.nexusmods.com/vtmbloodlines2/mods/56",
+  "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Bloodlines-2",
   "flags": {
     "gamepass": false,
     "no_console": false,

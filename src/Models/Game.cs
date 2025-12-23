@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System;
 using Microsoft.UI.Xaml;
 using UltraPlusModManager.Services;
 
@@ -85,6 +86,8 @@ namespace UltraPlusModManager.Models
         }
         
         public string UltraPlusVersion => HasUltraPlus ? GetUltraPlusVersion() : "Not Installed";
+        public string AvailableVersion { get; set; }
+        public bool HasVersionMismatch => HasUltraPlus && !string.IsNullOrEmpty(AvailableVersion) && IsNewerVersion(AvailableVersion, UltraPlusVersion);
         public Visibility HasNoUltraPlus => !HasUltraPlus ? Visibility.Visible : Visibility.Collapsed;
         public string NexusUrl => Config?.nexus_url;
         public string WikiUrl => Config?.wiki_url;
@@ -151,6 +154,18 @@ namespace UltraPlusModManager.Models
         public string FindWinFolder()
         {
             return GamePathService.FindWinFolder(this);
+        }
+        
+        private static bool IsNewerVersion(string available, string installed)
+        {
+            var availableParts = available.Split('_');
+            var installedParts = installed.Split('_');
+            
+            if (availableParts[0] != installedParts[0]) return true;
+            
+            if (installedParts.Length == 1) return false;
+            if (availableParts.Length == 1) return true;
+            return string.Compare(availableParts[1], installedParts[1], StringComparison.OrdinalIgnoreCase) > 0;
         }
     }
 

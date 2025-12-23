@@ -509,6 +509,17 @@ namespace UltraPlusModManager.Services
                     .Any(f => Path.GetFileName(f).Contains("UltraPlus", StringComparison.OrdinalIgnoreCase));
             }
             
+            // Also check main Paks directory
+            if (!hasPak)
+            {
+                var paksPath = Path.GetDirectoryName(modsPath);
+                if (Directory.Exists(paksPath))
+                {
+                    hasPak = Directory.GetFiles(paksPath, "*.pak")
+                        .Any(f => Path.GetFileName(f).Contains("UltraPlus", StringComparison.OrdinalIgnoreCase));
+                }
+            }
+            
             var winFolder = GamePathService.FindWinFolder(game);
             var hasUE4SS = false;
             if (winFolder != null)
@@ -527,7 +538,7 @@ namespace UltraPlusModManager.Services
         
         private string GetPackagedThumbnail(string gameKey)
         {
-            var appDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusModManager", "Thumbnails", $"{gameKey}.jpg");
+            var appDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", "Thumbnails", $"{gameKey}.jpg");
             if (File.Exists(appDataPath))
                 return appDataPath;
             return $"ms-appx:///Assets/Thumbnails/{gameKey}.jpg";

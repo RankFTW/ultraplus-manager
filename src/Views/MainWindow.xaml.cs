@@ -1,10 +1,14 @@
+using System;
 using Microsoft.UI.Xaml;
+using UltraPlusModManager.Models;
+using UltraPlusModManager.Services;
 using UltraPlusModManager.ViewModels;
 
 namespace UltraPlusModManager.Views
 {
     public sealed partial class MainWindow : Window
     {
+        private readonly DataPersistenceService _dataService = new();
         public MainWindow()
         {
             this.InitializeComponent();
@@ -16,6 +20,7 @@ namespace UltraPlusModManager.Views
             
             // Handle window activation for config refresh
             this.Activated += MainWindow_Activated;
+            this.Closed += (s, e) => SaveWindowBounds();
             
             // Force system titlebar
             this.ExtendsContentIntoTitleBar = false;
@@ -23,7 +28,7 @@ namespace UltraPlusModManager.Views
             try
             {
                 // Set window icon
-                this.AppWindow.SetIcon("Assets/Icon/UMM_Dark.ico");
+                this.AppWindow.SetIcon("Assets/Icon/U_LOGO_3.ico");
                 
                 // Apply dark theme to titlebar
                 var titleBar = this.AppWindow.TitleBar;
@@ -34,13 +39,21 @@ namespace UltraPlusModManager.Views
                 titleBar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(255, 64, 64, 64);
                 titleBar.ButtonPressedBackgroundColor = Windows.UI.Color.FromArgb(255, 96, 96, 96);
                 
-                var displayArea = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(this.AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Primary);
-                var workArea = displayArea.WorkArea;
+                // Restore saved window bounds or use defaults
+                var savedBounds = _dataService.LoadData<WindowBounds>("window_bounds.json");
                 
-                var width = (int)(workArea.Width * 0.4);
-                var height = (int)(workArea.Height * 0.8);
-                
-                this.AppWindow.Resize(new Windows.Graphics.SizeInt32(width, height));
+                if (savedBounds.Width > 0 && savedBounds.Height > 0)
+                {
+                    this.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(savedBounds.X, savedBounds.Y, savedBounds.Width, savedBounds.Height));
+                }
+                else
+                {
+                    var displayArea = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(this.AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Primary);
+                    var workArea = displayArea.WorkArea;
+                    var width = (int)(workArea.Width * 0.4);
+                    var height = (int)(workArea.Height * 0.8);
+                    this.AppWindow.Resize(new Windows.Graphics.SizeInt32(width, height));
+                }
             }
             catch
             {
@@ -63,11 +76,37 @@ namespace UltraPlusModManager.Views
                 else
                 {
                     viewModel?.StopStatusTimer();
+                    SaveWindowBounds();
                 }
             }
             catch (System.Runtime.InteropServices.COMException)
             {
                 // Window is closed, ignore activation events
+            }
+        }
+        
+        private void SaveWindowBounds()
+        {
+            try
+            {
+                var bounds = this.AppWindow.Position;
+                var size = this.AppWindow.Size;
+                
+                // Don't save if window is minimized
+                if (bounds.X <= -32000 || bounds.Y <= -32000) return;
+                
+                var windowBounds = new WindowBounds
+                {
+                    X = bounds.X,
+                    Y = bounds.Y,
+                    Width = Math.Max(400, size.Width),
+                    Height = Math.Max(300, size.Height)
+                };
+                _dataService.SaveData("window_bounds.json", windowBounds);
+            }
+            catch
+            {
+                // Ignore save errors
             }
         }
     }

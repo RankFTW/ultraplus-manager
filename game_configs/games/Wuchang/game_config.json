@@ -4,6 +4,7 @@
   "version": "0.3.2",
   "ue_game_path": "Project_Plague",
   "nexus_url": "",
+  "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Wuchang",
   "flags": {
     "gamepass": true,
     "no_console": false,

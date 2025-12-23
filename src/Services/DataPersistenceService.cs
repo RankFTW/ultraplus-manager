@@ -12,7 +12,7 @@ namespace UltraPlusModManager.Services
 
         public DataPersistenceService()
         {
-            _appDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusModManager");
+            _appDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager");
             Directory.CreateDirectory(_appDataPath);
         }
 

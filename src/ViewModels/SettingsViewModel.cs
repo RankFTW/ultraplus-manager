@@ -19,6 +19,8 @@ namespace UltraPlusModManager.ViewModels
         private bool _compactScreenshots;
         private bool _showAdvancedSeparately;
         private bool _showCategories;
+        private bool _hideDescriptions;
+        private double _fontSize;
 
 
         public string CurrentTheme
@@ -84,6 +86,35 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
+        public bool HideDescriptions
+        {
+            get => _hideDescriptions;
+            set
+            {
+                _hideDescriptions = value;
+                var preferences = _dataService.LoadData<Models.UserPreferences>("preferences.json");
+                preferences.HideDescriptions = value;
+                _dataService.SaveData("preferences.json", preferences);
+                OnPropertyChanged();
+            }
+        }
+        
+        public double FontSize
+        {
+            get => _fontSize;
+            set
+            {
+                _fontSize = value;
+                var preferences = _dataService.LoadData<Models.UserPreferences>("preferences.json");
+                preferences.FontSize = value;
+                _dataService.SaveData("preferences.json", preferences);
+                OnPropertyChanged();
+                UpdateAppFontSize?.Invoke(value);
+            }
+        }
+        
+        public static Action<double> UpdateAppFontSize;
+        
 
 
         public string AppVersion { get; }
@@ -108,6 +139,8 @@ namespace UltraPlusModManager.ViewModels
             _compactScreenshots = preferences.CompactScreenshots;
             _showAdvancedSeparately = preferences.ShowAdvancedSeparately;
             _showCategories = preferences.ShowCategories;
+            _hideDescriptions = preferences.HideDescriptions;
+            _fontSize = preferences.FontSize > 0 ? preferences.FontSize : 14;
 
             
             foreach (var path in preferences.CustomGamePassPaths)
@@ -117,7 +150,7 @@ namespace UltraPlusModManager.ViewModels
 
             var version = Assembly.GetExecutingAssembly().GetName().Version;
             AppVersion = version != null ? $"{version.Major}.{version.Minor}.{version.Build}" : "1.0.0";
-            BuildDate = File.GetCreationTime(Assembly.GetExecutingAssembly().Location).ToString("yyyy-MM-dd");
+            BuildDate = File.GetLastWriteTime(Assembly.GetExecutingAssembly().Location).ToString("yyyy-MM-dd");
 
             // Load available games
             var gameDetectionService = new GameDetectionService();
@@ -146,6 +179,7 @@ namespace UltraPlusModManager.ViewModels
                 // Update cached preferences
                 var preferences = _dataService.LoadData<Models.UserPreferences>("preferences.json");
                 mainViewModel.ShowCategories = preferences.ShowCategories;
+                mainViewModel.HideDescriptions = preferences.HideDescriptions;
                 mainViewModel.ForceRefreshConfigCommand?.Execute(null);
             }
         }

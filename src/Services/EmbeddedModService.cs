@@ -55,6 +55,9 @@ namespace UltraPlusModManager.Services
         {
             try
             {
+                var updateService = new UpdateService();
+                await updateService.UpdateManifests();
+                
                 var versionService = new ModVersionService();
                 var availableVersions = await versionService.GetLast5VersionsAsync(game.Name, game.Platform);
                 
@@ -174,10 +177,16 @@ namespace UltraPlusModManager.Services
                     var configPath = game.GetConfigPath();
                     var hasExistingConfig = configPath != null && File.Exists(configPath);
                     string backupContent = null;
+                    string backupKeybinds = null;
                     
                     if (hasExistingConfig)
                     {
                         backupContent = File.ReadAllText(configPath);
+                        var keybindsPath = Path.Combine(Path.GetDirectoryName(configPath), "keybinds.ini");
+                        if (File.Exists(keybindsPath))
+                        {
+                            backupKeybinds = File.ReadAllText(keybindsPath);
+                        }
                     }
                     
                     System.Diagnostics.Debug.WriteLine("Installing files...");
@@ -198,6 +207,12 @@ namespace UltraPlusModManager.Services
                                 File.WriteAllText(tempBackupPath, backupContent);
                                 MergeConfigs(tempBackupPath, newConfigPath);
                                 File.Delete(tempBackupPath);
+                                
+                                if (backupKeybinds != null)
+                                {
+                                    var keybindsPath = Path.Combine(Path.GetDirectoryName(newConfigPath), "keybinds.ini");
+                                    File.WriteAllText(keybindsPath, backupKeybinds);
+                                }
                             }
                         }
                     }
@@ -773,6 +788,9 @@ namespace UltraPlusModManager.Services
         {
             try
             {
+                var updateService = new UpdateService();
+                await updateService.UpdateManifests();
+                
                 var versionService = new ModVersionService();
                 var availableAddons = await versionService.GetAvailableAddonsAsync(game.Name, addonName);
                 

@@ -8,6 +8,7 @@ using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using UltraPlusModManager.Models;
 using UltraPlusModManager.Services;
 using UltraPlusModManager.Data;
@@ -31,6 +32,7 @@ namespace UltraPlusModManager.ViewModels
         private bool _isLoading;
         private bool _showDefaults;
         private bool _showCategories;
+        private bool _hideDescriptions;
         private bool _isAdvancedCollapsed = true;
         private bool _isAddonsCollapsed = true;
         private string _searchText = string.Empty;
@@ -45,6 +47,18 @@ namespace UltraPlusModManager.ViewModels
                 OnPropertyChanged();
             }
         }
+        
+        public bool HideDescriptions
+        {
+            get => _hideDescriptions;
+            set
+            {
+                _hideDescriptions = value;
+                OnPropertyChanged();
+            }
+        }
+        
+        public double AppFontSize { get; set; } = 14;
         public ObservableCollection<Game> Games { get; } = new();
         
         public string SearchText
@@ -76,15 +90,38 @@ namespace UltraPlusModManager.ViewModels
                 OnPropertyChanged(nameof(CanInstall));
                 OnPropertyChanged(nameof(CanUpdate));
                 OnPropertyChanged(nameof(ShowConfig));
+                OnPropertyChanged(nameof(ShowKeybindsButton));
                 ForceLoadConfig();
                 LoadAddons();
+                _ = LoadAvailableVersions();
             }
         }
 
         public bool IsGameSelected => SelectedGame != null;
         public Visibility CanInstall => SelectedGame != null && !SelectedGame.HasUltraPlus ? Visibility.Visible : Visibility.Collapsed;
         public Visibility CanUpdate => SelectedGame != null && SelectedGame.HasUltraPlus ? Visibility.Visible : Visibility.Collapsed;
-        public Visibility ShowConfig => SelectedGame?.HasUltraPlus == true ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility ShowConfig
+        {
+            get
+            {
+                if (SelectedGame?.HasUltraPlus != true) return Visibility.Collapsed;
+                var configPath = SelectedGame.GetConfigPath();
+                return (configPath != null && File.Exists(configPath)) || SelectedGame.HasUltraPlusUE4SS
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            }
+        }
+        public Visibility ShowKeybindsButton
+        {
+            get
+            {
+                if (SelectedGame?.HasUltraPlus != true) return Visibility.Collapsed;
+                var configPath = SelectedGame.GetConfigPath();
+                if (configPath == null) return Visibility.Collapsed;
+                var keybindsPath = Path.Combine(Path.GetDirectoryName(configPath), "keybinds.ini");
+                return File.Exists(keybindsPath) ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
         
         public bool IsLoading
         {
@@ -161,6 +198,78 @@ namespace UltraPlusModManager.ViewModels
         public ICommand RefreshConfigCommand { get; }
         public ICommand ForceRefreshConfigCommand { get; }
         public ICommand CheckGameDataUpdateCommand { get; }
+        public ICommand CheckAppUpdateCommand { get; }
+        public ICommand ViewChangelogCommand { get; }
+
+        public async Task OpenKeybindsDialog(Microsoft.UI.Xaml.XamlRoot xamlRoot)
+        {
+            if (SelectedGame?.HasUltraPlus != true) return;
+            
+            var configPath = SelectedGame.GetConfigPath();
+            if (configPath == null) return;
+            
+            var keybinds = _configService.LoadKeybinds(configPath);
+            var stackPanel = new StackPanel { Spacing = 12 };
+            
+            var modifiers = new[] { "None", "ALT", "CTRL", "SHIFT" };
+            var keys = new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
+                "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
+                "ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE",
+                "SPACE", "RETURN", "BACKSPACE", "TAB", "ESCAPE", "DELETE", "INSERT" };
+            
+            foreach (var keybind in keybinds)
+            {
+                var parts = keybind.Key.Split('+');
+                var modifier = parts.Length == 2 ? parts[0] : "None";
+                var key = parts.Length == 2 ? parts[1] : parts[0];
+                
+                var grid = new Grid { ColumnSpacing = 8 };
+                grid.ColumnDefinitions.Add(new Microsoft.UI.Xaml.Controls.ColumnDefinition { Width = new Microsoft.UI.Xaml.GridLength(1, Microsoft.UI.Xaml.GridUnitType.Star) });
+                grid.ColumnDefinitions.Add(new Microsoft.UI.Xaml.Controls.ColumnDefinition { Width = new Microsoft.UI.Xaml.GridLength(100) });
+                grid.ColumnDefinitions.Add(new Microsoft.UI.Xaml.Controls.ColumnDefinition { Width = new Microsoft.UI.Xaml.GridLength(100) });
+                
+                var textBlock = new TextBlock { Text = keybind.Description, VerticalAlignment = Microsoft.UI.Xaml.VerticalAlignment.Center };
+                var modifierCombo = new ComboBox { ItemsSource = modifiers, SelectedItem = modifier, Tag = keybind, HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch };
+                var keyCombo = new ComboBox { ItemsSource = keys, SelectedItem = key, Tag = keybind, HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch };
+                
+                Grid.SetColumn(textBlock, 0);
+                Grid.SetColumn(modifierCombo, 1);
+                Grid.SetColumn(keyCombo, 2);
+                grid.Children.Add(textBlock);
+                grid.Children.Add(modifierCombo);
+                grid.Children.Add(keyCombo);
+                stackPanel.Children.Add(grid);
+            }
+            
+            var dialog = new ContentDialog
+            {
+                Title = "Configure Keybinds",
+                Content = new ScrollViewer { Content = stackPanel, MaxHeight = 400 },
+                PrimaryButtonText = "Save",
+                CloseButtonText = "Cancel",
+                XamlRoot = xamlRoot
+            };
+            
+            var result = await dialog.ShowAsync();
+            if (result == ContentDialogResult.Primary)
+            {
+                foreach (var child in stackPanel.Children)
+                {
+                    if (child is Grid grid)
+                    {
+                        var modifierCombo = grid.Children.OfType<ComboBox>().FirstOrDefault();
+                        var keyCombo = grid.Children.OfType<ComboBox>().LastOrDefault();
+                        if (modifierCombo?.Tag is Keybind kb && keyCombo != null)
+                        {
+                            var mod = modifierCombo.SelectedItem?.ToString();
+                            var key = keyCombo.SelectedItem?.ToString();
+                            kb.Key = mod == "None" ? key : $"{mod}+{key}";
+                        }
+                    }
+                }
+                await _configService.SaveKeybinds(configPath, keybinds);
+            }
+        }
 
         public MainViewModel()
         {
@@ -187,6 +296,13 @@ namespace UltraPlusModManager.ViewModels
             var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
             _showDefaults = preferences.ShowDefaults;
             _showCategories = preferences.ShowCategories;
+            _hideDescriptions = preferences.HideDescriptions;
+            AppFontSize = preferences.FontSize > 0 ? preferences.FontSize : 14;
+            
+            SettingsViewModel.UpdateAppFontSize = (fontSize) => {
+                AppFontSize = fontSize;
+                OnPropertyChanged(nameof(AppFontSize));
+            };
 
 
             RefreshGamesCommand = new RelayCommand(() => RefreshGames());
@@ -207,7 +323,17 @@ namespace UltraPlusModManager.ViewModels
             RefreshConfigCommand = new RelayCommand(() => LoadConfig());
             ForceRefreshConfigCommand = new RelayCommand(() => ForceLoadConfig());
             CheckGameDataUpdateCommand = new RelayCommand(async () => await CheckGameDataUpdate());
+            CheckAppUpdateCommand = new RelayCommand(async () => await CheckAppUpdate());
             ToggleAddonsCommand = new RelayCommand(() => IsAddonsCollapsed = !IsAddonsCollapsed);
+            ViewChangelogCommand = new RelayCommand(async () => await ViewChangelog());
+
+            _ = Task.Run(async () => 
+            {
+                try { await _updateService.UpdateManifests(); }
+                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Manifest update error: {ex.Message}"); }
+            });
+
+            _ = Task.Run(async () => await CheckAppUpdateSilently());
 
             RefreshGames();
         }
@@ -398,7 +524,9 @@ namespace UltraPlusModManager.ViewModels
                         OnPropertyChanged(nameof(CanInstall));
                         OnPropertyChanged(nameof(CanUpdate));
                         OnPropertyChanged(nameof(ShowConfig));
+                        OnPropertyChanged(nameof(ShowKeybindsButton));
                         LoadConfig();
+                        await LoadAvailableVersions();
                     }
                 }
                 catch (Exception ex)
@@ -441,6 +569,7 @@ namespace UltraPlusModManager.ViewModels
                     
                     // Reload configuration
                     LoadConfig();
+                    await LoadAvailableVersions();
                 }
             }
             catch (Exception ex)
@@ -538,7 +667,7 @@ namespace UltraPlusModManager.ViewModels
                         // If we already have settings, try to update them instead of recreating
                         if (ConfigSettings.Any())
                         {
-                            if (_configService.UpdateExistingSettings(ConfigSettings.ToList(), configPath))
+                            if (_configService.UpdateExistingSettings(ConfigSettings.ToList(), configPath, SelectedGame))
                             {
                                 LoadPresets(configPath);
                                 return;
@@ -553,7 +682,7 @@ namespace UltraPlusModManager.ViewModels
                         AvailablePresets.Clear();
                         Converters.IsAdvancedToVisibilityConverter.Reset();
                         
-                        var settings = _configService.LoadConfig(configPath);
+                        var settings = _configService.LoadConfig(configPath, SelectedGame);
                         
                         var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
                         
@@ -622,7 +751,8 @@ namespace UltraPlusModManager.ViewModels
         {
             AvailablePresets.Clear();
             var presets = _configService.GetAvailablePresets(configPath);
-            foreach (var preset in presets)
+            var order = new[] { "low", "low_raytracing", "medium", "medium_raytracing", "high", "high_raytracing", "veryhigh", "veryhigh_raytracing", "epic", "epic_raytracing" };
+            foreach (var preset in presets.OrderBy(p => p.StartsWith("uplus_", StringComparison.OrdinalIgnoreCase) ? -1 : Array.IndexOf(order, p.ToLower())))
             {
                 AvailablePresets.Add(preset);
             }
@@ -733,7 +863,7 @@ namespace UltraPlusModManager.ViewModels
                 var success = await _modService.UninstallAddon(SelectedGame, addon);
                 if (success)
                 {
-                    LoadAddons(); // Refresh addon status
+                    LoadAddons();
                 }
                 else
                 {
@@ -764,7 +894,7 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
-        private void LoadAddons()
+        private async void LoadAddons()
         {
             try
             {
@@ -773,6 +903,9 @@ namespace UltraPlusModManager.ViewModels
                 if (SelectedGame?.Config?.addons != null)
                 {
                     System.Diagnostics.Debug.WriteLine($"Found {SelectedGame.Config.addons.Count} addons for {SelectedGame.Name}");
+                    
+                    var versionService = new ModVersionService();
+                    var allAvailableAddons = await versionService.GetAvailableAddonsAsync(SelectedGame.Name);
                     
                     foreach (var addon in SelectedGame.Config.addons)
                     {
@@ -803,11 +936,40 @@ namespace UltraPlusModManager.ViewModels
                                     {
                                         newAddon.IsInstalled = true;
                                         var versionMatch = System.Text.RegularExpressions.Regex.Match(installedAddon.Version, @"v([\d\.]+(?:-[\w\d]+)?)");
-                                        newAddon.InstalledVersion = versionMatch.Success ? versionMatch.Groups[1].Value : "Unknown";
+                                        newAddon.InstalledVersion = versionMatch.Success ? "v" + versionMatch.Groups[1].Value.TrimEnd('.') : "Unknown";
                                     }
                                 }
                             }
                             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Addon registry error: {ex.Message}"); }
+                            
+                            // Check for manually installed addons by searching Paks directory
+                            if (!newAddon.IsInstalled)
+                            {
+                                try
+                                {
+                                    var paksPath = GamePathService.GetPakModsPath(SelectedGame);
+                                    if (Directory.Exists(paksPath))
+                                    {
+                                        var addonFiles = Directory.GetFiles(paksPath, "*.pak")
+                                            .Where(f => Path.GetFileName(f).Contains(addon.FileName, StringComparison.OrdinalIgnoreCase))
+                                            .ToList();
+                                        
+                                        if (addonFiles.Any())
+                                        {
+                                            newAddon.IsInstalled = true;
+                                            newAddon.InstalledVersion = "Manual";
+                                        }
+                                    }
+                                }
+                                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Manual addon detection error: {ex.Message}"); }
+                            }
+                            
+                            // Match available version from batch fetch
+                            var latestAddon = allAvailableAddons.FirstOrDefault(a => a.FileName.Contains(addon.Name, StringComparison.OrdinalIgnoreCase));
+                            if (latestAddon != null)
+                            {
+                                newAddon.AvailableVersion = "v" + latestAddon.Version.TrimEnd('.');
+                            }
                             
                             Addons.Add(newAddon);
                         }
@@ -1048,7 +1210,7 @@ namespace UltraPlusModManager.ViewModels
                 var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                 {
                     Title = "Permission Denied",
-                    Content = "Cannot access the selected executable. For GamePass games, try running UltraPlus Mod Manager as administrator, or select a different executable.",
+                    Content = "Cannot access the selected executable.",
                     CloseButtonText = "OK",
                     XamlRoot = App.MainWindow.Content.XamlRoot
                 };
@@ -1135,7 +1297,7 @@ namespace UltraPlusModManager.ViewModels
                 var success = await _modService.InstallAddon(SelectedGame, file);
                 if (success)
                 {
-                    LoadAddons(); // Refresh addon status
+                    LoadAddons();
                 }
                 else
                 {
@@ -1273,10 +1435,17 @@ namespace UltraPlusModManager.ViewModels
             IsLoading = true;
             try
             {
-                System.Diagnostics.Debug.WriteLine("Starting manual update check...");
-                var hasUpdate = await _updateService.CheckForGameDataUpdate();
-                System.Diagnostics.Debug.WriteLine($"Manual update check result: {hasUpdate}");
-                if (hasUpdate)
+                await _updateService.UpdateManifests();
+                var hasGameDataUpdate = await _updateService.CheckForGameDataUpdate();
+                var appUpdate = await _updateService.CheckForAppUpdate();
+                
+                if (appUpdate != null)
+                {
+                    await ShowUpdateDialog(appUpdate);
+                    return;
+                }
+                
+                if (hasGameDataUpdate)
                 {
                     var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                     {
@@ -1290,9 +1459,7 @@ namespace UltraPlusModManager.ViewModels
                     var result = await dialog.ShowAsync();
                     if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
                     {
-                        System.Diagnostics.Debug.WriteLine("User confirmed update, calling UpdateGameData...");
                         var success = await _updateService.UpdateGameData();
-                        System.Diagnostics.Debug.WriteLine($"UpdateGameData result: {success}");
                         if (success)
                         {
                             RefreshGames();
@@ -1307,16 +1474,21 @@ namespace UltraPlusModManager.ViewModels
                         }
                     }
                 }
-                else
+                else if (appUpdate == null)
                 {
                     var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                     {
                         Title = "No Updates",
-                        Content = "Game data is up to date.",
+                        Content = "Everything is up to date.",
                         CloseButtonText = "OK",
                         XamlRoot = App.MainWindow.Content.XamlRoot
                     };
                     await dialog.ShowAsync();
+                }
+                
+                if (SelectedGame != null)
+                {
+                    await LoadAvailableVersions();
                 }
             }
             catch
@@ -1360,10 +1532,160 @@ namespace UltraPlusModManager.ViewModels
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Silent update check error: {ex.Message}"); }
         }
 
+        private async Task CheckAppUpdateSilently()
+        {
+            try
+            {
+                var newVersion = await _updateService.CheckForAppUpdate();
+                if (newVersion != null)
+                {
+                    App.MainWindow.DispatcherQueue.TryEnqueue(async () => {
+                        await ShowUpdateDialog(newVersion);
+                    });
+                }
+            }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"App update check error: {ex.Message}"); }
+        }
+
+        private async Task CheckAppUpdate()
+        {
+            IsLoading = true;
+            try
+            {
+                var newVersion = await _updateService.CheckForAppUpdate();
+                if (newVersion != null)
+                {
+                    await ShowUpdateDialog(newVersion);
+                }
+                else
+                {
+                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                    {
+                        Title = "No Updates",
+                        Content = "You are running the latest version.",
+                        CloseButtonText = "OK",
+                        XamlRoot = App.MainWindow.Content.XamlRoot
+                    };
+                    await dialog.ShowAsync();
+                }
+            }
+            catch
+            {
+                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                {
+                    Title = "Update Check Failed",
+                    Content = "Unable to check for updates. Please try again later.",
+                    CloseButtonText = "OK",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                await dialog.ShowAsync();
+            }
+            finally
+            {
+                IsLoading = false;
+            }
+        }
+
+        private async Task ShowUpdateDialog(VersionInfo version)
+        {
+            var stackPanel = new StackPanel { Spacing = 12 };
+            
+            var infoText = new TextBlock 
+            { 
+                Text = $"Version {version.Version} is available ({version.InstallerSize / 1024 / 1024:F1} MB)",
+                TextWrapping = TextWrapping.Wrap
+            };
+            stackPanel.Children.Add(infoText);
+            
+            if (!string.IsNullOrEmpty(version.Changelog))
+            {
+                var changelogHeader = new TextBlock 
+                { 
+                    Text = "What's New:",
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    Margin = new Thickness(0, 8, 0, 4)
+                };
+                stackPanel.Children.Add(changelogHeader);
+                
+                var markdown = new CommunityToolkit.WinUI.UI.Controls.MarkdownTextBlock
+                {
+                    Text = version.Changelog,
+                    Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent)
+                };
+                
+                var scrollViewer = new ScrollViewer 
+                { 
+                    Content = markdown, 
+                    MaxHeight = 300,
+                    Margin = new Thickness(0, 0, 0, 8)
+                };
+                stackPanel.Children.Add(scrollViewer);
+            }
+            
+            var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+            {
+                Title = "Update Available",
+                Content = stackPanel,
+                PrimaryButtonText = "Download",
+                CloseButtonText = "Later",
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+            
+            var result = await dialog.ShowAsync();
+            if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+            {
+                await DownloadAndInstallUpdate(version);
+            }
+        }
+
+        private async Task DownloadAndInstallUpdate(VersionInfo version)
+        {
+            IsLoading = true;
+            try
+            {
+                var tempPath = Path.Combine(Path.GetTempPath(), "UltraPlusModManager2-Setup.exe");
+                var success = await _updateService.DownloadInstaller(version.InstallerUrl, tempPath);
+                
+                if (success)
+                {
+                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                    {
+                        Title = "Download Complete",
+                        Content = "The installer has been downloaded. The application will now close to begin installation.",
+                        PrimaryButtonText = "Install Now",
+                        CloseButtonText = "Cancel",
+                        XamlRoot = App.MainWindow.Content.XamlRoot
+                    };
+                    
+                    var result = await dialog.ShowAsync();
+                    if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+                    {
+                        _updateService.LaunchInstaller(tempPath);
+                        App.MainWindow.Close();
+                    }
+                }
+                else
+                {
+                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                    {
+                        Title = "Download Failed",
+                        Content = "Failed to download the installer. Please try again later.",
+                        CloseButtonText = "OK",
+                        XamlRoot = App.MainWindow.Content.XamlRoot
+                    };
+                    await dialog.ShowAsync();
+                }
+            }
+            finally
+            {
+                IsLoading = false;
+            }
+        }
+
         private void OnThumbnailsUpdated()
         {
             App.MainWindow.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => {
-                var appDataThumbnailsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusModManager", "Thumbnails");
+                var appDataThumbnailsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", "Thumbnails");
                 if (Directory.Exists(appDataThumbnailsPath))
                 {
                     var updatedFiles = Directory.GetFiles(appDataThumbnailsPath, "*.jpg").Select(f => Path.GetFileNameWithoutExtension(f)).ToHashSet();
@@ -1405,6 +1727,74 @@ namespace UltraPlusModManager.ViewModels
                 {
                     Games.Add(game);
                 }
+            }
+        }
+
+        private async Task LoadAvailableVersions()
+        {
+            if (SelectedGame == null) return;
+            
+            try
+            {
+                var versionService = new ModVersionService();
+                var latestMod = (await versionService.GetLast5VersionsAsync(SelectedGame.Name, SelectedGame.Platform)).FirstOrDefault();
+                if (latestMod != null)
+                {
+                    SelectedGame.AvailableVersion = latestMod.Version;
+                    OnPropertyChanged(nameof(SelectedGame));
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to load available versions: {ex.Message}");
+            }
+        }
+
+        private async Task ViewChangelog()
+        {
+            if (SelectedGame?.HasUltraPlus != true) return;
+            
+            try
+            {
+                var configPath = SelectedGame.GetConfigPath();
+                if (configPath != null)
+                {
+                    var changelogPath = Path.Combine(Path.GetDirectoryName(configPath), "changelog.txt");
+                    if (File.Exists(changelogPath))
+                    {
+                        var content = await File.ReadAllTextAsync(changelogPath);
+                        var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                        {
+                            Title = "Ultra+ Changelog",
+                            Content = new ScrollViewer { Content = new TextBlock { Text = content, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Consolas"), IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap }, MaxHeight = 500 },
+                            CloseButtonText = "Close",
+                            XamlRoot = App.MainWindow.Content.XamlRoot
+                        };
+                        await dialog.ShowAsync();
+                    }
+                    else
+                    {
+                        var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                        {
+                            Title = "Changelog Not Found",
+                            Content = "No changelog.txt file found in the config directory.",
+                            CloseButtonText = "OK",
+                            XamlRoot = App.MainWindow.Content.XamlRoot
+                        };
+                        await dialog.ShowAsync();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                {
+                    Title = "Error",
+                    Content = $"Failed to read changelog: {ex.Message}",
+                    CloseButtonText = "OK",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                await dialog.ShowAsync();
             }
         }
 

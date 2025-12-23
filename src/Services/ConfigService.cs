@@ -18,21 +18,20 @@ namespace UltraPlusModManager.Services
             _categoryService = new ConfigCategoryService();
         }
 
-        public List<ConfigSetting> LoadConfig(string configPath)
+        public List<ConfigSetting> LoadConfig(string configPath, Game game = null)
         {
             var settings = new List<ConfigSetting>();
             
-            if (!File.Exists(configPath))
-            {
-                return settings;
-            }
+            if (!File.Exists(configPath)) return settings;
 
-            // Load parser-friendly settings for display information
-            var configDir = Path.GetDirectoryName(configPath);
-            var parserFriendlyPath = Path.Combine(configDir, "parser_friendly_settings.ini");
+            // Determine parser config directory - if legacy path, find UE4SS location
+            var parserConfigDir = GetParserConfigDirectory(configPath, game);
+            
+            // Load parser-friendly settings from UE4SS location
+            var parserFriendlyPath = Path.Combine(parserConfigDir, "parser_friendly_settings.ini");
             var parserSettings = LoadParserFriendlySettings(parserFriendlyPath);
 
-            // Load current values from UltraPlusConfig.ini
+            // Load current values from actual config location
             var currentValues = LoadCurrentValues(configPath);
 
             // Load default values
@@ -98,13 +97,13 @@ namespace UltraPlusModManager.Services
             }
         }
 
-        public bool UpdateExistingSettings(List<ConfigSetting> existingSettings, string configPath)
+        public bool UpdateExistingSettings(List<ConfigSetting> existingSettings, string configPath, Game game = null)
         {
             if (!File.Exists(configPath)) return false;
             
-            // Check if parser-friendly settings file has changed
-            var configDir = Path.GetDirectoryName(configPath);
-            var parserFriendlyPath = Path.Combine(configDir, "parser_friendly_settings.ini");
+            // Determine parser config directory - if legacy path, find UE4SS location
+            var parserConfigDir = GetParserConfigDirectory(configPath, game);
+            var parserFriendlyPath = Path.Combine(parserConfigDir, "parser_friendly_settings.ini");
             if (File.Exists(parserFriendlyPath))
             {
                 var parserSettings = LoadParserFriendlySettings(parserFriendlyPath);
@@ -386,6 +385,146 @@ namespace UltraPlusModManager.Services
             return true;
         }
 
+        public List<Keybind> LoadKeybinds(string configPath)
+        {
+            var keybinds = new List<Keybind>();
+            var configDir = Path.GetDirectoryName(configPath);
+            var keybindsPath = Path.Combine(configDir, "keybinds.ini");
+            
+            if (!File.Exists(keybindsPath))
+            {
+                return GetDefaultKeybinds();
+            }
+
+            try
+            {
+                var lines = File.ReadAllLines(keybindsPath);
+                string currentComment = "";
+                
+                foreach (var line in lines)
+                {
+                    var trimmed = line.Trim();
+                    
+                    if (trimmed.StartsWith(";"))
+                    {
+                        currentComment = trimmed.Substring(1).Trim();
+                        continue;
+                    }
+                    
+                    if (string.IsNullOrEmpty(trimmed) || trimmed.StartsWith("[")) 
+                    {
+                        currentComment = "";
+                        continue;
+                    }
+                    
+                    var parts = trimmed.Split('=', 2);
+                    if (parts.Length == 2)
+                    {
+                        keybinds.Add(new Keybind
+                        {
+                            Action = parts[0].Trim(),
+                            Key = parts[1].Trim(),
+                            Description = currentComment
+                        });
+                        currentComment = "";
+                    }
+                }
+            }
+            catch { }
+            
+            return keybinds.Count > 0 ? keybinds : GetDefaultKeybinds();
+        }
+
+        public Task SaveKeybinds(string configPath, List<Keybind> keybinds)
+        {
+            try
+            {
+                var configDir = Path.GetDirectoryName(configPath);
+                var keybindsPath = Path.Combine(configDir, "keybinds.ini");
+                
+                var lines = new List<string>
+                {
+                    "[GlobalKeybinds]"
+                };
+                
+                foreach (var keybind in keybinds)
+                {
+                    if (!string.IsNullOrEmpty(keybind.Description))
+                    {
+                        lines.Add($"; {keybind.Description}");
+                    }
+                    lines.Add($"{keybind.Action}={keybind.Key}");
+                    lines.Add("");
+                }
+                
+                File.WriteAllLines(keybindsPath, lines);
+                return Task.CompletedTask;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Keybinds save error: {ex.Message}");
+                return Task.FromException(ex);
+            }
+        }
+
+        private List<Keybind> GetDefaultKeybinds()
+        {
+            return new List<Keybind>
+            {
+                new Keybind { Action = "ApplySettings", Key = "F12", Description = "Apply settings keybind" },
+                new Keybind { Action = "DisableDynamicFPS", Key = "ALT+F12", Description = "Turn off dynamic FPS keybind" },
+                new Keybind { Action = "ResetToGameDefaults", Key = "ALT+F2", Description = "Reset to game defaults keybind" }
+            };
+        }
+
+        public bool ValidateKeybind(string keybind)
+        {
+            if (string.IsNullOrWhiteSpace(keybind)) return false;
+            
+            var validModifiers = new[] { "ALT", "CTRL", "CONTROL", "SHIFT" };
+            var parts = keybind.Split('+');
+            
+            if (parts.Length > 2) return false;
+            if (parts.Length == 2 && !validModifiers.Contains(parts[0].ToUpper())) return false;
+            
+            var key = parts.Length == 2 ? parts[1] : parts[0];
+            return !string.IsNullOrWhiteSpace(key);
+        }
+
+        private string GetParserConfigDirectory(string configPath, Game game)
+        {
+            // Check if this is a legacy path (in Binaries/Win* folder)
+            if (configPath.Contains("Binaries") && !configPath.Contains("ue4ss"))
+            {
+                // Legacy path - find UE4SS location
+                if (game != null)
+                {
+                    var ue4ssPath = GamePathService.GetUE4SSPath(game);
+                    if (ue4ssPath != null)
+                    {
+                        return Path.Combine(ue4ssPath, "Mods", "UltraPlusExtensions", "scripts", "config");
+                    }
+                }
+            }
+            return Path.GetDirectoryName(configPath);
+        }
+
+        private string GetLegacyConfigPath(Game game)
+        {
+            if (game == null) return null;
+            
+            try
+            {
+                var winFolder = GamePathService.FindWinFolder(game);
+                if (winFolder != null)
+                {
+                    var legacyPath = Path.Combine(winFolder, "UltraPlusConfig.ini");
+                    if (File.Exists(legacyPath)) return legacyPath;
+                }
+            }
+            catch { }
+            return null;
+        }
 
     }
 }

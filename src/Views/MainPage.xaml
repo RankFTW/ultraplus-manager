@@ -15,12 +15,27 @@
         <converters:IsAdvancedToVisibilityConverter x:Key="IsAdvancedToVisibilityConverter"/>
         <converters:BoolToRotationConverter x:Key="BoolToRotationConverter"/>
         <converters:AdvancedSettingVisibilityConverter x:Key="AdvancedSettingVisibilityConverter"/>
-
+        
+        <x:Double x:Key="TextControlFontSize">14</x:Double>
+        <x:Double x:Key="ControlContentThemeFontSize">14</x:Double>
+        <x:Double x:Key="ContentControlFontSize">14</x:Double>
+        <x:Double x:Key="TextBoxFontSize">14</x:Double>
+        <x:Double x:Key="BodyTextBlockFontSize">14</x:Double>
+        <x:Double x:Key="BodyStrongTextBlockFontSize">14</x:Double>
+        <x:Double x:Key="CaptionTextBlockFontSize">12</x:Double>
+        <x:Double x:Key="BaseTextBlockFontSize">14</x:Double>
+        <x:Double x:Key="SubtitleTextBlockFontSize">20</x:Double>
+        <x:Double x:Key="TitleTextBlockFontSize">28</x:Double>
+        <x:Double x:Key="SmallFontSize">11</x:Double>
+        <x:Double x:Key="MediumFontSize">13</x:Double>
+        <x:Double x:Key="LargeFontSize">16</x:Double>
+        <x:Double x:Key="TinyFontSize">10</x:Double>
+        <x:Double x:Key="NormalFontSize">12</x:Double>
 
     </Page.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="400"/>
+            <ColumnDefinition x:Name="SidebarColumn" Width="400"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         
@@ -44,12 +59,12 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <Button Grid.Column="0" Content="Refresh Games" Command="{Binding RefreshGamesCommand}" 
-                            Height="32" Margin="0,0,8,0"/>
+                            MinHeight="32" Margin="0,0,8,0"/>
                     <StackPanel Grid.Column="1" Orientation="Horizontal">
-                        <Button Content="🔄" Command="{Binding CheckGameDataUpdateCommand}" 
-                                Height="32" Width="48" FontSize="16" Margin="0,0,8,0"/>
+                        <Button Content="Check for Updates" Command="{Binding CheckGameDataUpdateCommand}" 
+                                MinHeight="32" Margin="0,0,8,0"/>
                         <Button Content="⚙" Command="{Binding OpenSettingsCommand}" 
-                                Height="32" Width="48" FontSize="16"/>
+                                MinHeight="32" MinWidth="48" FontSize="{ThemeResource LargeFontSize}"/>
                     </StackPanel>
                 </Grid>
                 
@@ -76,7 +91,7 @@
                 
                 <!-- Game Title -->
                 <TextBlock Grid.Row="3" Text="{Binding SelectedGame.DisplayName}" 
-                           FontSize="16" FontWeight="Bold" Margin="0,0,0,5"/>
+                           FontSize="{ThemeResource LargeFontSize}" FontWeight="Bold" Margin="0,0,0,5"/>
                 
                 <!-- Separator -->
                 <Border Grid.Row="4" Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" 
@@ -101,13 +116,13 @@
                                                 <Image Source="{Binding ThumbnailPath}" Stretch="UniformToFill"/>
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13"/>
-                                                <TextBlock Text="{Binding Platform}" FontSize="11" Opacity="0.8"/>
+                                                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="{ThemeResource MediumFontSize}"/>
+                                                <TextBlock Text="{Binding Platform}" FontSize="{StaticResource SmallFontSize}" Opacity="0.8"/>
                                             </StackPanel>
                                             <Border Grid.Column="2" Background="Green" CornerRadius="8" Padding="6,2" 
                                                     VerticalAlignment="Top" Margin="4,0,0,0"
                                                     Visibility="{Binding HasUltraPlus}">
-                                                <TextBlock Text="U+" FontSize="10" FontWeight="Bold" Foreground="White"/>
+                                                <TextBlock Text="U+" FontSize="{ThemeResource TinyFontSize}" FontWeight="Bold" Foreground="White"/>
                                             </Border>
                                         </Grid>
                                     </Border>
@@ -116,7 +131,7 @@
                         </ListView>
                         
                         <TextBlock Text="Not Detected" FontWeight="SemiBold" Margin="0,10,0,5" 
-                                   Opacity="0.7" FontSize="12"/>
+                                   Opacity="0.7" FontSize="{ThemeResource NormalFontSize}"/>
                         <ItemsControl ItemsSource="{Binding NotDetectedGames}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -129,8 +144,8 @@
                                             <ToolTip Content="Click to select game's root install path"/>
                                         </ToolTipService.ToolTip>
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="📁" FontSize="12" Margin="0,0,6,0"/>
-                                            <TextBlock Text="{Binding}" FontSize="12"/>
+                                            <TextBlock Text="📁" FontSize="{ThemeResource NormalFontSize}" Margin="0,0,6,0"/>
+                                            <TextBlock Text="{Binding}" FontSize="{ThemeResource NormalFontSize}"/>
                                         </StackPanel>
                                     </Button>
                                 </DataTemplate>
@@ -142,18 +157,23 @@
         </Border>
         
         <!-- Game Details -->
-        <Border x:Name="GameDetailsBorder" Grid.Column="1" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Padding="20">
+        <Border x:Name="GameDetailsBorder" Grid.Column="1" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Padding="20,20,20,20">
                 
                 <ScrollViewer>
                     <StackPanel>
+                        <Button x:Name="SidebarToggle" Content="◀" 
+                                HorizontalAlignment="Left" 
+                                MinWidth="24" MinHeight="24" Padding="4" FontSize="{ThemeResource NormalFontSize}" Margin="0,0,0,5"
+                                Click="SidebarToggle_Click"/>
+                        
                         <!-- Game Information Card -->
                         <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" 
                                 CornerRadius="8" Padding="16" Margin="0,0,0,20">
                             <StackPanel>
                                 <Grid Margin="0,0,0,10">
-                                    <TextBlock Text="Game Information" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <Button Content="?" HorizontalAlignment="Right" Width="24" Height="24" 
-                                            FontSize="12" Padding="0" CornerRadius="12"
+                                    <TextBlock Text="Game Information" FontSize="{ThemeResource LargeFontSize}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <Button Content="?" HorizontalAlignment="Right" MinWidth="24" MinHeight="24" 
+                                            FontSize="{ThemeResource NormalFontSize}" Padding="0" CornerRadius="12"
                                             Click="GameInfoHelp_Click"/>
                                 </Grid>
                                 <Grid>
@@ -176,10 +196,10 @@
                                         </TextBlock>
                                         <StackPanel Orientation="Horizontal" Margin="0,2">
                                             <HyperlinkButton Content="Nexus Mods" NavigateUri="{Binding SelectedGame.NexusUrl}" 
-                                                             Margin="-12,0,0,0" Padding="12,4" FontSize="12"
+                                                             Margin="-12,0,0,0" Padding="12,4" FontSize="{ThemeResource NormalFontSize}"
                                                              Visibility="{Binding SelectedGame.HasNexusUrl, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                             <HyperlinkButton Content="Wiki" NavigateUri="{Binding SelectedGame.WikiUrl}" 
-                                                             Margin="0,0,0,0" Padding="12,4" FontSize="12"
+                                                             Margin="0,0,0,0" Padding="12,4" FontSize="{ThemeResource NormalFontSize}"
                                                              Visibility="{Binding SelectedGame.HasWikiUrl, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                         </StackPanel>
                                     </StackPanel>
@@ -187,6 +207,10 @@
                                         <TextBlock Margin="0,2">
                                             <Run Text="Ultra+ Version: "/>
                                             <Run Text="{Binding SelectedGame.UltraPlusVersion}"/>
+                                        </TextBlock>
+                                        <TextBlock Margin="0,2" Visibility="{Binding SelectedGame.HasVersionMismatch, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <Run Text="Available: "/>
+                                            <Run Text="{Binding SelectedGame.AvailableVersion}" FontSize="{StaticResource SmallFontSize}"/>
                                         </TextBlock>
                                         <TextBlock Margin="0,2">
                                             <Run Text="Status: "/>
@@ -196,11 +220,11 @@
                                             <TextBlock Text="Components: " Margin="0,0,4,0"/>
                                             <Border Background="Green" CornerRadius="3" Padding="4,1" Margin="0,0,4,0"
                                                     Visibility="{Binding SelectedGame.HasUltraPlusPak}">
-                                                <TextBlock Text="PAK" FontSize="10" Foreground="White"/>
+                                                <TextBlock Text="PAK" FontSize="{ThemeResource TinyFontSize}" Foreground="White"/>
                                             </Border>
                                             <Border Background="Blue" CornerRadius="3" Padding="4,1"
                                                     Visibility="{Binding SelectedGame.HasUltraPlusUE4SS}">
-                                                <TextBlock Text="UE4SS" FontSize="10" Foreground="White"/>
+                                                <TextBlock Text="UE4SS" FontSize="{ThemeResource TinyFontSize}" Foreground="White"/>
                                             </Border>
                                             <TextBlock Text="None" Opacity="0.6" 
                                                        Visibility="{Binding SelectedGame.HasNoUltraPlus}"/>
@@ -208,21 +232,38 @@
                                     </StackPanel>
                                 </Grid>
                                 
+                                <!-- Folder Actions Button -->
+                                <Button Content="📁" HorizontalAlignment="Left" Margin="0,15,0,0" MinWidth="36" MinHeight="32" Padding="0">
+                                    <Button.Flyout>
+                                        <MenuFlyout>
+                                            <MenuFlyoutItem Text="Open Game Folder" Click="OpenGameFolder_Click"/>
+                                            <MenuFlyoutItem Text="Open UE4SS Folder" Click="OpenUE4SSFolder_Click" 
+                                                            Visibility="{Binding SelectedGame.HasUltraPlusUE4SS, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                            <MenuFlyoutItem Text="Copy UE4SS.log to Clipboard" Click="CopyUE4SSLog_Click" 
+                                                            Visibility="{Binding SelectedGame.HasUltraPlusUE4SS, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
+                                
                                 <!-- Action Buttons -->
                                 <StackPanel Orientation="Horizontal" Margin="0,15,0,0" HorizontalAlignment="Right">
+                                    <Button Content="📋 Changelog" Command="{Binding ViewChangelogCommand}" 
+                                            MinHeight="32" Margin="0,0,8,0" Padding="16,4"
+                                            Visibility="{Binding CanUpdate}"/>
+                                    
                                     <Button Content="▶ Launch" Command="{Binding LaunchGameCommand}" 
-                                            Height="32" Margin="0,0,8,0" Padding="16,4"/>
+                                            MinHeight="32" Margin="0,0,8,0" Padding="16,4"/>
                                     
                                     <Button Content="Install Ultra+" Command="{Binding InstallModCommand}" 
-                                            Height="32" Margin="0,0,8,0" Padding="16,4"
+                                            MinHeight="32" Margin="0,0,8,0" Padding="16,4"
                                             Visibility="{Binding CanInstall}"/>
                                     
                                     <Button Content="Update" Command="{Binding UpdateModCommand}" 
-                                            Height="32" Margin="0,0,8,0" Padding="16,4"
+                                            MinHeight="32" Margin="0,0,8,0" Padding="16,4"
                                             Visibility="{Binding CanUpdate}"/>
                                     
                                     <Button Content="Uninstall" Command="{Binding UninstallModCommand}" 
-                                            Height="32" Padding="16,4"
+                                            MinHeight="32" Padding="16,4"
                                             Visibility="{Binding CanUpdate}"/>
                                 </StackPanel>
                             </StackPanel>
@@ -237,9 +278,9 @@
                                         HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                                         Command="{Binding ToggleAddonsCommand}">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="▶" FontSize="12" Margin="0,0,8,0" 
+                                        <TextBlock Text="▶" FontSize="{ThemeResource NormalFontSize}" Margin="0,0,8,0" 
                                                    RenderTransform="{Binding IsAddonsCollapsed, Converter={StaticResource BoolToRotationConverter}}"/>
-                                        <TextBlock Text="Add-ons" FontSize="16" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Add-ons" FontSize="{ThemeResource LargeFontSize}" FontWeight="SemiBold"/>
                                     </StackPanel>
                                 </Button>
                                 <ItemsControl ItemsSource="{Binding Addons}" 
@@ -253,24 +294,34 @@
                                                         <ColumnDefinition Width="*"/>
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <StackPanel Grid.Column="0">
-                                                        <StackPanel Orientation="Horizontal">
-                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                                            <TextBlock FontSize="11" Opacity="0.5" Margin="4,0,0,0" Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                                <Run Text=" v"/>
-                                                                <Run Text="{Binding InstalledVersion}"/>
-                                                            </TextBlock>
-                                                        </StackPanel>
-                                                        <TextBlock Text="{Binding Description}" FontSize="12" Opacity="0.7"/>
+                                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="0">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                                        <TextBlock FontSize="{StaticResource SmallFontSize}" Opacity="0.6" Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                            <Run Text="Installed: "/><Run Text="{Binding InstalledVersion}"/>
+                                                        </TextBlock>
+                                                        <TextBlock Text="Not Installed" FontSize="{StaticResource SmallFontSize}" Opacity="0.6" Visibility="{Binding IsInstalled, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                                        <TextBlock FontSize="{StaticResource SmallFontSize}" Opacity="0.6" Visibility="{Binding HasVersionMismatch, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                            <Run Text="Available: "/><Run Text="{Binding AvailableVersion}"/>
+                                                        </TextBlock>
                                                     </StackPanel>
-                                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                                        <Button Content="Download" Height="28" Padding="12,4" Margin="0,0,8,0"
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Button Content="Download" MinHeight="28" Padding="12,4" Margin="0,0,8,0"
                                                                 Visibility="{Binding IsInstalled, Converter={StaticResource InverseBoolToVisibilityConverter}}"
                                                                 Click="DownloadAddon_Click" Tag="{Binding}"/>
-                                                        <Button Content="Install" Height="28" Padding="12,4" Margin="0,0,8,0"
+                                                        <Button Content="Install" MinHeight="28" Padding="12,4" Margin="0,0,8,0"
                                                                 Visibility="{Binding IsInstalled, Converter={StaticResource InverseBoolToVisibilityConverter}}"
                                                                 Click="InstallAddon_Click" Tag="{Binding}"/>
-                                                        <Button Content="Uninstall" Height="28" Padding="12,4"
+                                                        <Button Content="Update" MinHeight="28" Padding="12,4" Margin="0,0,8,0"
+                                                                Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                                Tag="{Binding}">
+                                                            <Button.Flyout>
+                                                                <MenuFlyout>
+                                                                    <MenuFlyoutItem Text="Download and Install" Click="DownloadAddon_Click" CommandParameter="{Binding}"/>
+                                                                    <MenuFlyoutItem Text="Install from ZIP" Click="InstallAddon_Click" CommandParameter="{Binding}"/>
+                                                                </MenuFlyout>
+                                                            </Button.Flyout>
+                                                        </Button>
+                                                        <Button Content="Uninstall" MinHeight="28" Padding="12,4"
                                                                 Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisibilityConverter}}"
                                                                 Click="UninstallAddon_Click" Tag="{Binding}"/>
                                                     </StackPanel>
@@ -288,24 +339,26 @@
                                 Visibility="{Binding ShowConfig}">
                             <StackPanel>
                                 <Grid Margin="0,0,0,15">
-                                    <TextBlock Text="Ultra+ Configuration" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
 
+                                        <Button Content="Configure Keybinds" Click="ConfigureKeybinds_Click" 
+                                                MinHeight="32" Margin="0,0,8,0" Padding="12,4"
+                                                Visibility="{Binding ShowKeybindsButton}"/>
                                         <ToggleButton IsChecked="{Binding ShowDefaults, Mode=TwoWay}" 
-                                                      Height="32" Margin="0,0,8,0" Padding="8,4">
+                                                      MinHeight="32" Margin="0,0,8,0" Padding="12,4">
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="Show Defaults" FontSize="10"/>
+                                                <TextBlock Text="Show Defaults"/>
                                             </StackPanel>
                                         </ToggleButton>
                                         <ComboBox ItemsSource="{Binding AvailablePresets}" PlaceholderText="Apply Preset" 
-                                                  Width="140" Height="32" Margin="0,0,8,0"
+                                                  MinHeight="32" Margin="0,0,8,0"
                                                   SelectionChanged="PresetComboBox_SelectionChanged"
                                                   Visibility="{Binding AvailablePresets.Count, Converter={StaticResource CountToVisibilityConverter}}"/>
                                         <Button Content="📷" Command="{Binding CaptureConfigScreenshotCommand}" 
                                                 CommandParameter="{Binding ElementName=ConfigSection}"
-                                                Height="32" Width="36" Margin="0,0,8,0" FontSize="12" Padding="0"/>
+                                                MinHeight="32" MinWidth="36" Margin="0,0,8,0" FontSize="{ThemeResource NormalFontSize}" Padding="0"/>
                                         <Button Content="Restore Defaults" Command="{Binding RestoreDefaultsCommand}" 
-                                                Height="28" Padding="12,4"/>
+                                                MinHeight="32" Padding="12,4"/>
                                     </StackPanel>
                                 </Grid>
                                 
@@ -315,7 +368,7 @@
                                         <DataTemplate>
                                             <StackPanel>
                                                 <!-- Category Header -->
-                                                <TextBlock Text="{Binding Category}" FontWeight="Bold" FontSize="14" 
+                                                <TextBlock Text="{Binding Category}" FontWeight="Bold" FontSize="{ThemeResource MediumFontSize}" 
                                                            Margin="0,15,0,8" Foreground="#FF9933"
                                                            Visibility="{Binding ShowCategoryHeader, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                                 
@@ -324,27 +377,40 @@
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*"/>
-                                                          <ColumnDefinition Width="160"/>
+                                                        <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
                                                     
                                                     <StackPanel Grid.Column="0">
-                                                        <TextBlock Text="{Binding Key}" FontWeight="SemiBold" FontSize="13"/>
-                                                        <TextBlock Text="{Binding Description}" Opacity="0.7" TextWrapping="Wrap" FontSize="11"/>
+                                                        <TextBlock Text="{Binding Key}" FontWeight="SemiBold" FontSize="{ThemeResource MediumFontSize}"/>
+                                                        <TextBlock Text="{Binding Description}" Opacity="0.7" TextWrapping="Wrap" FontSize="{StaticResource SmallFontSize}">
+                                                            <TextBlock.Visibility>
+                                                                <Binding Path="DataContext.HideDescriptions" ElementName="MainPageRoot">
+                                                                    <Binding.Converter>
+                                                                        <StaticResource ResourceKey="InverseBoolToVisibilityConverter"/>
+                                                                    </Binding.Converter>
+                                                                </Binding>
+                                                            </TextBlock.Visibility>
+                                                        </TextBlock>
+                                                        <ToolTipService.ToolTip>
+                                                            <ToolTip Content="{Binding Description}" Visibility="{Binding DataContext.HideDescriptions, ElementName=MainPageRoot, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                        </ToolTipService.ToolTip>
                                                     </StackPanel>
                                                     
                                                     <StackPanel Grid.Column="1" Margin="8,0">
-                                                        <ComboBox ItemsSource="{Binding Options}" 
-                                                                  SelectedItem="{Binding Value, Mode=TwoWay}" 
-                                                                  HorizontalAlignment="Stretch" Height="32"
-                                                                  Visibility="{Binding Type, Converter={StaticResource TypeToVisibilityConverter}, ConverterParameter=enum}"/>
-                                                        <ComboBox ItemsSource="{Binding Converter={StaticResource NumericRangeConverter}}" 
-                                                                  SelectedItem="{Binding Value, Mode=TwoWay}" 
-                                                                  HorizontalAlignment="Stretch" Height="32"
-                                                                  Visibility="{Binding Type, Converter={StaticResource TypeToVisibilityConverter}, ConverterParameter=numeric}"/>
-                                                        <TextBlock Text="{Binding Keybind}" 
-                                                                   FontFamily="Consolas" Opacity="0.5" 
-                                                                   HorizontalAlignment="Right" FontSize="11" Margin="0,2,0,0"/>
-                                                        <TextBlock FontSize="10" Opacity="0.5" HorizontalAlignment="Right" Margin="0,2,0,0"
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                            <TextBlock Text="{Binding Keybind}" 
+                                                                       FontFamily="Consolas" Opacity="0.5" 
+                                                                       VerticalAlignment="Center" FontSize="{StaticResource SmallFontSize}" Margin="0,0,8,0"/>
+                                                            <ComboBox ItemsSource="{Binding Options}" 
+                                                                      SelectedItem="{Binding Value, Mode=TwoWay}" 
+                                                                      Width="160" MinHeight="32"
+                                                                      Visibility="{Binding Type, Converter={StaticResource TypeToVisibilityConverter}, ConverterParameter=enum}"/>
+                                                            <ComboBox ItemsSource="{Binding Converter={StaticResource NumericRangeConverter}}" 
+                                                                      SelectedItem="{Binding Value, Mode=TwoWay}" 
+                                                                      Width="160" MinHeight="32"
+                                                                      Visibility="{Binding Type, Converter={StaticResource TypeToVisibilityConverter}, ConverterParameter=numeric}"/>
+                                                        </StackPanel>
+                                                        <TextBlock FontSize="{ThemeResource TinyFontSize}" Opacity="0.5" HorizontalAlignment="Right" Margin="0,2,0,0"
                                                                    Visibility="{Binding DefaultValueVisibility}">
                                                             <Run Text="Default: "/>
                                                             <Run Text="{Binding DefaultValue}" FontStyle="Italic"/>
@@ -364,9 +430,9 @@
                                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                                             Click="AdvancedHeader_Click">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="▶" FontSize="12" Margin="0,0,8,0" 
+                                            <TextBlock Text="▶" FontSize="{ThemeResource NormalFontSize}" Margin="0,0,8,0" 
                                                        RenderTransform="{Binding IsAdvancedCollapsed, Converter={StaticResource BoolToRotationConverter}}"/>
-                                            <TextBlock Text="Advanced" FontWeight="Bold" FontSize="14" Foreground="#FF8C42"/>
+                                            <TextBlock Text="Advanced" FontWeight="Bold" FontSize="{StaticResource SubtitleTextBlockFontSize}" Foreground="#FF8C42"/>
                                         </StackPanel>
                                     </Button>
                                     <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,0,0,8"/>
@@ -379,7 +445,7 @@
                                         <DataTemplate>
                                             <StackPanel>
                                                 <!-- Category Header -->
-                                                <TextBlock Text="{Binding Category}" FontWeight="Bold" FontSize="14" 
+                                                <TextBlock Text="{Binding Category}" FontWeight="Bold" FontSize="{ThemeResource MediumFontSize}" 
                                                            Margin="0,15,0,8" Foreground="#FF9933"
                                                            Visibility="{Binding ShowCategoryHeader, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                                 
@@ -388,27 +454,40 @@
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="160"/>
+                                                        <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
                                                     
                                                     <StackPanel Grid.Column="0">
-                                                        <TextBlock Text="{Binding Key}" FontWeight="SemiBold" FontSize="13"/>
-                                                        <TextBlock Text="{Binding Description}" Opacity="0.7" TextWrapping="Wrap" FontSize="11"/>
+                                                        <TextBlock Text="{Binding Key}" FontWeight="SemiBold" FontSize="{ThemeResource MediumFontSize}"/>
+                                                        <TextBlock Text="{Binding Description}" Opacity="0.7" TextWrapping="Wrap" FontSize="{StaticResource SmallFontSize}">
+                                                            <TextBlock.Visibility>
+                                                                <Binding Path="DataContext.HideDescriptions" ElementName="MainPageRoot">
+                                                                    <Binding.Converter>
+                                                                        <StaticResource ResourceKey="InverseBoolToVisibilityConverter"/>
+                                                                    </Binding.Converter>
+                                                                </Binding>
+                                                            </TextBlock.Visibility>
+                                                        </TextBlock>
+                                                        <ToolTipService.ToolTip>
+                                                            <ToolTip Content="{Binding Description}" Visibility="{Binding DataContext.HideDescriptions, ElementName=MainPageRoot, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                        </ToolTipService.ToolTip>
                                                     </StackPanel>
                                                     
                                                     <StackPanel Grid.Column="1" Margin="8,0">
-                                                        <ComboBox ItemsSource="{Binding Options}" 
-                                                                  SelectedItem="{Binding Value, Mode=TwoWay}" 
-                                                                  HorizontalAlignment="Stretch" Height="32"
-                                                                  Visibility="{Binding Type, Converter={StaticResource TypeToVisibilityConverter}, ConverterParameter=enum}"/>
-                                                        <ComboBox ItemsSource="{Binding Converter={StaticResource NumericRangeConverter}}" 
-                                                SelectedItem="{Binding Value, Mode=TwoWay}" 
-                                                                  HorizontalAlignment="Stretch" Height="32"
-                                                                  Visibility="{Binding Type, Converter={StaticResource TypeToVisibilityConverter}, ConverterParameter=numeric}"/>
-                                                        <TextBlock Text="{Binding Keybind}" 
-                                                                   FontFamily="Consolas" Opacity="0.5" 
-                                                                   HorizontalAlignment="Right" FontSize="11" Margin="0,2,0,0"/>
-                                                        <TextBlock FontSize="10" Opacity="0.5" HorizontalAlignment="Right" Margin="0,2,0,0"
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                            <TextBlock Text="{Binding Keybind}" 
+                                                                       FontFamily="Consolas" Opacity="0.5" 
+                                                                       VerticalAlignment="Center" FontSize="{StaticResource SmallFontSize}" Margin="0,0,8,0"/>
+                                                            <ComboBox ItemsSource="{Binding Options}" 
+                                                                      SelectedItem="{Binding Value, Mode=TwoWay}" 
+                                                                      Width="160" MinHeight="32"
+                                                                      Visibility="{Binding Type, Converter={StaticResource TypeToVisibilityConverter}, ConverterParameter=enum}"/>
+                                                            <ComboBox ItemsSource="{Binding Converter={StaticResource NumericRangeConverter}}" 
+                                                                      SelectedItem="{Binding Value, Mode=TwoWay}" 
+                                                                      Width="160" MinHeight="32"
+                                                                      Visibility="{Binding Type, Converter={StaticResource TypeToVisibilityConverter}, ConverterParameter=numeric}"/>
+                                                        </StackPanel>
+                                                        <TextBlock FontSize="{ThemeResource TinyFontSize}" Opacity="0.5" HorizontalAlignment="Right" Margin="0,2,0,0"
                                                                    Visibility="{Binding DefaultValueVisibility}">
                                                             <Run Text="Default: "/>
                                                             <Run Text="{Binding DefaultValue}" FontStyle="Italic"/>

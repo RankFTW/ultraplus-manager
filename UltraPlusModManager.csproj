@@ -9,10 +9,11 @@
     <PublishSingleFile>false</PublishSingleFile>
     <WindowsPackageType>None</WindowsPackageType>
     <UseWindowsDesktopSdk>true</UseWindowsDesktopSdk>
+    <AssemblyName>UltraPlusManager</AssemblyName>
 	<ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Assets\Icon\UMM_Dark.ico</ApplicationIcon>
-    <AssemblyVersion>0.1.1.0</AssemblyVersion>
-    <FileVersion>0.1.1.0</FileVersion>
+    <ApplicationIcon>Assets\Icon\U_LOGO_3.ico</ApplicationIcon>
+    <AssemblyVersion>1.0.8.0</AssemblyVersion>
+    <FileVersion>1.0.8.0</FileVersion>
 	<EnableMsixTooling>true</EnableMsixTooling>
     <Platforms>x64</Platforms>
   </PropertyGroup>
@@ -21,6 +22,7 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4948" />
     <PackageReference Include="System.Text.Json" Version="9.0.8" />
     <PackageReference Include="Microsoft.Win32.Registry" Version="5.0.0" />
+    <PackageReference Include="CommunityToolkit.WinUI.UI.Controls.Markdown" Version="7.1.2" />
   </ItemGroup>
   
   <PropertyGroup>
@@ -31,10 +33,10 @@
     <Content Include="Assets\Thumbnails\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="Assets\Icon\UMM_Dark.png">
+    <Content Include="Assets\Icon\U_LOGO_3.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="Assets\Icon\UMM_Dark.ico">
+    <Content Include="Assets\Icon\U_LOGO_3.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Version.txt">

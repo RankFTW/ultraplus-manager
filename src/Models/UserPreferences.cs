@@ -11,6 +11,8 @@ namespace UltraPlusModManager.Models
         public bool ShowDefaults { get; set; } = false; // Show default values as subtext
         public bool ShowAdvancedSeparately { get; set; } = true; // Show Advanced section separately
         public bool ShowCategories { get; set; } = false; // Show category headers
+        public bool HideDescriptions { get; set; } = false; // Hide descriptions, show on mouseover
+        public double FontSize { get; set; } = 14; // Base font size
         public List<string> CustomGamePassPaths { get; set; } = new();
         public FirstTimeGuidance Guidance { get; set; } = new();
     }
