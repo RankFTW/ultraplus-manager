@@ -12,20 +12,18 @@ namespace UltraPlusModManager.Services
         {
             _dataService = dataService;
             _preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+            if (string.IsNullOrEmpty(_preferences.Theme) || _preferences.Theme != "Dark")
+            {
+                _preferences.Theme = "Dark";
+                _dataService.SaveData("preferences.json", _preferences);
+            }
         }
 
         public void ApplyTheme()
         {
-            var theme = _preferences.Theme switch
-            {
-                "Light" => ElementTheme.Light,
-                "Dark" => ElementTheme.Dark,
-                _ => ElementTheme.Default
-            };
-
             if (App.MainWindow?.Content is FrameworkElement rootElement)
             {
-                rootElement.RequestedTheme = theme;
+                rootElement.RequestedTheme = ElementTheme.Dark;
             }
         }
 

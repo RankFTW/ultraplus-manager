@@ -158,14 +158,26 @@ namespace UltraPlusModManager.Models
         
         private static bool IsNewerVersion(string available, string installed)
         {
-            var availableParts = available.Split('_');
-            var installedParts = installed.Split('_');
+            available = available.Replace("-gamepass", "");
+            installed = installed.Replace("-gamepass", "");
             
-            if (availableParts[0] != installedParts[0]) return true;
+            var availableClean = available.TrimStart('v').Split('_')[0];
+            var installedClean = installed.TrimStart('v').Split('_')[0];
             
-            if (installedParts.Length == 1) return false;
-            if (availableParts.Length == 1) return true;
-            return string.Compare(availableParts[1], installedParts[1], StringComparison.OrdinalIgnoreCase) > 0;
+            if (System.Version.TryParse(availableClean, out var availableVer) && 
+                System.Version.TryParse(installedClean, out var installedVer))
+            {
+                if (availableVer != installedVer) return availableVer > installedVer;
+                
+                var availableSuffix = available.Contains('_') ? available.Split('_', 2)[1] : "";
+                var installedSuffix = installed.Contains('_') ? installed.Split('_', 2)[1] : "";
+                
+                if (availableSuffix == installedSuffix) return false;
+                if (string.IsNullOrEmpty(installedSuffix)) return false;
+                if (string.IsNullOrEmpty(availableSuffix)) return true;
+                return string.Compare(availableSuffix, installedSuffix, StringComparison.OrdinalIgnoreCase) > 0;
+            }
+            return available != installed;
         }
     }
 

@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml.Data;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace UltraPlusModManager.Converters
@@ -39,13 +40,13 @@ namespace UltraPlusModManager.Converters
                     
                     if (setting.ValueType == "int")
                     {
-                        values.Add(((int)Math.Round(i)).ToString());
+                        values.Add(((int)Math.Round(i)).ToString(CultureInfo.InvariantCulture));
                     }
                     else
                     {
                         var decimalPlaces = Math.Max(0, -(int)Math.Floor(Math.Log10(setting.Step.Value))) + 1;
                         var rounded = Math.Round(i, decimalPlaces);
-                        var str = rounded.ToString();
+                        var str = rounded.ToString(CultureInfo.InvariantCulture);
                         if (str.Contains(".")) str = str.TrimEnd('0').TrimEnd('.');
                         values.Add(str);
                     }

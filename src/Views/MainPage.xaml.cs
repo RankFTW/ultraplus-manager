@@ -218,6 +218,28 @@ namespace UltraPlusModManager.Views
             }
         }
 
+        private void OverrideGamePath_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        {
+            var menuItem = sender as MenuFlyoutItem;
+            var game = menuItem?.Tag as Game;
+            
+            if (game != null)
+            {
+                ViewModel.OverrideGamePathCommand.Execute(game);
+            }
+        }
+
+        private void RemoveManualOverride_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        {
+            var menuItem = sender as MenuFlyoutItem;
+            var game = menuItem?.Tag as Game;
+            
+            if (game != null)
+            {
+                ViewModel.RemoveManualOverrideCommand.Execute(game);
+            }
+        }
+
         
 
     }

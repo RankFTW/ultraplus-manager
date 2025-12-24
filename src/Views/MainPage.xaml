@@ -105,6 +105,12 @@
                                 <DataTemplate>
                                     <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" 
                                             Margin="0,2" Padding="8" CornerRadius="4">
+                                        <Border.ContextFlyout>
+                                            <MenuFlyout>
+                                                <MenuFlyoutItem Text="Override Install Path" Click="OverrideGamePath_Click" Tag="{Binding}"/>
+                                                <MenuFlyoutItem Text="Remove Manual Override" Click="RemoveManualOverride_Click" Tag="{Binding}"/>
+                                            </MenuFlyout>
+                                        </Border.ContextFlyout>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="40"/>

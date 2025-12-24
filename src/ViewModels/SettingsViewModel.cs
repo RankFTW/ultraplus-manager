@@ -12,9 +12,7 @@ namespace UltraPlusModManager.ViewModels
 {
     public class SettingsViewModel : INotifyPropertyChanged
     {
-        private readonly ThemeService _themeService;
         private readonly DataPersistenceService _dataService;
-        private string _currentTheme;
         private string _defaultGameKey;
         private bool _compactScreenshots;
         private bool _showAdvancedSeparately;
@@ -23,17 +21,6 @@ namespace UltraPlusModManager.ViewModels
         private double _fontSize;
 
 
-        public string CurrentTheme
-        {
-            get => _currentTheme;
-            set
-            {
-                _currentTheme = value;
-                _themeService.SetTheme(value);
-                OnPropertyChanged();
-            }
-        }
-        
         public string DefaultGameKey
         {
             get => _defaultGameKey;
@@ -131,8 +118,6 @@ namespace UltraPlusModManager.ViewModels
         public SettingsViewModel()
         {
             _dataService = new DataPersistenceService();
-            _themeService = new ThemeService(_dataService);
-            _currentTheme = _themeService.GetCurrentTheme();
             
             var preferences = _dataService.LoadData<Models.UserPreferences>("preferences.json");
             _defaultGameKey = preferences.DefaultGameKey;

@@ -23,24 +23,6 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
-                            <TextBlock Text="Theme" FontWeight="SemiBold"/>
-                            <TextBlock Text="Choose between Light, Dark, or System default theme" 
-                                       Opacity="0.7" FontSize="12"/>
-                        </StackPanel>
-                        <ComboBox Grid.Column="1" SelectedValue="{Binding CurrentTheme, Mode=TwoWay}" 
-                                  SelectedValuePath="Content" Width="120" Height="32">
-                            <ComboBoxItem Content="Default"/>
-                            <ComboBoxItem Content="Light"/>
-                            <ComboBoxItem Content="Dark"/>
-                        </ComboBox>
-                    </Grid>
-                    
-                    <Grid Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
                             <TextBlock Text="Default Game" FontWeight="SemiBold"/>
                             <TextBlock Text="Game to select automatically when app starts" 
                                        Opacity="0.7" FontSize="12"/>

@@ -36,28 +36,67 @@ namespace UltraPlusModManager.Services
         public List<Game> DetectGames()
         {
             var games = new List<Game>();
-            var steamGames = DetectSteamGames();
-            var gamePassGames = DetectGamePassGames();
-            // var eaGames = DetectEAGames();
-            var epicGames = DetectEpicGames();
-            // var gogGames = DetectGOGGames();
+            var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            
+            // Load manual games first to prioritize them
+            var manualGames = LoadManualGames(seenPaths);
+            games.AddRange(manualGames);
+            
+            var steamGames = DetectSteamGames(seenPaths);
+            var gamePassGames = DetectGamePassGames(seenPaths);
+            var epicGames = DetectEpicGames(seenPaths);
             
             games.AddRange(steamGames);
             games.AddRange(gamePassGames);
-            //games.AddRange(eaGames);
             games.AddRange(epicGames);
-            //games.AddRange(gogGames);
             
             var registryGames = DetectRegistryGames(games);
             games.AddRange(registryGames);
             
             return games;
         }
-
-        private List<Game> DetectSteamGames()
+        
+        private List<Game> LoadManualGames(HashSet<string> seenPaths)
         {
             var games = new List<Game>();
-            var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var dataService = new DataPersistenceService();
+                var manualGames = dataService.LoadData<Dictionary<string, string>>("manual_games.json");
+                foreach (var entry in manualGames)
+                {
+                    if (!Directory.Exists(entry.Value) || !seenPaths.Add(entry.Value)) continue;
+                    if (!GameDatabase.SupportedGames.TryGetValue(entry.Key, out var config)) continue;
+                    
+                    var platform = entry.Value.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) ||
+                                   entry.Value.Contains("XboxGames", StringComparison.OrdinalIgnoreCase) ||
+                                   File.Exists(Path.Combine(entry.Value, "GameLaunchHelper.exe")) ? "GamePass" : "Manual";
+                    
+                    var (hasPak, hasUE4SS, winFolder) = CheckUltraPlusComponents(entry.Value, config, platform);
+                    games.Add(new Game
+                    {
+                        Name = entry.Key,
+                        DisplayName = !string.IsNullOrEmpty(config.full_name) ? config.full_name : config.game_name,
+                        Path = entry.Value,
+                        Platform = platform,
+                        IsInstalled = true,
+                        HasUltraPlus = hasPak || hasUE4SS,
+                        HasUltraPlusPak = hasPak,
+                        HasUltraPlusUE4SS = hasUE4SS,
+                        Config = config,
+                        ThumbnailPath = GetPackagedThumbnail(entry.Key),
+                        CachedUE4SSPath = winFolder != null ? Path.Combine(winFolder, "ue4ss") : null
+                    });
+                }
+            }
+            catch { }
+            return games;
+        }
+
+        private List<Game> DetectSteamGames(HashSet<string> seenPaths = null)
+        {
+            var games = new List<Game>();
+            seenPaths ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             try
             {
                 using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\Valve\Steam");
@@ -149,10 +188,10 @@ namespace UltraPlusModManager.Services
             return libraryPaths;
         }
 
-        private List<Game> DetectGamePassGames()
+        private List<Game> DetectGamePassGames(HashSet<string> seenPaths = null)
         {
             var games = new List<Game>();
-            var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            seenPaths ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var drives = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed).Select(d => d.Name);
             
             var gamePassPaths = new List<string>();
@@ -206,10 +245,10 @@ namespace UltraPlusModManager.Services
             return games;
         }
 
-        private List<Game> DetectEpicGames()
+        private List<Game> DetectEpicGames(HashSet<string> seenPaths = null)
         {
             var games = new List<Game>();
-            var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            seenPaths ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             
             try
             {
@@ -274,6 +313,13 @@ namespace UltraPlusModManager.Services
 
             try
             {
+                // Skip user profile directories
+                var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                if (!string.IsNullOrEmpty(userProfile) && basePath.StartsWith(userProfile, StringComparison.OrdinalIgnoreCase))
+                {
+                    return games;
+                }
+                
                 foreach (var dir in Directory.GetDirectories(basePath))
                 {
                     var dirName = Path.GetFileName(dir);

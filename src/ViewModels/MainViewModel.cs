@@ -190,6 +190,8 @@ namespace UltraPlusModManager.ViewModels
         public ICommand DownloadAddonCommand { get; }
         public ICommand AddManualGameCommand { get; }
         public ICommand SelectGameExeCommand { get; }
+        public ICommand OverrideGamePathCommand { get; }
+        public ICommand RemoveManualOverrideCommand { get; }
         public ICommand CaptureConfigScreenshotCommand { get; }
         public ICommand ToggleAddonsCommand { get; }
 
@@ -317,6 +319,8 @@ namespace UltraPlusModManager.ViewModels
             DownloadAddonCommand = new RelayCommand<GameAddon>(async (addon) => await DownloadAddon(addon));
             AddManualGameCommand = new RelayCommand(async () => await AddManualGame());
             SelectGameExeCommand = new RelayCommand<string>(async (gameName) => await SelectGameExe(gameName));
+            OverrideGamePathCommand = new RelayCommand<Game>(async (game) => await OverrideGamePath(game));
+            RemoveManualOverrideCommand = new RelayCommand<Game>(async (game) => await RemoveManualOverride(game));
             CaptureConfigScreenshotCommand = new RelayCommand<FrameworkElement>(async (element) => await CaptureConfigScreenshot(element));
 
             LaunchGameCommand = new RelayCommand(() => LaunchGame());
@@ -378,62 +382,6 @@ namespace UltraPlusModManager.ViewModels
                 foreach (var game in detectionResult.DetectedGames.OrderBy(g => g.DisplayName))
                 {
                     _allGames.Add(game);
-                }
-                
-                // Load manual games and check for UltraPlus components
-                try
-                {
-                    var manualGames = _dataService.LoadData<Dictionary<string, string>>("manual_games.json");
-                    foreach (var manualGame in manualGames)
-                    {
-                        try
-                        {
-                            if (GameDatabase.SupportedGames.TryGetValue(manualGame.Key, out var config))
-                            {
-                                // Verify the path still exists
-                                if (!Directory.Exists(manualGame.Value))
-                                {
-                                    System.Diagnostics.Debug.WriteLine($"Manual game path no longer exists: {manualGame.Value}");
-                                    continue;
-                                }
-                                
-                                // Detect platform based on path or GameLaunchHelper.exe
-                                var platform = "Manual";
-                                if (manualGame.Value.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) ||
-                                    manualGame.Value.Contains("XboxGames", StringComparison.OrdinalIgnoreCase) ||
-                                    File.Exists(Path.Combine(manualGame.Value, "GameLaunchHelper.exe")))
-                                {
-                                    platform = "GamePass";
-                                }
-                                
-                                var (hasPak, hasUE4SS, winFolder) = _gameDetectionService.CheckUltraPlusComponents(manualGame.Value, config, platform);
-                                
-                                var game = new Game
-                                {
-                                    Name = manualGame.Key,
-                                    DisplayName = !string.IsNullOrEmpty(config.full_name) ? config.full_name : config.game_name,
-                                    Path = manualGame.Value,
-                                    Platform = platform,
-                                    IsInstalled = true,
-                                    HasUltraPlus = hasPak || hasUE4SS,
-                                    HasUltraPlusPak = hasPak,
-                                    HasUltraPlusUE4SS = hasUE4SS,
-                                    Config = config,
-                                    ThumbnailPath = $"ms-appx:///Assets/Thumbnails/{manualGame.Key}.jpg",
-                                    CachedUE4SSPath = winFolder != null ? System.IO.Path.Combine(winFolder, "ue4ss") : null
-                                };
-                                _allGames.Add(game);
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            System.Diagnostics.Debug.WriteLine($"Error loading manual game {manualGame.Key}: {ex.Message}");
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"Error loading manual games: {ex.Message}");
                 }
                 
                 FilterGames();
@@ -979,6 +927,72 @@ namespace UltraPlusModManager.ViewModels
             catch (System.Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"LoadAddons error: {ex.Message}");
+            }
+        }
+        
+        private async Task OverrideGamePath(Game game)
+        {
+            if (game == null) return;
+            
+            try
+            {
+                var picker = new Windows.Storage.Pickers.FolderPicker();
+                picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder;
+                picker.FileTypeFilter.Add("*");
+                
+                var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
+                WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+
+                var folder = await picker.PickSingleFolderAsync();
+                if (folder == null) return;
+                
+                var manualGames = _dataService.LoadData<Dictionary<string, string>>("manual_games.json");
+                manualGames[game.Name] = folder.Path;
+                _dataService.SaveData("manual_games.json", manualGames);
+                
+                // Update the game object's path immediately
+                game.Path = folder.Path;
+                game.Platform = "Manual";
+                game.CachedExecutablePath = null;
+                game.CachedUE4SSPath = null;
+                
+                // Re-check UltraPlus components with new path
+                var (hasPak, hasUE4SS, winFolder) = _gameDetectionService.CheckUltraPlusComponents(folder.Path, game.Config, game.Platform);
+                game.UpdateUltraPlusStatus(hasPak, hasUE4SS);
+                if (winFolder != null)
+                    game.CachedUE4SSPath = Path.Combine(winFolder, "ue4ss");
+                
+                // Force UI refresh
+                var index = Games.IndexOf(game);
+                if (index >= 0)
+                {
+                    Games.RemoveAt(index);
+                    Games.Insert(index, game);
+                    SelectedGame = game;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"OverrideGamePath error: {ex.Message}");
+            }
+        }
+        
+        private async Task RemoveManualOverride(Game game)
+        {
+            if (game == null) return;
+            
+            try
+            {
+                var manualGames = _dataService.LoadData<Dictionary<string, string>>("manual_games.json");
+                if (manualGames.Remove(game.Name))
+                {
+                    _dataService.SaveData("manual_games.json", manualGames);
+                    RefreshGames();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"RemoveManualOverride error: {ex.Message}");
             }
         }
         
