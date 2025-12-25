@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using UltraPlusModManager.Models;
-using UltraPlusModManager.Data;
 
 namespace UltraPlusModManager.Services
 {
@@ -19,14 +18,13 @@ namespace UltraPlusModManager.Services
             var writablePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", "gamedata.json");
             var readOnlyPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "gamedata.json");
             
-            // Always prefer the application directory JSON (most up-to-date) over cached version
-            _gameDataPath = File.Exists(readOnlyPath) ? readOnlyPath : writablePath;
+            _gameDataPath = File.Exists(writablePath) ? writablePath : readOnlyPath;
             LoadGameData();
         }
 
-        public Dictionary<string, GameConfig> SupportedGames => _gameData?.SupportedGames ?? GeneratedGameData.SupportedGames;
-        public Dictionary<string, string[]> GameSearchTerms => _gameData?.GameSearchTerms ?? GeneratedGameData.GameSearchTerms;
-        public string Version => _gameData?.Version ?? "embedded";
+        public Dictionary<string, GameConfig> SupportedGames => _gameData?.SupportedGames ?? new Dictionary<string, GameConfig>();
+        public Dictionary<string, string[]> GameSearchTerms => _gameData?.GameSearchTerms ?? new Dictionary<string, string[]>();
+        public string Version => _gameData?.Version ?? "none";
         public string DataSource => File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", "gamedata.json")) ? "S3" : "Embedded C#";
 
         private void LoadGameData()
@@ -36,12 +34,13 @@ namespace UltraPlusModManager.Services
                 if (File.Exists(_gameDataPath))
                 {
                     var json = File.ReadAllText(_gameDataPath);
-                    _gameData = JsonSerializer.Deserialize<GameDataFile>(json);
+                    var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                    _gameData = JsonSerializer.Deserialize<GameDataFile>(json, options);
                 }
             }
             catch
             {
-                _gameData = null; // Fallback to embedded data
+                _gameData = null;
             }
         }
 
@@ -50,8 +49,7 @@ namespace UltraPlusModManager.Services
             var writablePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", "gamedata.json");
             var readOnlyPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "gamedata.json");
             
-            // Always prefer the application directory JSON (most up-to-date) over cached version
-            _gameDataPath = File.Exists(readOnlyPath) ? readOnlyPath : writablePath;
+            _gameDataPath = File.Exists(writablePath) ? writablePath : readOnlyPath;
             LoadGameData();
         }
     }

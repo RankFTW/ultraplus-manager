@@ -13,6 +13,7 @@ using UltraPlusModManager.Models;
 using UltraPlusModManager.Services;
 using UltraPlusModManager.Data;
 using Microsoft.UI.Dispatching;
+using System.Management;
 
 namespace UltraPlusModManager.ViewModels
 {
@@ -37,6 +38,7 @@ namespace UltraPlusModManager.ViewModels
         private bool _isAddonsCollapsed = true;
         private string _searchText = string.Empty;
         private ObservableCollection<Game> _allGames = new();
+        private bool? _hasNvidiaGpu;
         
         public bool ShowCategories
         {
@@ -91,6 +93,7 @@ namespace UltraPlusModManager.ViewModels
                 OnPropertyChanged(nameof(CanUpdate));
                 OnPropertyChanged(nameof(ShowConfig));
                 OnPropertyChanged(nameof(ShowKeybindsButton));
+                OnPropertyChanged(nameof(ShowRayReconstructionButton));
                 ForceLoadConfig();
                 LoadAddons();
                 _ = LoadAvailableVersions();
@@ -120,6 +123,22 @@ namespace UltraPlusModManager.ViewModels
                 if (configPath == null) return Visibility.Collapsed;
                 var keybindsPath = Path.Combine(Path.GetDirectoryName(configPath), "keybinds.ini");
                 return File.Exists(keybindsPath) ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+        
+        public Visibility ShowRayReconstructionButton
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(SelectedGame?.Config?.dlss_dll_path)) return Visibility.Collapsed;
+                if (!HasNvidiaGpu()) return Visibility.Collapsed;
+                if (!ConfigSettings.Any(s => s.Key.Contains("Denoiser", StringComparison.OrdinalIgnoreCase) || 
+                                             s.Key.Contains("RayReconstruction", StringComparison.OrdinalIgnoreCase))) 
+                    return Visibility.Collapsed;
+                var dllPath = Path.Combine(SelectedGame.Path, SelectedGame.Config.dlss_dll_path);
+                var dllDir = Path.GetDirectoryName(dllPath);
+                var targetPath = Path.Combine(dllDir, "nvngx_dlssd.dll");
+                return !File.Exists(targetPath) ? Visibility.Visible : Visibility.Collapsed;
             }
         }
         
@@ -194,6 +213,7 @@ namespace UltraPlusModManager.ViewModels
         public ICommand RemoveManualOverrideCommand { get; }
         public ICommand CaptureConfigScreenshotCommand { get; }
         public ICommand ToggleAddonsCommand { get; }
+        public ICommand InstallRayReconstructionCommand { get; }
 
         public ICommand LaunchGameCommand { get; }
 
@@ -330,6 +350,7 @@ namespace UltraPlusModManager.ViewModels
             CheckAppUpdateCommand = new RelayCommand(async () => await CheckAppUpdate());
             ToggleAddonsCommand = new RelayCommand(() => IsAddonsCollapsed = !IsAddonsCollapsed);
             ViewChangelogCommand = new RelayCommand(async () => await ViewChangelog());
+            InstallRayReconstructionCommand = new RelayCommand(async () => await InstallRayReconstruction());
 
             _ = Task.Run(async () => 
             {
@@ -465,7 +486,7 @@ namespace UltraPlusModManager.ViewModels
                     if (success)
                     {
                         // Re-detect UltraPlus components
-                        var (hasPak, hasUE4SS, _) = _gameDetectionService.CheckUltraPlusComponents(SelectedGame.Path, SelectedGame.Config, SelectedGame.Platform);
+                        var (hasPak, hasUE4SS, _) = _gameDetectionService.CheckUltraPlusComponents(SelectedGame.Path, SelectedGame.Config, SelectedGame.Platform, SelectedGame.Name);
                         SelectedGame.UpdateUltraPlusStatus(hasPak, hasUE4SS);
                         
                         OnPropertyChanged(nameof(SelectedGame));
@@ -506,7 +527,7 @@ namespace UltraPlusModManager.ViewModels
                 if (success)
                 {
                     // Re-detect UltraPlus components
-                    var (hasPak, hasUE4SS, _) = _gameDetectionService.CheckUltraPlusComponents(SelectedGame.Path, SelectedGame.Config, SelectedGame.Platform);
+                    var (hasPak, hasUE4SS, _) = _gameDetectionService.CheckUltraPlusComponents(SelectedGame.Path, SelectedGame.Config, SelectedGame.Platform, SelectedGame.Name);
                     SelectedGame.UpdateUltraPlusStatus(hasPak, hasUE4SS);
                     
                     // Refresh UI properties
@@ -541,7 +562,7 @@ namespace UltraPlusModManager.ViewModels
                 if (success)
                 {
                     // Re-detect UltraPlus components
-                    var (hasPak, hasUE4SS, _) = _gameDetectionService.CheckUltraPlusComponents(SelectedGame.Path, SelectedGame.Config, SelectedGame.Platform);
+                    var (hasPak, hasUE4SS, _) = _gameDetectionService.CheckUltraPlusComponents(SelectedGame.Path, SelectedGame.Config, SelectedGame.Platform, SelectedGame.Name);
                     SelectedGame.UpdateUltraPlusStatus(hasPak, hasUE4SS);
                     
                     OnPropertyChanged(nameof(SelectedGame));
@@ -658,6 +679,7 @@ namespace UltraPlusModManager.ViewModels
                         }
                         
                         LoadPresets(configPath);
+                        OnPropertyChanged(nameof(ShowRayReconstructionButton));
                     }
                 }
                 else
@@ -667,6 +689,7 @@ namespace UltraPlusModManager.ViewModels
                     StandardSettings.Clear();
                     AdvancedSettings.Clear();
                     AvailablePresets.Clear();
+                    OnPropertyChanged(nameof(ShowRayReconstructionButton));
                 }
             }
             catch (Exception ex)
@@ -687,6 +710,7 @@ namespace UltraPlusModManager.ViewModels
                 ConfigSettings.Clear();
                 StandardSettings.Clear();
                 AdvancedSettings.Clear();
+                OnPropertyChanged(nameof(ShowRayReconstructionButton));
                 LoadConfig();
             }
             catch (Exception ex)
@@ -930,6 +954,47 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
+        private async Task InstallRayReconstruction()
+        {
+            if (SelectedGame?.Config?.dlss_dll_path == null) return;
+            
+            IsLoading = true;
+            try
+            {
+                await _modService.InstallRayReconstructionDll(SelectedGame);
+                OnPropertyChanged(nameof(ShowRayReconstructionButton));
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Ray Reconstruction install error: {ex.Message}");
+            }
+            finally
+            {
+                IsLoading = false;
+            }
+        }
+        
+        private bool HasNvidiaGpu()
+        {
+            if (_hasNvidiaGpu.HasValue) return _hasNvidiaGpu.Value;
+            
+            try
+            {
+                using var searcher = new ManagementObjectSearcher("SELECT Name FROM Win32_VideoController");
+                foreach (ManagementObject obj in searcher.Get())
+                {
+                    var name = obj["Name"]?.ToString();
+                    if (name?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) == true)
+                    {
+                        _hasNvidiaGpu = true;
+                        return true;
+                    }
+                }
+            }
+            catch { }
+            _hasNvidiaGpu = false;
+            return false;
+        }
         private async Task OverrideGamePath(Game game)
         {
             if (game == null) return;
@@ -957,7 +1022,7 @@ namespace UltraPlusModManager.ViewModels
                 game.CachedUE4SSPath = null;
                 
                 // Re-check UltraPlus components with new path
-                var (hasPak, hasUE4SS, winFolder) = _gameDetectionService.CheckUltraPlusComponents(folder.Path, game.Config, game.Platform);
+                var (hasPak, hasUE4SS, winFolder) = _gameDetectionService.CheckUltraPlusComponents(folder.Path, game.Config, game.Platform, game.Name);
                 game.UpdateUltraPlusStatus(hasPak, hasUE4SS);
                 if (winFolder != null)
                     game.CachedUE4SSPath = Path.Combine(winFolder, "ue4ss");
@@ -1003,6 +1068,7 @@ namespace UltraPlusModManager.ViewModels
             try
             {
                 var picker = new Windows.Storage.Pickers.FolderPicker();
+                picker.FileTypeFilter.Add("*");
                 picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder;
                 
                 var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
@@ -1751,7 +1817,7 @@ namespace UltraPlusModManager.ViewModels
             try
             {
                 var versionService = new ModVersionService();
-                var latestMod = (await versionService.GetLast5VersionsAsync(SelectedGame.Name, SelectedGame.Platform)).FirstOrDefault();
+                var latestMod = (await versionService.GetLast5VersionsAsync(SelectedGame.Name, SelectedGame.Platform, SelectedGame.Config?.mod_filename_prefix)).FirstOrDefault();
                 if (latestMod != null)
                 {
                     SelectedGame.AvailableVersion = latestMod.Version;

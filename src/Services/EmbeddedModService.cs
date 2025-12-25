@@ -16,39 +16,89 @@ namespace UltraPlusModManager.Services
 
         public async Task<bool> InstallMod(Game game)
         {
-            // Show install options dialog with UE4SS checkbox
-            var stackPanel = new Microsoft.UI.Xaml.Controls.StackPanel();
-            var checkBox = new Microsoft.UI.Xaml.Controls.CheckBox()
+            if (game.Config?.install_root_only != true)
             {
-                Content = "I manage my own UE4SS, only install U+ files",
-                Margin = new Microsoft.UI.Xaml.Thickness(0, 10, 0, 0)
-            };
-            stackPanel.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock() { Text = "Choose installation method:" });
-            stackPanel.Children.Add(checkBox);
-            
-            var optionsDialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
-            {
-                Title = "Install Ultra+ Mod",
-                Content = stackPanel,
-                PrimaryButtonText = "Download Latest",
-                SecondaryButtonText = "Browse File",
-                CloseButtonText = "Cancel",
-                XamlRoot = App.MainWindow.Content.XamlRoot
-            };
-            
-            var result = await optionsDialog.ShowAsync();
-            if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.None) return false;
-            
-            _skipUE4SS = checkBox.IsChecked == true;
-            
-            if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
-            {
-                return await InstallFromS3(game);
+                // Show install options dialog with UE4SS checkbox
+                var stackPanel = new Microsoft.UI.Xaml.Controls.StackPanel();
+                var checkBox = new Microsoft.UI.Xaml.Controls.CheckBox()
+                {
+                    Content = "I manage my own UE4SS, only install U+ files",
+                    Margin = new Microsoft.UI.Xaml.Thickness(0, 10, 0, 0)
+                };
+                stackPanel.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock() { Text = "Choose installation method:" });
+                stackPanel.Children.Add(checkBox);
+                
+                var optionsDialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                {
+                    Title = "Install Ultra+ Mod",
+                    Content = stackPanel,
+                    PrimaryButtonText = "Download Latest",
+                    SecondaryButtonText = "Browse File",
+                    CloseButtonText = "Cancel",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                
+                var result = await optionsDialog.ShowAsync();
+                if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.None) return false;
+                
+                _skipUE4SS = checkBox.IsChecked == true;
+                
+                if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+                {
+                    return await InstallFromS3(game);
+                }
+                else
+                {
+                    return await InstallFromFile(game);
+                }
             }
             else
             {
-                return await InstallFromFile(game);
+                // Root-only games: simple dialog
+                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                {
+                    Title = "Install Ultra+ Mod",
+                    Content = "Choose installation method:",
+                    PrimaryButtonText = "Download Latest",
+                    SecondaryButtonText = "Browse File",
+                    CloseButtonText = "Cancel",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                
+                var result = await dialog.ShowAsync();
+                if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.None) return false;
+                
+                if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+                {
+                    return await InstallFromS3(game);
+                }
+                else
+                {
+                    return await InstallFromFile(game);
+                }
             }
+        }
+        
+        public async Task<bool> InstallRayReconstructionDll(Game game)
+        {
+            if (string.IsNullOrEmpty(game.Config?.dlss_dll_path)) return false;
+            
+            var dllPath = Path.Combine(game.Path, game.Config.dlss_dll_path);
+            var dllDir = Path.GetDirectoryName(dllPath);
+            
+            if (!Directory.Exists(dllDir))
+            {
+                throw new Exception($"DLSS directory not found: {dllDir}");
+            }
+            
+            var targetPath = Path.Combine(dllDir, "nvngx_dlssd.dll");
+            
+            using var client = new System.Net.Http.HttpClient();
+            client.DefaultRequestHeaders.Add("User-Agent", "UltraPlusModManager/1.0");
+            var dllData = await client.GetByteArrayAsync("https://d25cpafae92g0h.cloudfront.net/nvngx_dlssd.dll");
+            
+            await File.WriteAllBytesAsync(targetPath, dllData);
+            return true;
         }
         
         public async Task<bool> InstallFromS3(Game game)
@@ -59,7 +109,7 @@ namespace UltraPlusModManager.Services
                 await updateService.UpdateManifests();
                 
                 var versionService = new ModVersionService();
-                var availableVersions = await versionService.GetLast5VersionsAsync(game.Name, game.Platform);
+                var availableVersions = await versionService.GetLast5VersionsAsync(game.Name, game.Platform, game.Config?.mod_filename_prefix);
                 
                 if (!availableVersions.Any())
                 {
@@ -125,25 +175,47 @@ namespace UltraPlusModManager.Services
             
             System.Diagnostics.Debug.WriteLine($"File picked: {file.Name}");
             
-            var hasGameName = file.Name.Contains(game.Name, StringComparison.OrdinalIgnoreCase);
-            var hasUltra = file.Name.Contains("Ultra", StringComparison.OrdinalIgnoreCase);
-            var hasGamePass = file.Name.Contains("gamepass", StringComparison.OrdinalIgnoreCase);
-            
-            if (!hasGameName || !hasUltra || (game.Platform == "GamePass" && !hasGamePass))
+            if (!string.IsNullOrEmpty(game.Config?.mod_filename_prefix))
             {
-                var requiredText = game.Platform == "GamePass" 
-                    ? $"'{game.Name}', 'Ultra', and 'gamepass'"
-                    : $"'{game.Name}' and 'Ultra'";
+                var hasPrefix = file.Name.Contains(game.Config.mod_filename_prefix, StringComparison.OrdinalIgnoreCase);
                 
-                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                if (!hasPrefix)
                 {
-                    Title = "Invalid Mod File",
-                    Content = $"Selected file must contain {requiredText} in the filename.",
-                    CloseButtonText = "OK",
-                    XamlRoot = App.MainWindow.Content.XamlRoot
-                };
-                await dialog.ShowAsync();
-                return false;
+                    var requiredText = $"'{game.Config.mod_filename_prefix}'";
+                    
+                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                    {
+                        Title = "Invalid Mod File",
+                        Content = $"Selected file must contain {requiredText} in the filename.",
+                        CloseButtonText = "OK",
+                        XamlRoot = App.MainWindow.Content.XamlRoot
+                    };
+                    await dialog.ShowAsync();
+                    return false;
+                }
+            }
+            else
+            {
+                var hasGameName = file.Name.Contains(game.Name, StringComparison.OrdinalIgnoreCase);
+                var hasUltra = file.Name.Contains("Ultra", StringComparison.OrdinalIgnoreCase);
+                var hasGamePass = file.Name.Contains("gamepass", StringComparison.OrdinalIgnoreCase);
+                
+                if (!hasGameName || !hasUltra || (game.Platform == "GamePass" && !hasGamePass))
+                {
+                    var requiredText = game.Platform == "GamePass" 
+                        ? $"'{game.Name}', 'Ultra', and 'gamepass'"
+                        : $"'{game.Name}' and 'Ultra'";
+                    
+                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                    {
+                        Title = "Invalid Mod File",
+                        Content = $"Selected file must contain {requiredText} in the filename.",
+                        CloseButtonText = "OK",
+                        XamlRoot = App.MainWindow.Content.XamlRoot
+                    };
+                    await dialog.ShowAsync();
+                    return false;
+                }
             }
             
             System.Diagnostics.Debug.WriteLine("Reading file buffer...");
@@ -160,7 +232,9 @@ namespace UltraPlusModManager.Services
             });
             
             System.Diagnostics.Debug.WriteLine("Calling InstallModFromData...");
-            return await InstallModFromData(game, zipData, "Local File");
+            
+            var version = ExtractVersionFromFilename(file.Name);
+            return await InstallModFromData(game, zipData, version);
         }
         
         private async Task<bool> InstallModFromData(Game game, byte[] zipData, string version)
@@ -248,7 +322,7 @@ namespace UltraPlusModManager.Services
             try
             {
                 var versionService = new ModVersionService();
-                var availableVersions = await versionService.GetLast5VersionsAsync(game.Name, game.Platform);
+                var availableVersions = await versionService.GetLast5VersionsAsync(game.Name, game.Platform, game.Config?.mod_filename_prefix);
                 
                 if (!availableVersions.Any()) return false;
                 
@@ -282,24 +356,55 @@ namespace UltraPlusModManager.Services
                 return false;
             }
             
-            var deleteAllDialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
-            {
-                Title = "Uninstall Options",
-                Content = "Delete UE4SS files too or just Ultra+ components?",
-                PrimaryButtonText = "Just Ultra+",
-                SecondaryButtonText = "All + UE4SS",
-                CloseButtonText = "Cancel",
-                XamlRoot = App.MainWindow.Content.XamlRoot
-            };
+            Microsoft.UI.Xaml.Controls.ContentDialogResult result;
             
-            var result = await deleteAllDialog.ShowAsync();
-            if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.None) return false;
+            if (game.Config?.install_root_only == true)
+            {
+                var confirmDialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                {
+                    Title = "Uninstall Mod",
+                    Content = "Are you sure you want to uninstall this mod?",
+                    PrimaryButtonText = "Uninstall",
+                    CloseButtonText = "Cancel",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                
+                result = await confirmDialog.ShowAsync();
+                if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.None) return false;
+            }
+            else
+            {
+                var deleteAllDialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                {
+                    Title = "Uninstall Options",
+                    Content = "Delete UE4SS files too or just Ultra+ components?",
+                    PrimaryButtonText = "Just Ultra+",
+                    SecondaryButtonText = "All + UE4SS",
+                    CloseButtonText = "Cancel",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                
+                result = await deleteAllDialog.ShowAsync();
+                if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.None) return false;
+            }
             
             try
             {
                 var metadata = registry.Installations[game.Name];
                 
-                if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Secondary)
+                if (game.Config?.install_root_only == true)
+                {
+                    // Delete all tracked files for root-only games
+                    foreach (var filePath in metadata.InstalledFiles)
+                    {
+                        if (File.Exists(filePath))
+                        {
+                            File.Delete(filePath);
+                            System.Diagnostics.Debug.WriteLine($"Deleted file: {filePath}");
+                        }
+                    }
+                }
+                else if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Secondary)
                 {
                     // Delete all UE4SS
                     var ue4ssPath = GamePathService.GetUE4SSPath(game);
@@ -635,31 +740,53 @@ namespace UltraPlusModManager.Services
             {
                 var addonFiles = ExtractZipFiles(zipData);
                 
-                // Check if ZIP contains PAK/UCAS/UTOC files
+                // Check if ZIP contains PAK/UCAS/UTOC files (skip for install_root_only games)
                 var modFiles = addonFiles.Where(f => 
                     f.Key.EndsWith(".pak", StringComparison.OrdinalIgnoreCase) ||
                     f.Key.EndsWith(".ucas", StringComparison.OrdinalIgnoreCase) ||
                     f.Key.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase)).ToList();
-                if (!modFiles.Any())
+                if (!modFiles.Any() && game.Config?.install_root_only != true)
                 {
                     throw new Exception("The selected ZIP file does not contain any PAK, UCAS, or UTOC files.");
                 }
                 
-                // Install files to Content/Paks/~mods
-                var gameContentPath = GamePathService.GetGameContentPath(game);
-                var targetPath = GamePathService.GetPakModsPath(game);
-                
-                if (!Directory.Exists(gameContentPath))
+                if (game.Config?.install_root_only == true)
                 {
-                    throw new Exception($"Game content directory not found: {gameContentPath}");
+                    modFiles = addonFiles.Where(f => !f.Key.EndsWith("/")).ToList();
+                }
+                
+                // Install files
+                string targetPath;
+                if (game.Config?.install_root_only == true)
+                {
+                    targetPath = GamePathService.GetInstallPath(game);
+                }
+                else
+                {
+                    var gameContentPath = GamePathService.GetGameContentPath(game);
+                    if (!Directory.Exists(gameContentPath))
+                    {
+                        throw new Exception($"Game content directory not found: {gameContentPath}");
+                    }
+                    targetPath = GamePathService.GetPakModsPath(game);
                 }
                 
                 Directory.CreateDirectory(targetPath);
                 
                 foreach (var addonFile in modFiles)
                 {
-                    var destFileName = Path.GetFileName(addonFile.Key);
-                    var destPath = Path.Combine(targetPath, destFileName);
+                    string destPath;
+                    if (game.Config?.install_root_only == true)
+                    {
+                        var relativePath = addonFile.Key;
+                        destPath = Path.Combine(targetPath, relativePath);
+                        Directory.CreateDirectory(Path.GetDirectoryName(destPath));
+                    }
+                    else
+                    {
+                        var destFileName = Path.GetFileName(addonFile.Key);
+                        destPath = Path.Combine(targetPath, destFileName);
+                    }
                     File.WriteAllBytes(destPath, addonFile.Value);
                     installedFiles.Add(destPath);
                 }
@@ -827,6 +954,12 @@ namespace UltraPlusModManager.Services
                 await dialog.ShowAsync();
                 return false;
             }
+        }
+        
+        private string ExtractVersionFromFilename(string filename)
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(filename, @"v?([\d\.]+(?:_[\w-]+)?)");
+            return match.Success ? match.Groups[1].Value.TrimEnd('.') : "Local File";
         }
         
         private async Task<ModVersion> ShowVersionSelectionDialog(Game game, List<ModVersion> versions, string type = "Version")

@@ -214,9 +214,9 @@
                                             <Run Text="Ultra+ Version: "/>
                                             <Run Text="{Binding SelectedGame.UltraPlusVersion}"/>
                                         </TextBlock>
-                                        <TextBlock Margin="0,2" Visibility="{Binding SelectedGame.HasVersionMismatch, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <TextBlock Margin="0,2" Visibility="{Binding SelectedGame.ShowAvailableVersion, Converter={StaticResource BoolToVisibilityConverter}}">
                                             <Run Text="Available: "/>
-                                            <Run Text="{Binding SelectedGame.AvailableVersion}" FontSize="{StaticResource SmallFontSize}"/>
+                                            <Run Text="{Binding SelectedGame.AvailableVersion}"/>
                                         </TextBlock>
                                         <TextBlock Margin="0,2">
                                             <Run Text="Status: "/>
@@ -224,8 +224,12 @@
                                         </TextBlock>
                                         <StackPanel Orientation="Horizontal" Margin="0,2">
                                             <TextBlock Text="Components: " Margin="0,0,4,0"/>
+                                            <Border Background="Purple" CornerRadius="3" Padding="4,1" Margin="0,0,4,0"
+                                                    Visibility="{Binding SelectedGame.ShowModBadge, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <TextBlock Text="MOD" FontSize="{ThemeResource TinyFontSize}" Foreground="White"/>
+                                            </Border>
                                             <Border Background="Green" CornerRadius="3" Padding="4,1" Margin="0,0,4,0"
-                                                    Visibility="{Binding SelectedGame.HasUltraPlusPak}">
+                                                    Visibility="{Binding SelectedGame.ShowPakBadge, Converter={StaticResource BoolToVisibilityConverter}}">
                                                 <TextBlock Text="PAK" FontSize="{ThemeResource TinyFontSize}" Foreground="White"/>
                                             </Border>
                                             <Border Background="Blue" CornerRadius="3" Padding="4,1"
@@ -256,6 +260,10 @@
                                     <Button Content="📋 Changelog" Command="{Binding ViewChangelogCommand}" 
                                             MinHeight="32" Margin="0,0,8,0" Padding="16,4"
                                             Visibility="{Binding CanUpdate}"/>
+                                    
+                                    <Button Content="Install Ray Reconstruction" Command="{Binding InstallRayReconstructionCommand}" 
+                                            MinHeight="32" Margin="0,0,8,0" Padding="16,4"
+                                            Visibility="{Binding ShowRayReconstructionButton}"/>
                                     
                                     <Button Content="▶ Launch" Command="{Binding LaunchGameCommand}" 
                                             MinHeight="32" Margin="0,0,8,0" Padding="16,4"/>

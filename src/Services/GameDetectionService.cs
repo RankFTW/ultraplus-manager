@@ -328,9 +328,10 @@ namespace UltraPlusModManager.Services
                     if (matchedGame != null && (seenPaths?.Add(dir) ?? true))
                     {
                         var config = matchedGame.Value.Value;
+                        var gameKey = matchedGame.Value.Key;
                         
                         var displayName = !string.IsNullOrEmpty(config.full_name) ? config.full_name : config.game_name;
-                        System.Diagnostics.Debug.WriteLine($"Game {matchedGame.Value.Key}: full_name='{config.full_name}', game_name='{config.game_name}', displayName='{displayName}'");
+                        System.Diagnostics.Debug.WriteLine($"Game {gameKey}: full_name='{config.full_name}', game_name='{config.game_name}', displayName='{displayName}'");
                         
                         // Get Steam app ID and validate executable exists
                         string steamAppId = null;
@@ -350,11 +351,11 @@ namespace UltraPlusModManager.Services
                         }
                         
                         var gamePath = dir;
-                        var (hasPak, hasUE4SS, winFolder) = CheckUltraPlusComponents(gamePath, config, platform);
+                        var (hasPak, hasUE4SS, winFolder) = CheckUltraPlusComponents(gamePath, config, platform, gameKey);
                                                 
                         var game = new Game
                         {
-                            Name = matchedGame.Value.Key,
+                            Name = gameKey,
                             DisplayName = string.IsNullOrEmpty(displayName) ? dirName : displayName,
                             Path = gamePath,
                             Platform = platform,
@@ -543,9 +544,22 @@ namespace UltraPlusModManager.Services
             return null;
         }
 
-        public (bool hasPak, bool hasUE4SS, string winFolder) CheckUltraPlusComponents(string gamePath, GameConfig config, string platform = "")
+        public (bool hasPak, bool hasUE4SS, string winFolder) CheckUltraPlusComponents(string gamePath, GameConfig config, string platform = "", string gameKey = null)
         {
             var game = new Game { Path = gamePath, Config = config, Platform = platform };
+            
+            if (config?.install_root_only == true)
+            {
+                try
+                {
+                    var dataService = new DataPersistenceService();
+                    var registry = dataService.LoadData<InstallRegistry>("install_registry.json");
+                    var hasMod = registry.Installations.ContainsKey(gameKey);
+                    return (hasMod, false, null);
+                }
+                catch { }
+                return (false, false, null);
+            }
             
             var modsPath = GamePathService.GetPakModsPath(game);
             var hasPak = false;
@@ -726,13 +740,14 @@ namespace UltraPlusModManager.Services
             try
             {
                 var config = matchedGame.Value;
+                var gameKey = matchedGame.Key;
                 var displayName = !string.IsNullOrEmpty(config.full_name) ? config.full_name : config.game_name;
                 
-                var (hasPak, hasUE4SS, winFolder) = CheckUltraPlusComponents(gamePath, config, platform);
+                var (hasPak, hasUE4SS, winFolder) = CheckUltraPlusComponents(gamePath, config, platform, gameKey);
 
                 var game = new Game
                 {
-                    Name = matchedGame.Key,
+                    Name = gameKey,
                     DisplayName = string.IsNullOrEmpty(displayName) ? Path.GetFileName(gamePath) : displayName,
                     Path = gamePath,
                     Platform = platform,

@@ -25,16 +25,19 @@ namespace UltraPlusModManager.Services
             _appDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager");
         }
 
-        public async Task<List<ModVersion>> GetLast5VersionsAsync(string gameKey, string platform = null)
+        public async Task<List<ModVersion>> GetLast5VersionsAsync(string gameKey, string platform = null, string modFilenamePrefix = null)
         {
             try
             {
                 var manifest = await GetModManifest(_modsManifest);
                 if (manifest?.files == null) return new List<ModVersion>();
 
+                var searchPrefix = !string.IsNullOrEmpty(modFilenamePrefix) ? modFilenamePrefix : gameKey;
+                var requiresUltra = string.IsNullOrEmpty(modFilenamePrefix);
+
                 var gameVersions = manifest.files
-                    .Where(f => f.filename.Contains(gameKey, StringComparison.OrdinalIgnoreCase) && 
-                               f.filename.Contains("Ultra", StringComparison.OrdinalIgnoreCase) &&
+                    .Where(f => f.filename.Contains(searchPrefix, StringComparison.OrdinalIgnoreCase) && 
+                               (!requiresUltra || f.filename.Contains("Ultra", StringComparison.OrdinalIgnoreCase)) &&
                                f.filename.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
                                (platform == "GamePass" ? f.filename.Contains("gamepass", StringComparison.OrdinalIgnoreCase) : !f.filename.Contains("gamepass", StringComparison.OrdinalIgnoreCase)))
                     .OrderByDescending(f => DateTime.Parse(f.updated, CultureInfo.InvariantCulture))

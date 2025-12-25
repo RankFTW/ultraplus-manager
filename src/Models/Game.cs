@@ -44,7 +44,7 @@ namespace UltraPlusModManager.Models
                 if (_hasUltraPlusPak != value)
                 {
                     _hasUltraPlusPak = value; 
-                    OnPropertyChanged(); 
+                    OnPropertyChanged();
                 }
             } 
         }
@@ -89,8 +89,15 @@ namespace UltraPlusModManager.Models
         public string AvailableVersion { get; set; }
         public bool HasVersionMismatch => HasUltraPlus && !string.IsNullOrEmpty(AvailableVersion) && IsNewerVersion(AvailableVersion, UltraPlusVersion);
         public Visibility HasNoUltraPlus => !HasUltraPlus ? Visibility.Visible : Visibility.Collapsed;
-        public string NexusUrl => Config?.nexus_url;
-        public string WikiUrl => Config?.wiki_url;
+        public bool ShowAvailableVersion => !string.IsNullOrEmpty(AvailableVersion) && (!HasUltraPlus || HasVersionMismatch);
+        public bool IsRootOnlyMod => Config?.install_root_only == true;
+        
+        public bool ShowPakBadge => !IsRootOnlyMod && HasUltraPlus;
+        
+        public bool ShowModBadge => IsRootOnlyMod && HasUltraPlus;
+
+        public string NexusUrl => string.IsNullOrEmpty(Config?.nexus_url) ? null : Config.nexus_url;
+        public string WikiUrl => string.IsNullOrEmpty(Config?.wiki_url) ? null : Config.wiki_url;
         public bool HasNexusUrl => !string.IsNullOrEmpty(NexusUrl);
         public bool HasWikiUrl => !string.IsNullOrEmpty(WikiUrl);
         
@@ -134,6 +141,21 @@ namespace UltraPlusModManager.Models
         
         public string GetUltraPlusVersion()
         {
+            if (Config?.install_root_only == true)
+            {
+                try
+                {
+                    var dataService = new DataPersistenceService();
+                    var registry = dataService.LoadData<InstallRegistry>("install_registry.json");
+                    if (registry.Installations.TryGetValue(Name, out var metadata))
+                    {
+                        return metadata.Version ?? "Unknown";
+                    }
+                }
+                catch { }
+                return "Unknown";
+            }
+            
             var configPath = GetConfigPath();
             if (configPath != null)
             {
@@ -191,6 +213,8 @@ namespace UltraPlusModManager.Models
         public bool gamepass { get; set; }
         public bool no_pak { get; set; }
         public bool no_ue4ss { get; set; }
+        public bool install_root_only { get; set; }
+        public string mod_filename_prefix { get; set; }
         public string executable_name { get; set; }
         public string exe_path { get; set; }
         public string gamepass_exe_path { get; set; }
