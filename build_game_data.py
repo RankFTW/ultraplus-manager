@@ -10,9 +10,11 @@ GAME_WHITELIST = [
     "Borderlands4",
     "CallistoProtocol",
     "CronosTheNewDawn",
+    "Cyberpunk2077",
     "EchoesOfTheEnd",
     "EternalStrands",
     "Expedition33",
+    "Everspace2",
     "FallenOrder",
     "ForeverSkies",
     "Ghostrunner2",
@@ -39,6 +41,7 @@ GAME_WHITELIST = [
     "Runescape",
     "SilentHill2",
     "SilentHillF",
+    "SpeciesUnknown",
     "SquirrelWithAGun",
     "Stalker2",
     "StellarBlade",
@@ -273,9 +276,12 @@ def build_game_data():
             "full_name": config.get("full_name", ""),
             "ue_game_path": config.get("ue_game_path", ""),
             "nexus_url": config.get("nexus_url", ""),
+            "wiki_url": config.get("wiki_url", ""),
             "gamepass": config.get("gamepass", False),
             "no_pak": config.get("no_pak", False),
             "no_ue4ss": config.get("no_ue4ss", False),
+            "install_root_only": config.get("flags", {}).get("install_root_only", False),
+            "mod_filename_prefix": config.get("mod_filename_prefix", ""),
             "addons": []
         }
         
@@ -338,7 +344,9 @@ namespace UltraPlusModManager.Data
         cs_code += f'nexus_url = "{config.get("nexus_url", "")}", '
         cs_code += f'gamepass = {str(config.get("gamepass", False)).lower()}, '
         cs_code += f'no_pak = {str(config.get("no_pak", False)).lower()}, '
-        cs_code += f'no_ue4ss = {str(config.get("no_ue4ss", False)).lower()}'
+        cs_code += f'no_ue4ss = {str(config.get("no_ue4ss", False)).lower()}, '
+        cs_code += f'install_root_only = {str(config.get("flags", {}).get("install_root_only", False)).lower()}, '
+        cs_code += f'mod_filename_prefix = "{config.get("mod_filename_prefix", "")}"'
         
         # Add addons if they exist
         if 'addons' in config and config['addons']:

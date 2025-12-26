@@ -11,9 +11,11 @@ GAME_WHITELIST = [
     "Borderlands4",
     "CallistoProtocol",
     "CronosTheNewDawn",
+    "Cyberpunk2077",
     "EchoesOfTheEnd",
     "EternalStrands",
     "Expedition33",
+    "Everspace2",
     "FallenOrder",
     "ForeverSkies",
     "Ghostrunner2",
@@ -40,6 +42,7 @@ GAME_WHITELIST = [
     "Runescape",
     "SilentHill2",
     "SilentHillF",
+    "SpeciesUnknown",
     "SquirrelWithAGun",
     "Stalker2",
     "StellarBlade",
@@ -60,7 +63,7 @@ GAME_WHITELIST = [
 
 def extract_steam_thumbnails():
     """Extract Steam thumbnails and copy to assets folder"""
-    games_dir = "../ultra-plus-modding-process/games"
+    games_dir = "game_configs/games"
     assets_dir = "Assets/Thumbnails"
     
     # Create assets directory
@@ -144,6 +147,8 @@ def extract_steam_thumbnails():
                             match_found = any(term in content_lower for term in ["little nightmares", "Little Nightmares III"])
                         elif game_folder == "SquirrelWithAGun":
                             match_found = any(term in content_lower for term in ["squirrel", "Squirrel with a gun"])
+                        elif game_folder == "SpeciesUnknown":
+                            match_found = any(term in content_lower for term in ["species", "species: unknown"])
                         else:
                             # Convert roman numerals to decimal
                             def roman_to_decimal(text):
