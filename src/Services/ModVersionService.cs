@@ -22,7 +22,7 @@ namespace UltraPlusModManager.Services
         {
             _httpClient = new HttpClient();
             _httpClient.DefaultRequestHeaders.Add("User-Agent", "UltraPlusModManager/1.0");
-            _appDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager");
+            _appDataPath = PathService.GetDataPath();
         }
 
         public async Task<List<ModVersion>> GetLast5VersionsAsync(string gameKey, string platform = null, string modFilenamePrefix = null)
@@ -62,19 +62,23 @@ namespace UltraPlusModManager.Services
             }
         }
 
-        public async Task<List<ModVersion>> GetAvailableAddonsAsync(string gameKey, string addonName = null)
+        public async Task<List<ModVersion>> GetAvailableAddonsAsync(string gameKey, string addonName = null, int maxVersions = 5)
         {
             try
             {
                 var manifest = await GetModManifest(_addonsManifest);
                 if (manifest?.files == null) return new List<ModVersion>();
 
-                var addonVersions = manifest.files
+                IEnumerable<ModFileEntry> query = manifest.files
                     .Where(f => f.filename.Contains(gameKey, StringComparison.OrdinalIgnoreCase) &&
                                f.filename.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
                                (string.IsNullOrEmpty(addonName) || f.filename.Contains(addonName, StringComparison.OrdinalIgnoreCase)))
-                    .OrderByDescending(f => DateTime.Parse(f.updated, CultureInfo.InvariantCulture))
-                    .Take(5)
+                    .OrderByDescending(f => DateTime.Parse(f.updated, CultureInfo.InvariantCulture));
+                
+                if (maxVersions > 0)
+                    query = query.Take(maxVersions);
+                
+                var addonVersions = query
                     .Select(f => new ModVersion
                     {
                         GameKey = gameKey,
@@ -82,7 +86,8 @@ namespace UltraPlusModManager.Services
                         DownloadUrl = f.url,
                         LastModified = DateTime.Parse(f.updated, CultureInfo.InvariantCulture),
                         Size = f.size,
-                        Version = ExtractVersionFromFileName(f.filename)
+                        Version = ExtractVersionFromFileName(f.filename),
+                        Description = f.description
                     })
                     .ToList();
 
@@ -144,5 +149,6 @@ namespace UltraPlusModManager.Services
         public long size { get; set; }
         public string sha256 { get; set; }
         public string updated { get; set; }
+        public string description { get; set; }
     }
 }

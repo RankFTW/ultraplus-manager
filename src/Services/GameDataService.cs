@@ -15,7 +15,7 @@ namespace UltraPlusModManager.Services
         public GameDataService()
         {
             _dataService = new DataPersistenceService();
-            var writablePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", "gamedata.json");
+            var writablePath = Path.Combine(PathService.GetDataPath(), "gamedata.json");
             var readOnlyPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "gamedata.json");
             
             _gameDataPath = File.Exists(writablePath) ? writablePath : readOnlyPath;
@@ -25,7 +25,7 @@ namespace UltraPlusModManager.Services
         public Dictionary<string, GameConfig> SupportedGames => _gameData?.SupportedGames ?? new Dictionary<string, GameConfig>();
         public Dictionary<string, string[]> GameSearchTerms => _gameData?.GameSearchTerms ?? new Dictionary<string, string[]>();
         public string Version => _gameData?.Version ?? "none";
-        public string DataSource => File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", "gamedata.json")) ? "S3" : "Embedded C#";
+        public string DataSource => File.Exists(Path.Combine(PathService.GetDataPath(), "gamedata.json")) ? "S3" : "Embedded C#";
 
         private void LoadGameData()
         {
@@ -46,7 +46,7 @@ namespace UltraPlusModManager.Services
 
         public void ReloadGameData()
         {
-            var writablePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", "gamedata.json");
+            var writablePath = Path.Combine(PathService.GetDataPath(), "gamedata.json");
             var readOnlyPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "gamedata.json");
             
             _gameDataPath = File.Exists(writablePath) ? writablePath : readOnlyPath;

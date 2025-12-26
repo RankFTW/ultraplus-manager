@@ -167,5 +167,36 @@ namespace UltraPlusModManager.Services
             }
             return GetExecutablePath(game);
         }
+        
+        public static string FindDlssDllDirectory(Game game)
+        {
+            if (!string.IsNullOrEmpty(game.CachedDlssDllPath) && Directory.Exists(game.CachedDlssDllPath))
+                return game.CachedDlssDllPath;
+            
+            if (!string.IsNullOrEmpty(game.Config?.dlss_dll_path))
+            {
+                var configPath = Path.Combine(game.Path, game.Config.dlss_dll_path);
+                var configDir = Path.GetDirectoryName(configPath);
+                if (Directory.Exists(configDir) && File.Exists(Path.Combine(configDir, "nvngx_dlss.dll")))
+                {
+                    game.CachedDlssDllPath = configDir;
+                    return configDir;
+                }
+            }
+            
+            try
+            {
+                var found = Directory.GetFiles(game.Path, "nvngx_dlss.dll", SearchOption.AllDirectories).FirstOrDefault();
+                if (found != null)
+                {
+                    var dir = Path.GetDirectoryName(found);
+                    game.CachedDlssDllPath = dir;
+                    return dir;
+                }
+            }
+            catch { }
+            
+            return null;
+        }
     }
 }

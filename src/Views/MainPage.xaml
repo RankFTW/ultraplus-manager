@@ -317,6 +317,7 @@
                                                         <TextBlock FontSize="{StaticResource SmallFontSize}" Opacity="0.6" Visibility="{Binding HasVersionMismatch, Converter={StaticResource BoolToVisibilityConverter}}">
                                                             <Run Text="Available: "/><Run Text="{Binding AvailableVersion}"/>
                                                         </TextBlock>
+                                                        <TextBlock Text="{Binding Description}" FontSize="{StaticResource SmallFontSize}" Opacity="0.7" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                                     </StackPanel>
                                                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                                         <Button Content="Download" MinHeight="28" Padding="12,4" Margin="0,0,8,0"

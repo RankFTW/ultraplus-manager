@@ -81,14 +81,10 @@ namespace UltraPlusModManager.Services
         
         public async Task<bool> InstallRayReconstructionDll(Game game)
         {
-            if (string.IsNullOrEmpty(game.Config?.dlss_dll_path)) return false;
-            
-            var dllPath = Path.Combine(game.Path, game.Config.dlss_dll_path);
-            var dllDir = Path.GetDirectoryName(dllPath);
-            
-            if (!Directory.Exists(dllDir))
+            var dllDir = GamePathService.FindDlssDllDirectory(game);
+            if (dllDir == null)
             {
-                throw new Exception($"DLSS directory not found: {dllDir}");
+                throw new Exception("Could not locate DLSS directory in game files.");
             }
             
             var targetPath = Path.Combine(dllDir, "nvngx_dlssd.dll");
@@ -98,6 +94,12 @@ namespace UltraPlusModManager.Services
             var dllData = await client.GetByteArrayAsync("https://d25cpafae92g0h.cloudfront.net/nvngx_dlssd.dll");
             
             await File.WriteAllBytesAsync(targetPath, dllData);
+            
+            if (!string.IsNullOrEmpty(game.Config?.dlss_dll_path))
+            {
+                game.CachedDlssDllPath = dllDir;
+            }
+            
             return true;
         }
         
@@ -899,6 +901,11 @@ namespace UltraPlusModManager.Services
             
             if (!registry.ContainsKey(game.Name))
                 registry[game.Name] = new List<InstallMetadata>();
+            
+            // Remove old versions that have the same installed files (same pak names)
+            var newPakNames = installedFiles.Select(f => Path.GetFileNameWithoutExtension(f).Split('.')[0]).ToHashSet();
+            registry[game.Name].RemoveAll(a => 
+                a.InstalledFiles.Any(f => newPakNames.Contains(Path.GetFileNameWithoutExtension(f).Split('.')[0])));
             
             registry[game.Name].Add(new InstallMetadata
             {

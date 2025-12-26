@@ -74,6 +74,7 @@ namespace UltraPlusModManager.Models
         public GameConfig Config { get; set; }
         public string CachedUE4SSPath { get; set; }
         public string CachedExecutablePath { get; set; }
+        public string CachedDlssDllPath { get; set; }
         private GameStatus _status = new GameStatus();
         public GameStatus Status 
         { 

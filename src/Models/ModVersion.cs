@@ -10,5 +10,6 @@ namespace UltraPlusModManager.Models
         public string DownloadUrl { get; set; }
         public DateTime LastModified { get; set; }
         public long Size { get; set; }
+        public string Description { get; set; }
     }
 }

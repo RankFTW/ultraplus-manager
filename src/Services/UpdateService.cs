@@ -91,12 +91,12 @@ namespace UltraPlusModManager.Services
 
         private string GetLocalGameDataPath()
         {
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", "gamedata.json");
+            return Path.Combine(PathService.GetDataPath(), "gamedata.json");
         }
 
         private string GetLocalManifestPath(string manifestFile)
         {
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", manifestFile);
+            return Path.Combine(PathService.GetDataPath(), manifestFile);
         }
 
         public async Task<VersionInfo> CheckForAppUpdate()

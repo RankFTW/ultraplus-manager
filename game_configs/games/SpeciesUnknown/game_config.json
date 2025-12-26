@@ -1,0 +1,17 @@
+{
+  "name": "SpeciesUnknown",
+  "full_name": "Species Unknown",
+  "version": "0.1.0_beta1",
+  "ue_game_path": "SpeciesUnknown",
+  "nexus_url": "",
+  "wiki_url": "",
+  "flags": {
+    "gamepass": false,
+    "no_console": false,
+    "no_ue4ss": false,
+    "no_pak": false,
+    "extensions_v2": true
+  },
+  "custom_repak": null,
+  "ue4ss_version": ""
+}

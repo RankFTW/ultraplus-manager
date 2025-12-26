@@ -21,7 +21,7 @@ namespace UltraPlusModManager.Services
         {
             _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
             _httpClient.DefaultRequestHeaders.Add("User-Agent", "UltraPlusModManager/1.0");
-            _localThumbnailsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", "Thumbnails");
+            _localThumbnailsPath = Path.Combine(PathService.GetDataPath(), "Thumbnails");
         }
 
         public async Task<bool> SyncMissingThumbnails(IEnumerable<Game> games)

@@ -598,7 +598,7 @@ namespace UltraPlusModManager.Services
         
         private string GetPackagedThumbnail(string gameKey)
         {
-            var appDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", "Thumbnails", $"{gameKey}.jpg");
+            var appDataPath = Path.Combine(PathService.GetDataPath(), "Thumbnails", $"{gameKey}.jpg");
             if (File.Exists(appDataPath))
                 return appDataPath;
             return $"ms-appx:///Assets/Thumbnails/{gameKey}.jpg";

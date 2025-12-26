@@ -1,7 +1,7 @@
 [Setup]
 AppName=UltraPlus Manager
-AppVersion=1.2.2
-VersionInfoVersion=1.2.2.0
+AppVersion=1.2.7
+VersionInfoVersion=1.2.7.0
 DefaultDirName={autopf}\UltraPlus Manager
 DefaultGroupName=UltraPlus Manager
 OutputDir=installer
@@ -16,6 +16,7 @@ AllowUNCPath=no
 RestartIfNeededByRun=no
 CloseApplications=yes
 RestartApplications=yes
+DisableDirPage=no
 
 
 
@@ -35,15 +36,50 @@ Name: "{commondesktop}\UltraPlus Manager"; Filename: "{app}\UltraPlusManager.exe
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ThumbnailsPath: String;
+  ProgramFilesPath: String;
+  TempDataPath: String;
+  DesktopIniPath: String;
+  TempDesktopIniPath: String;
 begin
   if CurStep = ssInstall then
   begin
+    ProgramFilesPath := ExpandConstant('{autopf}');
+    if (Pos(ProgramFilesPath, ExpandConstant('{app}')) <> 1) and DirExists(ExpandConstant('{app}\Data')) then
+    begin
+      TempDataPath := ExpandConstant('{tmp}\UltraPlusManager_Data');
+      if DirExists(TempDataPath) then
+        DelTree(TempDataPath, True, True, True);
+      RenameFile(ExpandConstant('{app}\Data'), TempDataPath);
+    end;
+    
+    DesktopIniPath := ExpandConstant('{app}\desktop.ini');
+    if FileExists(DesktopIniPath) then
+    begin
+      TempDesktopIniPath := ExpandConstant('{tmp}\UltraPlusManager_desktop.ini');
+      CopyFile(DesktopIniPath, TempDesktopIniPath, False);
+    end;
+    
     if DirExists(ExpandConstant('{app}')) then
       DelTree(ExpandConstant('{app}'), True, True, True);
     
-    ThumbnailsPath := ExpandConstant('{localappdata}\UltraPlusManager\Thumbnails');
-    if DirExists(ThumbnailsPath) then
-      DelTree(ThumbnailsPath, True, True, True);
+    if Pos(ProgramFilesPath, ExpandConstant('{app}')) = 1 then
+    begin
+      ThumbnailsPath := ExpandConstant('{localappdata}\UltraPlusManager\Thumbnails');
+      if DirExists(ThumbnailsPath) then
+        DelTree(ThumbnailsPath, True, True, True);
+    end;
+  end;
+  
+  if CurStep = ssPostInstall then
+  begin
+    ProgramFilesPath := ExpandConstant('{autopf}');
+    TempDataPath := ExpandConstant('{tmp}\UltraPlusManager_Data');
+    if (Pos(ProgramFilesPath, ExpandConstant('{app}')) <> 1) and DirExists(TempDataPath) then
+      RenameFile(TempDataPath, ExpandConstant('{app}\Data'));
+    
+    TempDesktopIniPath := ExpandConstant('{tmp}\UltraPlusManager_desktop.ini');
+    if FileExists(TempDesktopIniPath) then
+      CopyFile(TempDesktopIniPath, ExpandConstant('{app}\desktop.ini'), False);
   end;
 end;
 

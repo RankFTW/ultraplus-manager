@@ -95,7 +95,7 @@ namespace UltraPlusModManager.ViewModels
                 OnPropertyChanged(nameof(ShowKeybindsButton));
                 OnPropertyChanged(nameof(ShowRayReconstructionButton));
                 ForceLoadConfig();
-                LoadAddons();
+                _ = LoadAddonsAsync();
                 _ = LoadAvailableVersions();
             }
         }
@@ -130,15 +130,24 @@ namespace UltraPlusModManager.ViewModels
         {
             get
             {
-                if (string.IsNullOrEmpty(SelectedGame?.Config?.dlss_dll_path)) return Visibility.Collapsed;
+                if (SelectedGame == null) return Visibility.Collapsed;
                 if (!HasNvidiaGpu()) return Visibility.Collapsed;
                 if (!ConfigSettings.Any(s => s.Key.Contains("Denoiser", StringComparison.OrdinalIgnoreCase) || 
                                              s.Key.Contains("RayReconstruction", StringComparison.OrdinalIgnoreCase))) 
                     return Visibility.Collapsed;
-                var dllPath = Path.Combine(SelectedGame.Path, SelectedGame.Config.dlss_dll_path);
-                var dllDir = Path.GetDirectoryName(dllPath);
-                var targetPath = Path.Combine(dllDir, "nvngx_dlssd.dll");
-                return !File.Exists(targetPath) ? Visibility.Visible : Visibility.Collapsed;
+                
+                try
+                {
+                    var dllDir = GamePathService.FindDlssDllDirectory(SelectedGame);
+                    if (dllDir == null) return Visibility.Collapsed;
+                    
+                    var targetPath = Path.Combine(dllDir, "nvngx_dlssd.dll");
+                    return !File.Exists(targetPath) ? Visibility.Visible : Visibility.Collapsed;
+                }
+                catch
+                {
+                    return Visibility.Collapsed;
+                }
             }
         }
         
@@ -332,7 +341,7 @@ namespace UltraPlusModManager.ViewModels
             UpdateModCommand = new RelayCommand(async () => await UpdateMod());
             UninstallModCommand = new RelayCommand(async () => await UninstallMod());
             OpenConfigCommand = new RelayCommand(() => OpenConfig());
-            RestoreDefaultsCommand = new RelayCommand(() => RestoreDefaults());
+            RestoreDefaultsCommand = new RelayCommand(async () => await RestoreDefaults());
             OpenSettingsCommand = new RelayCommand(() => OpenSettings());
             InstallAddonCommand = new RelayCommand<GameAddon>(async (addon) => await InstallAddon(addon));
             UninstallAddonCommand = new RelayCommand<GameAddon>(async (addon) => await UninstallAddon(addon));
@@ -784,21 +793,32 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
-        private async void RestoreDefaults()
+        private async Task RestoreDefaults()
         {
             if (SelectedGame?.HasUltraPlus == true)
             {
                 try
                 {
+                    // Unbind property change handlers before restoring
+                    foreach (var setting in ConfigSettings)
+                        setting.PropertyChanged -= Setting_PropertyChanged;
+                    
                     var success = await _modService.RestoreDefaults(SelectedGame);
                     if (success)
                     {
                         LoadConfig();
                     }
+                    
+                    // Rebind property change handlers
+                    foreach (var setting in ConfigSettings)
+                        setting.PropertyChanged += Setting_PropertyChanged;
                 }
                 catch (Exception ex)
                 {
                     System.Diagnostics.Debug.WriteLine($"RestoreDefaults error: {ex.Message}");
+                    // Ensure handlers are rebound even on error
+                    foreach (var setting in ConfigSettings)
+                        setting.PropertyChanged += Setting_PropertyChanged;
                 }
             }
         }
@@ -835,7 +855,7 @@ namespace UltraPlusModManager.ViewModels
                 var success = await _modService.UninstallAddon(SelectedGame, addon);
                 if (success)
                 {
-                    LoadAddons();
+                    await LoadAddonsAsync();
                 }
                 else
                 {
@@ -866,7 +886,7 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
-        private async void LoadAddons()
+        private async Task LoadAddonsAsync()
         {
             try
             {
@@ -877,7 +897,7 @@ namespace UltraPlusModManager.ViewModels
                     System.Diagnostics.Debug.WriteLine($"Found {SelectedGame.Config.addons.Count} addons for {SelectedGame.Name}");
                     
                     var versionService = new ModVersionService();
-                    var allAvailableAddons = await versionService.GetAvailableAddonsAsync(SelectedGame.Name);
+                    var allAvailableAddons = await versionService.GetAvailableAddonsAsync(SelectedGame.Name, null, 0);
                     
                     foreach (var addon in SelectedGame.Config.addons)
                     {
@@ -899,15 +919,17 @@ namespace UltraPlusModManager.ViewModels
                                 var registry = dataService.LoadData<Dictionary<string, List<InstallMetadata>>>("addon_registry.json");
                                 if (registry.ContainsKey(SelectedGame.Name))
                                 {
-                                    var installedAddon = registry[SelectedGame.Name].FirstOrDefault(a => 
-                                        a.Version != null && 
-                                        !string.IsNullOrEmpty(addon.FileName) && 
-                                        a.Version.Contains(addon.FileName, StringComparison.OrdinalIgnoreCase));
+                                    var installedAddon = registry[SelectedGame.Name]
+                                        .Where(a => a.Version != null && 
+                                                    !string.IsNullOrEmpty(addon.FileName) && 
+                                                    a.Version.Contains(addon.FileName, StringComparison.OrdinalIgnoreCase))
+                                        .OrderByDescending(a => a.InstallDate)
+                                        .FirstOrDefault();
                                     
                                     if (installedAddon != null)
                                     {
                                         newAddon.IsInstalled = true;
-                                        var versionMatch = System.Text.RegularExpressions.Regex.Match(installedAddon.Version, @"v([\d\.]+(?:-[\w\d]+)?)");
+                                        var versionMatch = System.Text.RegularExpressions.Regex.Match(installedAddon.Version, @"v([\d\.]+(?:[-_][\w\d]+)?)");
                                         newAddon.InstalledVersion = versionMatch.Success ? "v" + versionMatch.Groups[1].Value.TrimEnd('.') : "Unknown";
                                     }
                                 }
@@ -937,10 +959,20 @@ namespace UltraPlusModManager.ViewModels
                             }
                             
                             // Match available version from batch fetch
-                            var latestAddon = allAvailableAddons.FirstOrDefault(a => a.FileName.Contains(addon.Name, StringComparison.OrdinalIgnoreCase));
+                            var latestAddon = allAvailableAddons.FirstOrDefault(a => a.FileName.Contains(addon.FileName, StringComparison.OrdinalIgnoreCase));
                             if (latestAddon != null)
                             {
                                 newAddon.AvailableVersion = "v" + latestAddon.Version.TrimEnd('.');
+                            }
+                            
+                            // Use description from manifest if available, otherwise from config
+                            if (string.IsNullOrEmpty(newAddon.Description))
+                            {
+                                var manifestEntry = allAvailableAddons.FirstOrDefault(a => a.FileName.Contains(addon.FileName, StringComparison.OrdinalIgnoreCase));
+                                if (manifestEntry != null && !string.IsNullOrEmpty(manifestEntry.Description))
+                                {
+                                    newAddon.Description = manifestEntry.Description;
+                                }
                             }
                             
                             Addons.Add(newAddon);
@@ -956,7 +988,7 @@ namespace UltraPlusModManager.ViewModels
         
         private async Task InstallRayReconstruction()
         {
-            if (SelectedGame?.Config?.dlss_dll_path == null) return;
+            if (SelectedGame == null) return;
             
             IsLoading = true;
             try
@@ -1319,7 +1351,7 @@ namespace UltraPlusModManager.ViewModels
                 var success = await _modService.InstallAddonFromS3(SelectedGame, addon.Name);
                 if (success)
                 {
-                    LoadAddons();
+                    await LoadAddonsAsync();
                 }
             }
             catch (Exception ex)
@@ -1377,7 +1409,7 @@ namespace UltraPlusModManager.ViewModels
                 var success = await _modService.InstallAddon(SelectedGame, file);
                 if (success)
                 {
-                    LoadAddons();
+                    await LoadAddonsAsync();
                 }
                 else
                 {
@@ -1765,7 +1797,7 @@ namespace UltraPlusModManager.ViewModels
         private void OnThumbnailsUpdated()
         {
             App.MainWindow.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => {
-                var appDataThumbnailsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UltraPlusManager", "Thumbnails");
+                var appDataThumbnailsPath = Path.Combine(PathService.GetDataPath(), "Thumbnails");
                 if (Directory.Exists(appDataThumbnailsPath))
                 {
                     var updatedFiles = Directory.GetFiles(appDataThumbnailsPath, "*.jpg").Select(f => Path.GetFileNameWithoutExtension(f)).ToHashSet();
@@ -1843,10 +1875,17 @@ namespace UltraPlusModManager.ViewModels
                     if (File.Exists(changelogPath))
                     {
                         var content = await File.ReadAllTextAsync(changelogPath);
+                        
+                        var markdown = new CommunityToolkit.WinUI.UI.Controls.MarkdownTextBlock
+                        {
+                            Text = content,
+                            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent)
+                        };
+                        
                         var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                         {
                             Title = "Ultra+ Changelog",
-                            Content = new ScrollViewer { Content = new TextBlock { Text = content, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Consolas"), IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap }, MaxHeight = 500 },
+                            Content = new ScrollViewer { Content = markdown, MaxHeight = 500 },
                             CloseButtonText = "Close",
                             XamlRoot = App.MainWindow.Content.XamlRoot
                         };
