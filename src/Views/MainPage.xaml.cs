@@ -20,6 +20,10 @@ namespace UltraPlusModManager.Views
                 {
                     UpdateFontScale();
                 }
+                if (e.PropertyName == nameof(ViewModel.SelectedGame))
+                {
+                    RefreshGameCardHighlights();
+                }
             };
             UpdateFontScale();
         }
@@ -142,8 +146,63 @@ namespace UltraPlusModManager.Views
             var comboBox = sender as ComboBox;
             if (comboBox?.SelectedItem is string presetName)
             {
-                ViewModel.ApplyPreset(presetName);
-                comboBox.SelectedItem = null; // Reset selection
+                comboBox.SelectedItem = null;
+                
+                if (presetName == "💾 Save Preset...")
+                {
+                    ViewModel.SavePresetCommand.Execute(null);
+                }
+                else if (presetName == "📤 Share Current...")
+                {
+                    SharePreset_Click(null, null);
+                }
+                else if (presetName == "📥 Import Code...")
+                {
+                    ImportPreset_Click(null, null);
+                }
+                else
+                {
+                    ViewModel.ApplyPreset(presetName);
+                }
+            }
+        }
+
+        private void DeletePresetButton_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        {
+            var button = sender as Button;
+            var presetName = button?.Tag as string;
+            if (!string.IsNullOrEmpty(presetName) && presetName != "💾 Save Preset...")
+            {
+                ViewModel.DeletePresetCommand.Execute(presetName);
+            }
+        }
+
+        private void PresetItem_PointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            if (sender is Grid grid)
+            {
+                var button = grid.FindName("DeleteButton") as Button;
+                var presetName = button?.Tag as string;
+                if (button != null && !string.IsNullOrEmpty(presetName) && presetName != "💾 Save Preset...")
+                {
+                    var configPath = ViewModel.SelectedGame?.GetConfigPath();
+                    if (configPath != null && ViewModel.ConfigService.IsCustomPreset(configPath, presetName))
+                    {
+                        button.Opacity = 1;
+                    }
+                }
+            }
+        }
+
+        private void PresetItem_PointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            if (sender is Grid grid)
+            {
+                var button = grid.FindName("DeleteButton") as Button;
+                if (button != null)
+                {
+                    button.Opacity = 0;
+                }
             }
         }
         
@@ -240,7 +299,134 @@ namespace UltraPlusModManager.Views
             }
         }
 
-        
+        private void GameCard_PointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            if (sender is Microsoft.UI.Xaml.Controls.Border border)
+            {
+                var overlay = border.FindName("HoverOverlay") as Microsoft.UI.Xaml.Controls.Border;
+                var game = border.DataContext as Game;
+                if (overlay != null && game != ViewModel.SelectedGame) overlay.Opacity = 1;
+            }
+        }
+
+        private void GameCard_PointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            if (sender is Microsoft.UI.Xaml.Controls.Border border)
+            {
+                var overlay = border.FindName("HoverOverlay") as Microsoft.UI.Xaml.Controls.Border;
+                var game = border.DataContext as Game;
+                if (overlay != null && game != ViewModel.SelectedGame) overlay.Opacity = 0;
+            }
+        }
+
+        private void GameCard_Loaded(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        {
+            if (sender is Microsoft.UI.Xaml.Controls.Border border && border.DataContext is Game game)
+            {
+                UpdateGameCardSelection(border, game);
+            }
+        }
+
+        private void UpdateGameCardSelection(Microsoft.UI.Xaml.Controls.Border border, Game game)
+        {
+            var overlay = border.FindName("HoverOverlay") as Microsoft.UI.Xaml.Controls.Border;
+            if (overlay != null && game == ViewModel.SelectedGame)
+            {
+                overlay.Opacity = 1;
+            }
+        }
+
+        private void RefreshGameCardHighlights()
+        {
+            var listView = FindName("GamesListView") as Microsoft.UI.Xaml.Controls.ListView;
+            if (listView == null) return;
+
+            foreach (var item in listView.Items)
+            {
+                var container = listView.ContainerFromItem(item) as Microsoft.UI.Xaml.Controls.ListViewItem;
+                if (container != null)
+                {
+                    var border = FindVisualChild<Microsoft.UI.Xaml.Controls.Border>(container);
+                    if (border?.Name == "GameCardBorder")
+                    {
+                        var overlay = border.FindName("HoverOverlay") as Microsoft.UI.Xaml.Controls.Border;
+                        if (overlay != null)
+                        {
+                            overlay.Opacity = (border.DataContext == ViewModel.SelectedGame) ? 1 : 0;
+                        }
+                    }
+                }
+            }
+        }
+
+        private T FindVisualChild<T>(Microsoft.UI.Xaml.DependencyObject parent) where T : Microsoft.UI.Xaml.DependencyObject
+        {
+            for (int i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(parent, i);
+                if (child is T typedChild) return typedChild;
+                var result = FindVisualChild<T>(child);
+                if (result != null) return result;
+            }
+            return null;
+        }
+
+        private async void SharePreset_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        {
+            var code = await ViewModel.SharePreset();
+            if (code != null)
+            {
+                var dialog = new ContentDialog
+                {
+                    Title = "Preset Shared",
+                    Content = $"Share this code:\n\n{code}",
+                    CloseButtonText = "Copy & Close",
+                    XamlRoot = this.XamlRoot
+                };
+                await dialog.ShowAsync();
+                
+                var dataPackage = new DataPackage();
+                dataPackage.SetText(code);
+                Clipboard.SetContent(dataPackage);
+            }
+        }
+
+        private async void ImportPreset_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        {
+            var inputBox = new TextBox { PlaceholderText = "Enter preset code" };
+            var dialog = new ContentDialog
+            {
+                Title = "Import Preset",
+                Content = inputBox,
+                PrimaryButtonText = "Import",
+                CloseButtonText = "Cancel",
+                XamlRoot = this.XamlRoot
+            };
+            
+            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            {
+                var success = await ViewModel.ImportPreset(inputBox.Text);
+                var resultDialog = new ContentDialog
+                {
+                    Title = success ? "Success" : "Error",
+                    Content = success ? "Preset imported successfully" : "Invalid code or import failed",
+                    CloseButtonText = "OK",
+                    XamlRoot = this.XamlRoot
+                };
+                await resultDialog.ShowAsync();
+            }
+        }
+
+        private void ConfigToolbar_SizeChanged(object sender, Microsoft.UI.Xaml.SizeChangedEventArgs e)
+        {
+            if (ConfigTitle == null || ConfigButtons == null) return;
+            ConfigTitle.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
+            ConfigTitle.UpdateLayout();
+            ConfigButtons.UpdateLayout();
+            ConfigTitle.Visibility = (ConfigTitle.ActualWidth + ConfigButtons.ActualWidth + 20 > e.NewSize.Width) 
+                ? Microsoft.UI.Xaml.Visibility.Collapsed 
+                : Microsoft.UI.Xaml.Visibility.Visible;
+        }
 
     }
 }

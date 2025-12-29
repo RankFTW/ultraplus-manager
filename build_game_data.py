@@ -32,7 +32,6 @@ GAME_WHITELIST = [
     "Oblivion",
     "OfAshAndSteel",
     "Persona3Reload",
-    "PizzaBandit",
     "ProjectSilverfish",
     "Remnant2",
     "Returnal",
@@ -199,69 +198,102 @@ def build_game_data():
                     dev_configs[game_folder] = processed_config
                 
         # Generate focused search terms to avoid false detections
-        terms = [game_folder]
-        ue_terms = []  # Separate list for UE game path terms (lowest priority)
+        terms_set = set()
+        ue_terms_set = set()
+        
+        # Add the folder name (most reliable) unless it's too generic
+        if game_folder not in ["Survivor", "Robocop"]:
+            terms_set.add(game_folder)
         
         if game_folder in game_configs:
             game_name = game_configs[game_folder].get('game_name', '')
             full_name = game_configs[game_folder].get('full_name', '')
             ue_game_path = game_configs[game_folder].get('ue_game_path', '')
             
-            # Add full names and compound terms only (avoid single words)
+            # Only add multi-word names or compound terms (avoid single words)
             if game_name and len(game_name) > 3:
-                terms.append(game_name)
-                if ' ' in game_name:
-                    terms.append(game_name.replace(' ', ''))
-                if ':' in game_name:
-                    terms.append(game_name.replace(':', '-'))
-                terms.append(normalize_name(game_name))
+                if ' ' in game_name or len(game_name) > 8:  # Multi-word or long enough to be specific
+                    terms_set.add(game_name)
+                    if ' ' in game_name:
+                        terms_set.add(game_name.replace(' ', ''))
+                    if ':' in game_name:
+                        terms_set.add(game_name.replace(':', '-'))
+                    terms_set.add(normalize_name(game_name))
             
             if full_name and full_name != game_name and len(full_name) > 3:
-                terms.append(full_name)
-                if ' ' in full_name:
-                    terms.append(full_name.replace(' ', ''))
-                if ':' in full_name:
-                    terms.append(full_name.replace(':', '-'))
-                terms.append(normalize_name(full_name))
+                if ' ' in full_name or len(full_name) > 8:
+                    terms_set.add(full_name)
+                    if ' ' in full_name:
+                        terms_set.add(full_name.replace(' ', ''))
+                    if ':' in full_name:
+                        terms_set.add(full_name.replace(':', '-'))
+                    terms_set.add(normalize_name(full_name))
             
-            # Add UE game path to separate list (lowest priority)
-            if ue_game_path and len(ue_game_path) > 3 and ue_game_path not in ['Game', 'b1']:
-                ue_terms.append(ue_game_path)
-                ue_terms.append(normalize_name(ue_game_path))
+            # Add UE game path only if it's specific enough
+            if ue_game_path and len(ue_game_path) > 5 and ue_game_path not in ['Game', 'b1']:
+                ue_terms_set.add(ue_game_path)
+                ue_terms_set.add(normalize_name(ue_game_path))
         
-        # Add normalized folder name
-        terms.append(normalize_name(game_folder))
+        # Add normalized folder name (unless too generic)
+        if game_folder not in ["Survivor", "Robocop"]:
+            terms_set.add(normalize_name(game_folder))
         
-        # Add specific compound search terms only
+        # Add specific compound search terms only (curated list)
         if game_folder == "SilentHill2":
-            terms.extend(["SILENT HILL 2", "SilentHill", "silenthill", "silenthill2"])
+            terms_set.update(["SILENT HILL 2", "Silent Hill 2", "SilentHill", "SHProto"])
         elif game_folder == "Hogwarts":
-            terms.extend(["Hogwarts Legacy", "HogwartsLegacy", "hogwartslegacy"])
+            terms_set.update(["Hogwarts Legacy", "HogwartsLegacy"])
         elif game_folder == "Wukong":
-            terms.extend(["BlackMythWukong", "BlackMyth", "blackmythwukong", "blackmyth"])
+            terms_set.update(["Black Myth: Wukong", "BlackMythWukong", "BlackMyth"])
         elif game_folder == "Stalker2":
-            terms.extend(["S.T.A.L.K.E.R. 2 Heart of Chornobyl", "STALKER", "stalker2"])
+            terms_set.update(["S.T.A.L.K.E.R. 2 Heart of Chornobyl", "S.T.A.L.K.E.R. 2: Heart of Chornobyl"])
         elif game_folder == "Robocop":
-            terms.extend(["RoboCop Rogue City", "robocoprogue", "robocoprogueCity"])
+            terms_set.update(["RoboCop: Rogue City", "RoboCop Rogue City"])
         elif game_folder == "RobocopUnfinishedBusiness":
-            terms.extend(["RoboCop Rogue City - Unfinished Business", "robocoprogue", "unfinishedbusiness"])
+            terms_set.update(["RoboCop Rogue City - Unfinished Business", "RoboCop: Rogue City - Unfinished Business"])
         elif game_folder == "TitanQuest2":
-            terms.extend(["Titan Quest II", "titanquest", "titanquestii"])
-        elif game_folder == "EchoesOfTheEnd":
-            terms.extend(["Echoes_of_the_End", "echoesoftheend"])
-        elif game_folder == "SenuasSagaHellblade2":
-            terms.extend(["Senua's Saga Hellblade II", "senuassaga", "hellblade2"])
-        elif game_folder == "ImmortalsOfAveum":
-            terms.extend(["Immortals of Aveum", "immortalsofaveum"])
-        elif game_folder == "LittleNightmares3":
-            terms.extend(["Little Nightmares III", "Little Nightmares"])
+            terms_set.update(["Titan Quest II", "Titan Quest II: Revenge of the Titans"])
+        elif game_folder == "Survivor":
+            terms_set.update(["Star Wars Jedi: Survivor", "Star Wars Jedi Survivor", "SwGame"])
+        elif game_folder == "StillWakesTheDeep":
+            terms_set.update(["Still Wakes The Deep", "Habitat"])
+        elif game_folder == "SwordOfTheSea":
+            terms_set.update(["Sword of the Sea", "Surfer"])
+        elif game_folder == "TheLastCaretaker":
+            terms_set.update(["The Last Caretaker"])
+        elif game_folder == "TheOuterWorlds2":
+            terms_set.update(["The Outer Worlds 2", "Arkansas"])
+        elif game_folder == "Wuchang":
+            terms_set.update(["Wuchang: Fallen Feathers", "Wuchang Fallen Feathers", "Project_Plague"])
+        elif game_folder == "Runescape":
+            terms_set.update(["RuneScape", "RSDragonwilds"])
         
-        # Filter out short/generic terms and remove duplicates
-        terms = list(set(term for term in terms if term.strip() and len(term) > 2 and term.lower() not in ['game', 'the', 'of', 'and', 'ii', '2']))
-        ue_terms = list(set(term for term in ue_terms if term.strip() and len(term) > 2 and term.lower() not in ['game', 'the', 'of', 'and', 'ii', '2']))
+        # Filter: remove generic single words, short terms, and common words
+        generic_words = {'game', 'the', 'of', 'and', 'ii', 'iii', '2', '3', 'city', 'quest', 'world', 'wars', 'hill', 'souls'}
         
-        # Combine with UE terms at the end (lowest priority)
-        search_terms[game_folder] = terms + ue_terms
+        def is_valid_term(term):
+            normalized = term.lower().strip()
+            # Must be longer than 5 chars OR contain spaces/special chars (compound terms)
+            if len(normalized) <= 5 and ' ' not in term and ':' not in term and '-' not in term:
+                return False
+            # Reject if it's a generic single word
+            if normalized in generic_words:
+                return False
+            return True
+        
+        terms = [t for t in terms_set if is_valid_term(t)]
+        ue_terms = [t for t in ue_terms_set if is_valid_term(t)]
+        
+        # Remove duplicates while preserving order (terms first, then ue_terms)
+        seen = set()
+        unique_terms = []
+        for term in terms + ue_terms:
+            normalized = normalize_name(term)
+            if normalized not in seen:
+                seen.add(normalized)
+                unique_terms.append(term)
+        
+        search_terms[game_folder] = unique_terms
     
     # Generate portable JSON file
     game_data = {

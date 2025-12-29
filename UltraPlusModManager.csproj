@@ -12,8 +12,8 @@
     <AssemblyName>UltraPlusManager</AssemblyName>
 	<ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\Icon\U_LOGO_3.ico</ApplicationIcon>
-    <AssemblyVersion>1.2.7.0</AssemblyVersion>
-    <FileVersion>1.2.7.0</FileVersion>
+    <AssemblyVersion>1.4.2.0</AssemblyVersion>
+    <FileVersion>1.4.2.0</FileVersion>
 	<EnableMsixTooling>true</EnableMsixTooling>
     <Platforms>x64</Platforms>
   </PropertyGroup>
@@ -28,6 +28,7 @@
   
   <PropertyGroup>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <CsWinRTIncludes>Windows.Management.Deployment</CsWinRTIncludes>
   </PropertyGroup>
   
   <ItemGroup>

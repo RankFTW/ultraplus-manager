@@ -79,6 +79,19 @@ namespace UltraPlusModManager.Services
             }
         }
 
+        public async Task ShowSavePresetGuidanceAsync()
+        {
+            var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+            if (!preferences.Guidance.HasSeenSavePresetGuidance)
+            {
+                await ShowGuidanceDialog("Save Preset", 
+                    "Your preset will be saved in the UltraPlus UE4SS config directory. Note that presets will be removed if you uninstall UltraPlus.");
+                
+                preferences.Guidance.HasSeenSavePresetGuidance = true;
+                _dataService.SaveData("preferences.json", preferences);
+            }
+        }
+
         private async Task ShowGuidanceDialog(string title, string content)
         {
             var dialog = new ContentDialog()

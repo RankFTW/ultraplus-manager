@@ -2,10 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Principal;
+using System.Text;
+using System.Xml;
 using Microsoft.Win32;
 using UltraPlusModManager.Models;
 using UltraPlusModManager.Data;
 using UltraPlusModManager.Services;
+using Windows.Management.Deployment;
 
 namespace UltraPlusModManager.Services
 {
@@ -192,39 +196,127 @@ namespace UltraPlusModManager.Services
         {
             var games = new List<Game>();
             seenPaths ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var drives = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed).Select(d => d.Name);
-            
-            var gamePassPaths = new List<string>();
-            
-            // Add default paths
-            foreach (var drive in drives)
-            {
-                gamePassPaths.Add(Path.Combine(drive, "XboxGames"));
-            }
-            
-            // Add WindowsApps from ProgramFiles
-            var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            if (!string.IsNullOrEmpty(programFiles))
-            {
-                gamePassPaths.Add(Path.Combine(programFiles, "WindowsApps"));
-            }
-            
-            // Add custom paths from user preferences
+
             try
             {
-                var dataService = new DataPersistenceService();
-                var preferences = dataService.LoadData<Models.UserPreferences>("preferences.json");
-                gamePassPaths.AddRange(preferences.CustomGamePassPaths);
+                var packageManager = new PackageManager();
+                var xboxPackages = packageManager.FindPackagesForUser(
+                    WindowsIdentity.GetCurrent()?.User?.Value ?? string.Empty,
+                    "Microsoft.GamingApp_8wekyb3d8bbwe"
+                );
+                if (!xboxPackages.Any()) return games;
+            }
+            catch { return games; }
+
+            var gameNamesToFindPackages = new Dictionary<string, string>();
+            var drives = DriveInfo.GetDrives();
+
+            foreach (var drive in drives)
+            {
+                if (drive.DriveType == DriveType.Unknown || drive.DriveType == DriveType.Network || drive.DriveType == DriveType.CDRom)
+                    continue;
+
+                var gamingRootFile = Path.Combine(drive.RootDirectory.FullName, ".GamingRoot");
+                if (!File.Exists(gamingRootFile)) continue;
+
+                try
+                {
+                    var fileBytes = File.ReadAllBytes(gamingRootFile);
+                    if (fileBytes.Length > 5 && fileBytes[0] == 'R' && fileBytes[1] == 'G' && fileBytes[2] == 'B' && fileBytes[3] == 'X')
+                    {
+                        var stringBuilder = new StringBuilder();
+                        stringBuilder.Append(drive.RootDirectory.FullName);
+                        for (var i = 5; i < fileBytes.Length; i++)
+                        {
+                            if (fileBytes[i] != 0)
+                                stringBuilder.Append((char)fileBytes[i]);
+                        }
+
+                        var targetDir = stringBuilder.ToString();
+                        if (!Directory.Exists(targetDir)) continue;
+
+                        foreach (var gameDirectory in Directory.GetDirectories(targetDir))
+                        {
+                            var configFile = Path.Combine(gameDirectory, "Content", "MicrosoftGame.config");
+                            if (!File.Exists(configFile)) continue;
+
+                            try
+                            {
+                                var xmlDocument = new XmlDocument();
+                                xmlDocument.Load(configFile);
+
+                                var gameNode = xmlDocument.DocumentElement?.SelectSingleNode("/Game");
+                                if (gameNode?.Attributes?["configVersion"] == null) continue;
+
+                                var identityNode = gameNode.SelectSingleNode("Identity");
+                                var identityNodeName = identityNode?.Attributes?["Name"]?.Value;
+                                if (string.IsNullOrEmpty(identityNodeName)) continue;
+
+                                gameNamesToFindPackages[identityNodeName] = gameDirectory;
+                            }
+                            catch { }
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            try
+            {
+                var packageManager = new PackageManager();
+                var packages = packageManager.FindPackagesForUser(WindowsIdentity.GetCurrent().User?.Value ?? string.Empty);
+
+                foreach (var package in packages)
+                {
+                    if (package == null || package.IsFramework || package.IsResourcePackage) continue;
+
+                    var packageName = package.Id?.Name ?? string.Empty;
+                    if (!gameNamesToFindPackages.TryGetValue(packageName, out var gameDirectory)) continue;
+
+                    var familyName = package.Id?.FamilyName ?? string.Empty;
+                    if (string.IsNullOrEmpty(familyName) || !Directory.Exists(package.InstalledPath)) continue;
+
+                    try
+                    {
+                        var appEntries = package.GetAppListEntriesAsync().GetAwaiter().GetResult();
+                        if (appEntries.Count == 0) continue;
+                    }
+                    catch { continue; }
+
+                    if (!seenPaths.Add(package.InstalledPath)) continue;
+
+                    var dirName = Path.GetFileName(gameDirectory);
+                    var matchedGame = FindMatchingGame(dirName);
+                    if (matchedGame == null) continue;
+
+                    var config = matchedGame.Value.Value;
+                    var gameKey = matchedGame.Value.Key;
+                    var displayName = !string.IsNullOrEmpty(config.full_name) ? config.full_name : config.game_name;
+
+                    var (hasPak, hasUE4SS, winFolder) = CheckUltraPlusComponents(gameDirectory, config, "GamePass", gameKey);
+
+                    var game = new Game
+                    {
+                        Name = gameKey,
+                        DisplayName = string.IsNullOrEmpty(displayName) ? dirName : displayName,
+                        Path = gameDirectory,
+                        Platform = "GamePass",
+                        IsInstalled = true,
+                        HasUltraPlus = hasPak || hasUE4SS,
+                        HasUltraPlusPak = hasPak,
+                        HasUltraPlusUE4SS = hasUE4SS,
+                        Config = config,
+                        ThumbnailPath = GetPackagedThumbnail(gameKey)
+                    };
+
+                    if (winFolder != null)
+                        game.CachedUE4SSPath = Path.Combine(winFolder, "ue4ss");
+
+                    games.Add(game);
+                }
             }
             catch { }
 
-            foreach (var path in gamePassPaths)
-            {
-                if (Directory.Exists(path))
-                {
-                    games.AddRange(ScanForSupportedGames(path, "GamePass", null, seenPaths));
-                }
-            }
             return games;
         }
 
@@ -252,28 +344,53 @@ namespace UltraPlusModManager.Services
             
             try
             {
-                var epicDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic", "UnrealEngineLauncher", "LauncherInstalled.dat");
-                if (File.Exists(epicDataPath))
+                var epicRootDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic");
+                if (!Directory.Exists(epicRootDirectory)) return games;
+
+                var manifestsDirectory = Path.Combine(epicRootDirectory, "EpicGamesLauncher", "Data", "Manifests");
+                if (!Directory.Exists(manifestsDirectory)) return games;
+
+                foreach (var manifestFile in Directory.GetFiles(manifestsDirectory, "*.item"))
                 {
-                    var json = File.ReadAllText(epicDataPath);
-                    var data = System.Text.Json.JsonSerializer.Deserialize<EpicLauncherData>(json);
-                    
-                    foreach (var install in data.InstallationList)
+                    try
                     {
-                        if (!string.IsNullOrEmpty(install.InstallLocation) && Directory.Exists(install.InstallLocation) && seenPaths.Add(install.InstallLocation))
+                        var manifestJsonData = File.ReadAllText(manifestFile);
+                        var manifest = System.Text.Json.JsonSerializer.Deserialize<EpicManifestFile>(manifestJsonData);
+
+                        if (manifest?.AppCategories?.Contains("games") != true) continue;
+                        if (manifest.AppName != manifest.MainGameAppName) continue;
+                        if (!Directory.Exists(manifest.InstallLocation) || !seenPaths.Add(manifest.InstallLocation)) continue;
+
+                        var dirName = Path.GetFileName(manifest.InstallLocation);
+                        var matchedGame = FindMatchingGame(dirName);
+                        if (matchedGame == null) continue;
+
+                        var config = matchedGame.Value.Value;
+                        var gameKey = matchedGame.Value.Key;
+                        var displayName = !string.IsNullOrEmpty(config.full_name) ? config.full_name : config.game_name;
+
+                        var (hasPak, hasUE4SS, winFolder) = CheckUltraPlusComponents(manifest.InstallLocation, config, "Epic", gameKey);
+
+                        var game = new Game
                         {
-                            var dirName = Path.GetFileName(install.InstallLocation);
-                            var matchedGame = FindMatchingGame(dirName);
-                            if (matchedGame != null)
-                            {
-                                var game = ScanForSupportedGame(install.InstallLocation, matchedGame.Value, "Epic");
-                                if (game != null)
-                                {
-                                    games.Add(game);
-                                }
-                            }
-                        }
+                            Name = gameKey,
+                            DisplayName = string.IsNullOrEmpty(displayName) ? dirName : displayName,
+                            Path = manifest.InstallLocation,
+                            Platform = "Epic",
+                            IsInstalled = true,
+                            HasUltraPlus = hasPak || hasUE4SS,
+                            HasUltraPlusPak = hasPak,
+                            HasUltraPlusUE4SS = hasUE4SS,
+                            Config = config,
+                            ThumbnailPath = GetPackagedThumbnail(gameKey)
+                        };
+
+                        if (winFolder != null)
+                            game.CachedUE4SSPath = Path.Combine(winFolder, "ue4ss");
+
+                        games.Add(game);
                     }
+                    catch { }
                 }
             }
             catch { }
@@ -463,9 +580,16 @@ namespace UltraPlusModManager.Services
             return null;
         }
 
+        private static string NormalizeName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return string.Empty;
+            return new string(name.Where(c => char.IsLetterOrDigit(c)).ToArray()).ToLower();
+        }
+
         private KeyValuePair<string, GameConfig>? FindMatchingGame(string dirName)
         {
             System.Diagnostics.Debug.WriteLine($"Trying to match directory: {dirName}");
+            var normalizedDirName = NormalizeName(dirName);
             
             // First pass: exact matches only
             foreach (var game in GameDatabase.SupportedGames)
@@ -515,26 +639,20 @@ namespace UltraPlusModManager.Services
                 }
             }
             
-            // Third pass: partial matches as last resort
+            // Third pass: normalized fuzzy matches as last resort
             foreach (var game in GameDatabase.SupportedGames)
             {
                 if (GameDatabase.GameSearchTerms.TryGetValue(game.Key, out var searchTerms))
                 {
                     if (searchTerms.Any(term => 
                     {
-                        // Single word terms require exact match, unless camelCase (2+ uppercase letters)
-                        if (!term.Contains(' '))
-                        {
-                            var uppercaseCount = term.Count(char.IsUpper);
-                            return uppercaseCount >= 2 ? 
-                                dirName.Contains(term, StringComparison.OrdinalIgnoreCase) :
-                                dirName.Equals(term, StringComparison.OrdinalIgnoreCase);
-                        }
-                        // Multi-word terms allow partial match
-                        return dirName.Contains(term, StringComparison.OrdinalIgnoreCase);
+                        var normalizedTerm = NormalizeName(term);
+                        // Require minimum length to avoid false positives
+                        if (normalizedTerm.Length <= 5) return false;
+                        return normalizedDirName.Contains(normalizedTerm);
                     }))
                     {
-                        System.Diagnostics.Debug.WriteLine($"Matched by partial search terms: {game.Key}");
+                        System.Diagnostics.Debug.WriteLine($"Matched by normalized search terms: {game.Key}");
                         return game;
                     }
                 }
@@ -609,7 +727,6 @@ namespace UltraPlusModManager.Services
             var games = new List<Game>();
             var scannedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var detectedGameKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var steamAppIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             
             // Add existing games to avoid duplicates
             if (existingGames != null)
@@ -665,20 +782,24 @@ namespace UltraPlusModManager.Services
                             var matchedGame = FindMatchingGame(dirName);
                             if (matchedGame != null && scannedPaths.Add(installLocation))
                             {
-                                // Collect Steam app ID for this specific install location
-                                var steamAppId = "";
-                                if (platform == "Steam" && uninstallString.Contains("steam://uninstall/"))
-                                {
-                                    var match = System.Text.RegularExpressions.Regex.Match(uninstallString, @"steam://uninstall/(\d+)");
-                                    if (match.Success)
-                                    {
-                                        steamAppId = match.Groups[1].Value;
-                                    }
-                                }
-                                
                                 var game = ScanForSupportedGame(installLocation, matchedGame.Value, platform);
                                 if (game != null && detectedGameKeys.Add(matchedGame.Value.Key))
                                 {
+                                    // Verify Win folder exists
+                                    var winFolder = GamePathService.FindWinFolder(game);
+                                    if (winFolder == null) continue;
+                                    
+                                    // Collect Steam app ID for this specific install location
+                                    var steamAppId = "";
+                                    if (platform == "Steam" && uninstallString.Contains("steam://uninstall/"))
+                                    {
+                                        var match = System.Text.RegularExpressions.Regex.Match(uninstallString, @"steam://uninstall/(\d+)");
+                                        if (match.Success)
+                                        {
+                                            steamAppId = match.Groups[1].Value;
+                                        }
+                                    }
+                                    
                                     if (!string.IsNullOrEmpty(steamAppId))
                                     {
                                         game.SteamAppId = steamAppId;
@@ -824,16 +945,16 @@ namespace UltraPlusModManager.Services
             return Path.GetDirectoryName(Path.GetDirectoryName(exeDir));
         }
         
-        private class EpicLauncherData
+        private class EpicManifestFile
         {
-            public EpicInstallation[] InstallationList { get; set; }
-        }
-        
-        private class EpicInstallation
-        {
+            public string[] AppCategories { get; set; }
+            public string DisplayName { get; set; }
             public string InstallLocation { get; set; }
+            public string CatalogItemId { get; set; }
+            public string AppName { get; set; }
+            public string MainGameAppName { get; set; }
         }
-        
+
 
 
     }

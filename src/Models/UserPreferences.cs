@@ -24,5 +24,6 @@ namespace UltraPlusModManager.Models
         public bool HasSeenConfigChangeGuidance { get; set; } = false;
         public bool HasSeenAddonInstallGuidance { get; set; } = false;
         public bool HasSeenLaunchGameGuidance { get; set; } = false;
+        public bool HasSeenSavePresetGuidance { get; set; } = false;
     }
 }

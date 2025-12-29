@@ -385,6 +385,55 @@ namespace UltraPlusModManager.Services
             return true;
         }
 
+        public bool SavePreset(string configPath, string presetName)
+        {
+            try
+            {
+                var configDir = Path.GetDirectoryName(configPath);
+                var presetPath = Path.Combine(configDir, $"preset_{presetName}.ini");
+                var lines = File.ReadAllLines(configPath).ToList();
+                lines.Insert(0, ";custom_preset");
+                File.WriteAllLines(presetPath, lines);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public bool IsCustomPreset(string configPath, string presetName)
+        {
+            try
+            {
+                var configDir = Path.GetDirectoryName(configPath);
+                var presetPath = Path.Combine(configDir, $"preset_{presetName}.ini");
+                if (!File.Exists(presetPath)) return false;
+                var firstLine = File.ReadLines(presetPath).FirstOrDefault();
+                return firstLine == ";custom_preset";
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public bool DeletePreset(string configPath, string presetName)
+        {
+            try
+            {
+                if (!IsCustomPreset(configPath, presetName)) return false;
+                var configDir = Path.GetDirectoryName(configPath);
+                var presetPath = Path.Combine(configDir, $"preset_{presetName}.ini");
+                File.Delete(presetPath);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public List<Keybind> LoadKeybinds(string configPath)
         {
             var keybinds = new List<Keybind>();

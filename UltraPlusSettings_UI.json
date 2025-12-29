@@ -11,11 +11,11 @@
     "Reflex",
     "VSync",
     "FOV",
-    "HDR"
+    "HDR",
+    "DynamicFPS"
   ],
   "Lighting & Illumination": [
     "DynamicLighting",
-    "FixSkylightInReflections",
     "HardwareLumen",
     "HighQualityTracing",
     "LightingAO",
@@ -24,8 +24,13 @@
     "LightingPreset",
     "LightingQuality",
     "LightingUpdateSpeed",
+    "LightingResolution",
+    "LightingNoiseQuality",
     "LightDrawDistance",
+    "LumenTraceDistance",
+    "LumenDiffuseColorBoost",
     "SSGI",
+    "ScreenSpaceGI",
     "SkylightIntensity",
     "SkylightIntensityNight",
     "SkylightLeaking",
@@ -33,7 +38,12 @@
     "SkinAndLightEnhancements",
     "DynamicSkylight",
     "EnableLumen",
-    "SceneBrightness"
+    "SceneBrightness",
+    "SunMoonIndirectIntensity",
+    "CustomAutoExposure",
+    "RoughSpecularMode",
+    "LightingMaxIntensity",
+    "LightingMinimizeLeakage"
   ],
   "Reflections": [
     "BetterReflectionSDFs",
@@ -41,7 +51,8 @@
     "ReflectionQuality",
     "ReflectionSmoothness",
     "ReflectionBounces",
-    "ScreenSpaceReflections"
+    "ScreenSpaceReflections",
+    "FixSkylightInReflections"
   ],
   "Visual Effects & Post-Processing": [
     "Bloom",
@@ -58,7 +69,8 @@
     "PPVSharpening",
     "SharpeningFilter",
     "FilmGrain",
-    "LightShaftBlur"
+    "LightShaftBlur",
+    "LightShaftIntensity"
   ],
   "Shadows & Lighting Quality": [
     "ExtendedShadowQuality",
@@ -74,14 +86,17 @@
     "RTSamples",
     "RTShadows",
     "RayTracingRadius",
-    "RaytracingEffects"
+    "RaytracingEffects",
+    "RayTracingCullingRadius",
+    "HardwareLumen"
   ],
   "Level of Detail & Distance": [
     "ExtendedFoliageQuality",
     "LODBias",
     "LODDistanceScale",
     "ViewDistanceScale",
-    "ExtendedViewDistance"
+    "ExtendedViewDistance",
+    "ExtendedDrawDistance"
   ],
   "Fog & Atmosphere": [
     "CloudQuality",
@@ -93,7 +108,8 @@
     "VolumetricFog",
     "FogQuality",
     "FogScattering",
-    "VolumetricFogDistance"
+    "VolumetricFogDistance",
+    "ExtendedCloudQuality"
   ],
   "Other": [
     "FGCutscenes",

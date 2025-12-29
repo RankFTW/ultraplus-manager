@@ -23,6 +23,7 @@ namespace UltraPlusModManager.ViewModels
         private readonly EmbeddedModService _modService;
         private readonly ConfigService _configService;
         private readonly ThemeService _themeService;
+        private readonly PresetSharingService _sharingService;
 
         private readonly DataPersistenceService _dataService;
         private readonly GuidanceService _guidanceService;
@@ -39,6 +40,9 @@ namespace UltraPlusModManager.ViewModels
         private string _searchText = string.Empty;
         private ObservableCollection<Game> _allGames = new();
         private bool? _hasNvidiaGpu;
+        private int _addonLoadVersion;
+
+        public ConfigService ConfigService => _configService;
         
         public bool ShowCategories
         {
@@ -223,6 +227,8 @@ namespace UltraPlusModManager.ViewModels
         public ICommand CaptureConfigScreenshotCommand { get; }
         public ICommand ToggleAddonsCommand { get; }
         public ICommand InstallRayReconstructionCommand { get; }
+        public ICommand SavePresetCommand { get; }
+        public ICommand DeletePresetCommand { get; }
 
         public ICommand LaunchGameCommand { get; }
 
@@ -309,6 +315,7 @@ namespace UltraPlusModManager.ViewModels
             _configService = new ConfigService();
             _dataService = new DataPersistenceService();
             _themeService = new ThemeService(_dataService);
+            _sharingService = new PresetSharingService();
 
             _guidanceService = new GuidanceService(_dataService);
             _updateService = new UpdateService();
@@ -351,6 +358,8 @@ namespace UltraPlusModManager.ViewModels
             OverrideGamePathCommand = new RelayCommand<Game>(async (game) => await OverrideGamePath(game));
             RemoveManualOverrideCommand = new RelayCommand<Game>(async (game) => await RemoveManualOverride(game));
             CaptureConfigScreenshotCommand = new RelayCommand<FrameworkElement>(async (element) => await CaptureConfigScreenshot(element));
+            SavePresetCommand = new RelayCommand(async () => await SavePreset());
+            DeletePresetCommand = new RelayCommand<string>(async (presetName) => await DeletePreset(presetName));
 
             LaunchGameCommand = new RelayCommand(() => LaunchGame());
             RefreshConfigCommand = new RelayCommand(() => LoadConfig());
@@ -731,6 +740,9 @@ namespace UltraPlusModManager.ViewModels
         private void LoadPresets(string configPath)
         {
             AvailablePresets.Clear();
+            AvailablePresets.Add("💾 Save Preset...");
+            AvailablePresets.Add("📤 Share Current...");
+            AvailablePresets.Add("📥 Import Code...");
             var presets = _configService.GetAvailablePresets(configPath);
             var order = new[] { "low", "low_raytracing", "medium", "medium_raytracing", "high", "high_raytracing", "veryhigh", "veryhigh_raytracing", "epic", "epic_raytracing" };
             foreach (var preset in presets.OrderBy(p => p.StartsWith("uplus_", StringComparison.OrdinalIgnoreCase) ? -1 : Array.IndexOf(order, p.ToLower())))
@@ -751,14 +763,27 @@ namespace UltraPlusModManager.ViewModels
                         foreach (var setting in ConfigSettings)
                             setting.PropertyChanged -= Setting_PropertyChanged;
                         
+                        var oldValues = ConfigSettings.ToDictionary(s => s.Key, s => s.Value);
                         var success = _configService.ApplyPreset(configPath, presetName, ConfigSettings.ToList());
-                        
-                        foreach (var setting in ConfigSettings)
-                            setting.PropertyChanged += Setting_PropertyChanged;
                         
                         if (success)
                         {
                             await _configService.SaveConfig(configPath, ConfigSettings.ToList());
+                            
+                            foreach (var setting in ConfigSettings)
+                            {
+                                if (oldValues.TryGetValue(setting.Key, out var oldValue) && oldValue != setting.Value)
+                                    setting.IsHighlighted = true;
+                            }
+                            
+                            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+                            timer.Tick += (s, e) =>
+                            {
+                                foreach (var setting in ConfigSettings)
+                                    setting.IsHighlighted = false;
+                                timer.Stop();
+                            };
+                            timer.Start();
                         }
                         else
                         {
@@ -776,7 +801,179 @@ namespace UltraPlusModManager.ViewModels
                     {
                         System.Diagnostics.Debug.WriteLine($"Exception during preset application: {ex.Message}");
                     }
+                    finally
+                    {
+                        foreach (var setting in ConfigSettings)
+                            setting.PropertyChanged += Setting_PropertyChanged;
+                    }
                 }
+            }
+        }
+
+        private async Task SavePreset()
+        {
+            if (SelectedGame?.HasUltraPlus != true) return;
+            
+            var configPath = SelectedGame.GetConfigPath();
+            if (configPath == null) return;
+
+            await _guidanceService.ShowSavePresetGuidanceAsync();
+
+            var inputBox = new TextBox { PlaceholderText = "Enter preset name" };
+            var dialog = new ContentDialog
+            {
+                Title = "Save Preset",
+                Content = inputBox,
+                PrimaryButtonText = "Save",
+                CloseButtonText = "Cancel",
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+
+            var result = await dialog.ShowAsync();
+            if (result == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(inputBox.Text))
+            {
+                var presetName = inputBox.Text.Trim();
+                if (_configService.SavePreset(configPath, presetName))
+                {
+                    LoadPresets(configPath);
+                }
+                else
+                {
+                    var errorDialog = new ContentDialog
+                    {
+                        Title = "Save Failed",
+                        Content = "Failed to save preset. Please try again.",
+                        CloseButtonText = "OK",
+                        XamlRoot = App.MainWindow.Content.XamlRoot
+                    };
+                    await errorDialog.ShowAsync();
+                }
+            }
+        }
+
+        private async Task DeletePreset(string presetName)
+        {
+            if (SelectedGame?.HasUltraPlus != true || string.IsNullOrEmpty(presetName)) return;
+            
+            var configPath = SelectedGame.GetConfigPath();
+            if (configPath == null) return;
+
+            if (!_configService.IsCustomPreset(configPath, presetName))
+            {
+                var dialog = new ContentDialog
+                {
+                    Title = "Cannot Delete",
+                    Content = "Only custom presets can be deleted. UltraPlus presets are protected.",
+                    CloseButtonText = "OK",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                await dialog.ShowAsync();
+                return;
+            }
+
+            var confirmDialog = new ContentDialog
+            {
+                Title = "Delete Preset",
+                Content = $"Are you sure you want to delete preset '{presetName}'?",
+                PrimaryButtonText = "Delete",
+                CloseButtonText = "Cancel",
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+
+            var result = await confirmDialog.ShowAsync();
+            if (result == ContentDialogResult.Primary)
+            {
+                if (_configService.DeletePreset(configPath, presetName))
+                {
+                    LoadPresets(configPath);
+                }
+            }
+        }
+
+        public async Task<string> SharePreset()
+        {
+            if (SelectedGame?.HasUltraPlus != true) return null;
+            
+            try
+            {
+                var gameName = SelectedGame.Name ?? "Unknown";
+                return await _sharingService.SharePreset(ConfigSettings.ToList(), gameName);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Share error: {ex.Message}");
+                return null;
+            }
+        }
+
+        public async Task<bool> ImportPreset(string code)
+        {
+            if (SelectedGame?.HasUltraPlus != true || string.IsNullOrWhiteSpace(code)) return false;
+            
+            try
+            {
+                var presetValues = await _sharingService.ImportPreset(code);
+                
+                foreach (var setting in ConfigSettings)
+                    setting.PropertyChanged -= Setting_PropertyChanged;
+                
+                var oldValues = ConfigSettings.ToDictionary(s => s.Key, s => s.Value);
+                
+                foreach (var kvp in presetValues)
+                {
+                    var setting = ConfigSettings.FirstOrDefault(s => s.Key == kvp.Key);
+                    if (setting == null) continue;
+                    
+                    if (setting.Options != null && setting.Options.Length > 0)
+                    {
+                        if (!setting.Options.Contains(kvp.Value)) continue;
+                    }
+                    
+                    if (setting.Type == "numeric")
+                    {
+                        if (!double.TryParse(kvp.Value, System.Globalization.NumberStyles.Float, 
+                            System.Globalization.CultureInfo.InvariantCulture, out var numValue))
+                            continue;
+                        
+                        if (setting.Min.HasValue && numValue < setting.Min.Value) continue;
+                        if (setting.Max.HasValue && numValue > setting.Max.Value) continue;
+                    }
+                    
+                    setting.Value = kvp.Value;
+                }
+                
+                var configPath = SelectedGame.GetConfigPath();
+                if (configPath != null)
+                {
+                    await _configService.SaveConfig(configPath, ConfigSettings.ToList());
+                }
+                
+                foreach (var setting in ConfigSettings)
+                {
+                    if (oldValues.TryGetValue(setting.Key, out var oldValue) && oldValue != setting.Value)
+                        setting.IsHighlighted = true;
+                }
+                
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+                timer.Tick += (s, e) =>
+                {
+                    foreach (var setting in ConfigSettings)
+                        setting.IsHighlighted = false;
+                    timer.Stop();
+                };
+                timer.Start();
+                
+                foreach (var setting in ConfigSettings)
+                    setting.PropertyChanged += Setting_PropertyChanged;
+                
+                return true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Import error: {ex.Message}");
+                foreach (var setting in ConfigSettings)
+                    setting.PropertyChanged += Setting_PropertyChanged;
+                return false;
             }
         }
         
@@ -784,7 +981,6 @@ namespace UltraPlusModManager.ViewModels
         {
             if (e.PropertyName == nameof(ConfigSetting.Value))
             {
-                await _guidanceService.ShowConfigChangeGuidanceAsync();
                 var configPath = SelectedGame?.GetConfigPath();
                 if (configPath != null)
                 {
@@ -888,6 +1084,7 @@ namespace UltraPlusModManager.ViewModels
         
         private async Task LoadAddonsAsync()
         {
+            var currentVersion = ++_addonLoadVersion;
             try
             {
                 Addons.Clear();
@@ -901,6 +1098,7 @@ namespace UltraPlusModManager.ViewModels
                     
                     foreach (var addon in SelectedGame.Config.addons)
                     {
+                        if (currentVersion != _addonLoadVersion) return;
                         System.Diagnostics.Debug.WriteLine($"Processing addon: {addon?.Name}");
                         if (addon != null)
                         {
@@ -975,6 +1173,7 @@ namespace UltraPlusModManager.ViewModels
                                 }
                             }
                             
+                            if (currentVersion != _addonLoadVersion) return;
                             Addons.Add(newAddon);
                         }
                     }
@@ -1634,10 +1833,12 @@ namespace UltraPlusModManager.ViewModels
                         System.Diagnostics.Debug.WriteLine("Game data updated successfully, refreshing games list...");
                         GameDatabase.ReloadGameData();
                         
-                        // Refresh games list on UI thread
-                        App.MainWindow.DispatcherQueue.TryEnqueue(() => {
-                            RefreshGames();
-                        });
+                        if (App.MainWindow != null)
+                        {
+                            App.MainWindow.DispatcherQueue.TryEnqueue(() => {
+                                RefreshGames();
+                            });
+                        }
                     }
                 }
             }

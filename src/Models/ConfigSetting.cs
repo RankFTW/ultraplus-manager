@@ -10,6 +10,7 @@ namespace UltraPlusModManager.Models
     {
         private string _value;
         private bool _showDefaults;
+        private bool _isHighlighted;
         
         public string Key { get; set; }
         public string Value 
@@ -68,6 +69,16 @@ namespace UltraPlusModManager.Models
         
         public Visibility DefaultValueVisibility => 
             ShowDefaults && !string.IsNullOrEmpty(DefaultValue) ? Visibility.Visible : Visibility.Collapsed;
+        
+        public bool IsHighlighted
+        {
+            get => _isHighlighted;
+            set
+            {
+                _isHighlighted = value;
+                OnPropertyChanged();
+            }
+        }
 
         public event PropertyChangedEventHandler PropertyChanged;
         

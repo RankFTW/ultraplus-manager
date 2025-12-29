@@ -107,12 +107,8 @@ namespace UltraPlusModManager.ViewModels
         public string AppVersion { get; }
         public string BuildDate { get; }
 
-        
-        public ObservableCollection<string> CustomGamePassPaths { get; } = new();
         public ICommand BackCommand { get; }
         public ICommand ClearCacheCommand { get; }
-        public ICommand AddGamePassPathCommand { get; }
-        public ICommand RemoveGamePassPathCommand { get; }
         public ObservableCollection<string> AvailableGames { get; } = new();
 
         public SettingsViewModel()
@@ -126,12 +122,6 @@ namespace UltraPlusModManager.ViewModels
             _showCategories = preferences.ShowCategories;
             _hideDescriptions = preferences.HideDescriptions;
             _fontSize = preferences.FontSize > 0 ? preferences.FontSize : 14;
-
-            
-            foreach (var path in preferences.CustomGamePassPaths)
-            {
-                CustomGamePassPaths.Add(path);
-            }
 
             var version = Assembly.GetExecutingAssembly().GetName().Version;
             AppVersion = version != null ? $"{version.Major}.{version.Minor}.{version.Build}" : "1.0.0";
@@ -148,8 +138,6 @@ namespace UltraPlusModManager.ViewModels
 
             BackCommand = new RelayCommand(() => NavigateBack());
             ClearCacheCommand = new RelayCommand(async () => await ClearCache());
-            AddGamePassPathCommand = new RelayCommand(() => AddGamePassPath());
-            RemoveGamePassPathCommand = new RelayCommand<string>(path => RemoveGamePassPath(path));
         }
 
         private void NavigateBack()
@@ -196,44 +184,6 @@ namespace UltraPlusModManager.ViewModels
                 await dialog.ShowAsync();
             }
         }
-        
-        private async void AddGamePassPath()
-        {
-            try
-            {
-                var picker = new Windows.Storage.Pickers.FolderPicker();
-                picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder;
-                picker.FileTypeFilter.Add("*");
-                
-                var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
-                WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
-
-                var folder = await picker.PickSingleFolderAsync();
-                if (folder != null && !CustomGamePassPaths.Contains(folder.Path))
-                {
-                    CustomGamePassPaths.Add(folder.Path);
-                    SaveCustomGamePassPaths();
-                }
-            }
-            catch { }
-        }
-        
-        private void RemoveGamePassPath(string path)
-        {
-            if (CustomGamePassPaths.Remove(path))
-            {
-                SaveCustomGamePassPaths();
-            }
-        }
-        
-        private void SaveCustomGamePassPaths()
-        {
-            var preferences = _dataService.LoadData<Models.UserPreferences>("preferences.json");
-            preferences.CustomGamePassPaths = CustomGamePassPaths.ToList();
-            _dataService.SaveData("preferences.json", preferences);
-        }
-        
-
 
         public event PropertyChangedEventHandler PropertyChanged;
 

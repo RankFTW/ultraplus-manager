@@ -13,9 +13,12 @@ namespace UltraPlusModManager.ViewModels
     {
         private readonly ConfigService _configService;
         private readonly DataPersistenceService _dataService;
+        private readonly PresetSharingService _sharingService;
         private readonly string _configPath;
+        private readonly string _gameName;
         private bool _showDefaults;
         private bool _isUpdating;
+        private string _shareCode;
 
         public ObservableCollection<ConfigSetting> Settings { get; } = new();
         
@@ -30,12 +33,24 @@ namespace UltraPlusModManager.ViewModels
                 UpdateShowDefaults();
             }
         }
+
+        public string ShareCode
+        {
+            get => _shareCode;
+            set
+            {
+                _shareCode = value;
+                OnPropertyChanged();
+            }
+        }
         
-        public ConfigViewModel(string configPath)
+        public ConfigViewModel(string configPath, string gameName = null)
         {
             _configPath = configPath;
+            _gameName = gameName;
             _configService = new ConfigService();
             _dataService = new DataPersistenceService();
+            _sharingService = new PresetSharingService();
             
             var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
             _showDefaults = preferences.ShowDefaults;
@@ -120,6 +135,62 @@ namespace UltraPlusModManager.ViewModels
             {
                 System.IO.File.Copy(defaultPath, _configPath, true);
                 LoadConfig();
+            }
+        }
+
+        public async Task<string> SharePreset()
+        {
+            try
+            {
+                ShareCode = await _sharingService.SharePreset(Settings.ToList(), _gameName ?? "Unknown");
+                return ShareCode;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Share error: {ex.Message}");
+                return null;
+            }
+        }
+
+        public async Task<bool> ImportPreset(string code)
+        {
+            try
+            {
+                var presetValues = await _sharingService.ImportPreset(code);
+                
+                // Validate against known settings
+                foreach (var kvp in presetValues)
+                {
+                    var setting = Settings.FirstOrDefault(s => s.Key == kvp.Key);
+                    if (setting == null) continue; // Skip unknown settings
+                    
+                    // Validate value against options if defined
+                    if (setting.Options != null && setting.Options.Length > 0)
+                    {
+                        if (!setting.Options.Contains(kvp.Value)) continue; // Skip invalid option
+                    }
+                    
+                    // Validate numeric ranges
+                    if (setting.Type == "numeric")
+                    {
+                        if (!double.TryParse(kvp.Value, System.Globalization.NumberStyles.Float, 
+                            System.Globalization.CultureInfo.InvariantCulture, out var numValue))
+                            continue;
+                        
+                        if (setting.Min.HasValue && numValue < setting.Min.Value) continue;
+                        if (setting.Max.HasValue && numValue > setting.Max.Value) continue;
+                    }
+                    
+                    setting.Value = kvp.Value;
+                }
+                
+                await SaveConfig();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Import error: {ex.Message}");
+                return false;
             }
         }
 
