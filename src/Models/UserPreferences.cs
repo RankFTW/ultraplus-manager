@@ -13,6 +13,9 @@ namespace UltraPlusModManager.Models
         public bool ShowCategories { get; set; } = false; // Show category headers
         public bool HideDescriptions { get; set; } = false; // Hide descriptions, show on mouseover
         public double FontSize { get; set; } = 14; // Base font size
+        public bool OverlayHotkeyEnabled { get; set; } = true; // Enable overlay hotkey
+        public uint OverlayHotkeyModifiers { get; set; } = 0x0006; // MOD_CONTROL | MOD_SHIFT
+        public uint OverlayHotkeyKey { get; set; } = 0x7A; // VK_F11
         public List<string> CustomGamePassPaths { get; set; } = new();
         public FirstTimeGuidance Guidance { get; set; } = new();
     }

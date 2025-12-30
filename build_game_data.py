@@ -57,6 +57,7 @@ GAME_WHITELIST = [
     "Voidtrain",
     "Wuchang",
     "Wukong",
+    "Witchfire"
 ]
 
 def normalize_name(name):
@@ -209,6 +210,11 @@ def build_game_data():
             game_name = game_configs[game_folder].get('game_name', '')
             full_name = game_configs[game_folder].get('full_name', '')
             ue_game_path = game_configs[game_folder].get('ue_game_path', '')
+            install_folder = dev_configs.get(game_folder, {}).get('install_folder', '')
+            
+            # Add install_folder (this is the actual directory name from dev_config)
+            if install_folder and len(install_folder) > 3:
+                terms_set.add(install_folder)
             
             # Only add multi-word names or compound terms (avoid single words)
             if game_name and len(game_name) > 3:
@@ -218,7 +224,6 @@ def build_game_data():
                         terms_set.add(game_name.replace(' ', ''))
                     if ':' in game_name:
                         terms_set.add(game_name.replace(':', '-'))
-                    terms_set.add(normalize_name(game_name))
             
             if full_name and full_name != game_name and len(full_name) > 3:
                 if ' ' in full_name or len(full_name) > 8:
@@ -227,16 +232,8 @@ def build_game_data():
                         terms_set.add(full_name.replace(' ', ''))
                     if ':' in full_name:
                         terms_set.add(full_name.replace(':', '-'))
-                    terms_set.add(normalize_name(full_name))
             
-            # Add UE game path only if it's specific enough
-            if ue_game_path and len(ue_game_path) > 5 and ue_game_path not in ['Game', 'b1']:
-                ue_terms_set.add(ue_game_path)
-                ue_terms_set.add(normalize_name(ue_game_path))
-        
-        # Add normalized folder name (unless too generic)
-        if game_folder not in ["Survivor", "Robocop"]:
-            terms_set.add(normalize_name(game_folder))
+            # UE game path excluded from search terms to avoid false positives
         
         # Add specific compound search terms only (curated list)
         if game_folder == "SilentHill2":
@@ -253,20 +250,24 @@ def build_game_data():
             terms_set.update(["RoboCop Rogue City - Unfinished Business", "RoboCop: Rogue City - Unfinished Business"])
         elif game_folder == "TitanQuest2":
             terms_set.update(["Titan Quest II", "Titan Quest II: Revenge of the Titans"])
+        elif game_folder == "Cyberpunk2077":
+            terms_set.update(["Cyberpunk 2077", "Cyberpunk2077"])
+        elif game_folder == "FallenOrder":
+            terms_set.update(["Star Wars Jedi: Fallen Order", "Jedi Fallen Order", "JediFallenOrder"])
         elif game_folder == "Survivor":
-            terms_set.update(["Star Wars Jedi: Survivor", "Star Wars Jedi Survivor", "SwGame"])
+            terms_set.update(["Star Wars Jedi: Survivor", "Star Wars Jedi Survivor"])
         elif game_folder == "StillWakesTheDeep":
-            terms_set.update(["Still Wakes The Deep", "Habitat"])
+            terms_set.update(["Still Wakes The Deep"])
         elif game_folder == "SwordOfTheSea":
-            terms_set.update(["Sword of the Sea", "Surfer"])
+            terms_set.update(["Sword of the Sea"])
         elif game_folder == "TheLastCaretaker":
-            terms_set.update(["The Last Caretaker"])
+            terms_set.update(["The Last Caretaker", "Voyage"])
         elif game_folder == "TheOuterWorlds2":
-            terms_set.update(["The Outer Worlds 2", "Arkansas"])
+            terms_set.update(["The Outer Worlds 2"])
         elif game_folder == "Wuchang":
-            terms_set.update(["Wuchang: Fallen Feathers", "Wuchang Fallen Feathers", "Project_Plague"])
+            terms_set.update(["Wuchang: Fallen Feathers", "Wuchang Fallen Feathers"])
         elif game_folder == "Runescape":
-            terms_set.update(["RuneScape", "RSDragonwilds"])
+            terms_set.update(["RuneScape"])
         
         # Filter: remove generic single words, short terms, and common words
         generic_words = {'game', 'the', 'of', 'and', 'ii', 'iii', '2', '3', 'city', 'quest', 'world', 'wars', 'hill', 'souls'}
@@ -282,15 +283,15 @@ def build_game_data():
             return True
         
         terms = [t for t in terms_set if is_valid_term(t)]
-        ue_terms = [t for t in ue_terms_set if is_valid_term(t)]
         
-        # Remove duplicates while preserving order (terms first, then ue_terms)
+        # Remove duplicates while preserving order
+        # Keep both original and normalized versions for better matching
         seen = set()
         unique_terms = []
-        for term in terms + ue_terms:
-            normalized = normalize_name(term)
-            if normalized not in seen:
-                seen.add(normalized)
+        for term in terms:
+            term_lower = term.lower()
+            if term_lower not in seen:
+                seen.add(term_lower)
                 unique_terms.append(term)
         
         search_terms[game_folder] = unique_terms

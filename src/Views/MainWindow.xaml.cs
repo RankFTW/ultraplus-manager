@@ -3,15 +3,46 @@ using Microsoft.UI.Xaml;
 using UltraPlusModManager.Models;
 using UltraPlusModManager.Services;
 using UltraPlusModManager.ViewModels;
+using System.Runtime.InteropServices;
+using WinRT.Interop;
 
 namespace UltraPlusModManager.Views
 {
     public sealed partial class MainWindow : Window
     {
+        private const int HOTKEY_ID = 9000;
+        private const uint MOD_CONTROL = 0x0002;
+        private const uint MOD_SHIFT = 0x0004;
+        private const uint VK_F12 = 0x7B;
+        private const int WM_HOTKEY = 0x0312;
+        
+        [DllImport("user32.dll")]
+        private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+        
+        [DllImport("user32.dll")]
+        private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+        
+        [DllImport("comctl32.dll")]
+        private static extern bool SetWindowSubclass(IntPtr hWnd, SUBCLASSPROC pfnSubclass, IntPtr uIdSubclass, IntPtr dwRefData);
+        
+        private delegate IntPtr SUBCLASSPROC(IntPtr hWnd, uint uMsg, IntPtr wParam, IntPtr lParam, IntPtr uIdSubclass, IntPtr dwRefData);
+        
+        [DllImport("comctl32.dll")]
+        private static extern IntPtr DefSubclassProc(IntPtr hWnd, uint uMsg, IntPtr wParam, IntPtr lParam);
+        
         private readonly DataPersistenceService _dataService = new();
+        private SUBCLASSPROC _subclassProc;
+        private IntPtr _hwnd;
+        private static MainWindow _instance;
         public MainWindow()
         {
+            _instance = this;
             this.InitializeComponent();
+            
+            _hwnd = WindowNative.GetWindowHandle(this);
+            _subclassProc = HotkeySubclassCallback;
+            SetWindowSubclass(_hwnd, _subclassProc, IntPtr.Zero, IntPtr.Zero);
+            RegisterHotkeyIfEnabled();
             
             // Force dark theme for entire application
             // Application.Current.RequestedTheme = ApplicationTheme.Dark;
@@ -20,7 +51,7 @@ namespace UltraPlusModManager.Views
             
             // Handle window activation for config refresh
             this.Activated += MainWindow_Activated;
-            this.Closed += (s, e) => SaveWindowBounds();
+            this.Closed += MainWindow_Closed;
             
             // Force system titlebar
             this.ExtendsContentIntoTitleBar = false;
@@ -59,6 +90,44 @@ namespace UltraPlusModManager.Views
             {
                 // Continue without window customization if AppWindow operations fail
             }
+        }
+        
+        private void RegisterHotkeyIfEnabled()
+        {
+            var preferences = _dataService.LoadData<Models.UserPreferences>("preferences.json");
+            if (preferences.OverlayHotkeyEnabled)
+            {
+                RegisterHotKey(_hwnd, HOTKEY_ID, preferences.OverlayHotkeyModifiers, preferences.OverlayHotkeyKey);
+            }
+        }
+        
+        public static void UpdateHotkey()
+        {
+            _instance?.UpdateHotkeyInternal();
+        }
+        
+        private void UpdateHotkeyInternal()
+        {
+            UnregisterHotKey(_hwnd, HOTKEY_ID);
+            RegisterHotkeyIfEnabled();
+        }
+        
+        private void MainWindow_Closed(object sender, WindowEventArgs e)
+        {
+            UnregisterHotKey(_hwnd, HOTKEY_ID);
+            SaveWindowBounds();
+            OverlayWindow.CloseInstance();
+        }
+        
+        private IntPtr HotkeySubclassCallback(IntPtr hWnd, uint uMsg, IntPtr wParam, IntPtr lParam, IntPtr uIdSubclass, IntPtr dwRefData)
+        {
+            if (uMsg == WM_HOTKEY && wParam.ToInt32() == HOTKEY_ID)
+            {
+                var mainPage = this.Content as MainPage;
+                OverlayWindow.ShowOrCreate(mainPage?.ViewModel);
+                return IntPtr.Zero;
+            }
+            return DefSubclassProc(hWnd, uMsg, wParam, lParam);
         }
         
         private void MainWindow_Activated(object sender, WindowActivatedEventArgs e)

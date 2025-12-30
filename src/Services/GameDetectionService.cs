@@ -649,7 +649,7 @@ namespace UltraPlusModManager.Services
                         var normalizedTerm = NormalizeName(term);
                         // Require minimum length to avoid false positives
                         if (normalizedTerm.Length <= 5) return false;
-                        return normalizedDirName.Contains(normalizedTerm);
+                        return normalizedDirName.Contains(normalizedTerm, StringComparison.OrdinalIgnoreCase);
                     }))
                     {
                         System.Diagnostics.Debug.WriteLine($"Matched by normalized search terms: {game.Key}");
@@ -785,9 +785,13 @@ namespace UltraPlusModManager.Services
                                 var game = ScanForSupportedGame(installLocation, matchedGame.Value, platform);
                                 if (game != null && detectedGameKeys.Add(matchedGame.Value.Key))
                                 {
-                                    // Verify Win folder exists
-                                    var winFolder = GamePathService.FindWinFolder(game);
-                                    if (winFolder == null) continue;
+                                    // For install_root_only games (like Cyberpunk 2077), skip Win folder check
+                                    if (!matchedGame.Value.Value.install_root_only)
+                                    {
+                                        // Verify Win folder exists for normal games
+                                        var winFolder = GamePathService.FindWinFolder(game);
+                                        if (winFolder == null) continue;
+                                    }
                                     
                                     // Collect Steam app ID for this specific install location
                                     var steamAppId = "";

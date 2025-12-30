@@ -14,6 +14,7 @@ namespace UltraPlusModManager.Services
         private readonly HttpClient _httpClient;
         private readonly string _s3BaseUrl = "https://d25cpafae92g0h.cloudfront.net/";
         private readonly string _gameDataUrl = "https://d25cpafae92g0h.cloudfront.net/gamedata.json";
+        private readonly string _gamesTableUrl = "https://d25cpafae92g0h.cloudfront.net/GAMES_TABLE.md";
         private readonly string _versionUrl = "https://d25cpafae92g0h.cloudfront.net/version.json";
         private readonly string _modsManifestFile = "mods_manifest.json";
         private readonly string _addonsManifestFile = "addons_manifest.json";
@@ -65,6 +66,23 @@ namespace UltraPlusModManager.Services
             }
         }
 
+        public async Task<bool> UpdateGamesTable()
+        {
+            try
+            {
+                var url = $"{_gamesTableUrl}?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+                var tableContent = await _httpClient.GetStringAsync(url);
+                var tablePath = GetLocalGamesTablePath();
+                Directory.CreateDirectory(Path.GetDirectoryName(tablePath));
+                await File.WriteAllTextAsync(tablePath, tableContent);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public async Task<bool> UpdateManifests()
         {
             var modsSuccess = await UpdateManifest(_modsManifestFile);
@@ -92,6 +110,11 @@ namespace UltraPlusModManager.Services
         private string GetLocalGameDataPath()
         {
             return Path.Combine(PathService.GetDataPath(), "gamedata.json");
+        }
+
+        public static string GetLocalGamesTablePath()
+        {
+            return Path.Combine(PathService.GetDataPath(), "GAMES_TABLE.md");
         }
 
         private string GetLocalManifestPath(string manifestFile)

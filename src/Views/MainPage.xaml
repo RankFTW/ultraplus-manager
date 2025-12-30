@@ -98,8 +98,13 @@
                          PlaceholderText="Search games..." Margin="0,0,0,10"/>
                 
                 <!-- Game Title -->
-                <TextBlock Grid.Row="3" Text="{Binding SelectedGame.DisplayName}" 
-                           FontSize="{ThemeResource LargeFontSize}" FontWeight="Bold" Margin="0,0,0,5"/>
+                <Grid Grid.Row="3" Margin="0,0,0,5">
+                    <TextBlock Text="{Binding SelectedGame.DisplayName}" 
+                               FontSize="{ThemeResource LargeFontSize}" FontWeight="Bold"/>
+                    <Button Content="U+ Status" Click="ShowStatusTable_Click" 
+                            HorizontalAlignment="Right" MinWidth="32" MinHeight="32" Margin="0,0,8,0"
+                            FontSize="{ThemeResource MediumFontSize}"/>
+                </Grid>
                 
                 <!-- Separator -->
                 <Border Grid.Row="4" Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" 
@@ -396,6 +401,9 @@
                                                 <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#3C64E8"/>
                                                 <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#4A6FED"/>
                                                 <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#2E55D9"/>
+                                                <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="White"/>
+                                                <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="White"/>
+                                                <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="White"/>
                                             </ToggleButton.Resources>
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="Show Defaults"/>

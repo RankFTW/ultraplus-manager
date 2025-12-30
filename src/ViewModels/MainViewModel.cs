@@ -237,6 +237,7 @@ namespace UltraPlusModManager.ViewModels
         public ICommand CheckGameDataUpdateCommand { get; }
         public ICommand CheckAppUpdateCommand { get; }
         public ICommand ViewChangelogCommand { get; }
+        public ICommand ShowOverlayCommand { get; }
 
         public async Task OpenKeybindsDialog(Microsoft.UI.Xaml.XamlRoot xamlRoot)
         {
@@ -369,6 +370,7 @@ namespace UltraPlusModManager.ViewModels
             ToggleAddonsCommand = new RelayCommand(() => IsAddonsCollapsed = !IsAddonsCollapsed);
             ViewChangelogCommand = new RelayCommand(async () => await ViewChangelog());
             InstallRayReconstructionCommand = new RelayCommand(async () => await InstallRayReconstruction());
+            ShowOverlayCommand = new RelayCommand(() => ShowOverlay());
 
             _ = Task.Run(async () => 
             {
@@ -906,6 +908,12 @@ namespace UltraPlusModManager.ViewModels
             }
         }
 
+        private void ShowOverlay()
+        {
+            if (SelectedGame?.HasUltraPlus != true) return;
+            Views.OverlayWindow.ShowOrCreate(this);
+        }
+
         public async Task<bool> ImportPreset(string code)
         {
             if (SelectedGame?.HasUltraPlus != true || string.IsNullOrWhiteSpace(code)) return false;
@@ -979,9 +987,9 @@ namespace UltraPlusModManager.ViewModels
         
         private async void Setting_PropertyChanged(object sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(ConfigSetting.Value))
+            if (e.PropertyName == nameof(ConfigSetting.Value) && SelectedGame?.HasUltraPlus == true)
             {
-                var configPath = SelectedGame?.GetConfigPath();
+                var configPath = SelectedGame.GetConfigPath();
                 if (configPath != null)
                 {
                     await _configService.SaveConfig(configPath, ConfigSettings.ToList());
@@ -1920,10 +1928,13 @@ namespace UltraPlusModManager.ViewModels
                 };
                 stackPanel.Children.Add(changelogHeader);
                 
-                var markdown = new CommunityToolkit.WinUI.UI.Controls.MarkdownTextBlock
+                var markdown = new CommunityToolkit.WinUI.Controls.MarkdownTextBlock
                 {
                     Text = version.Changelog,
-                    Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent)
+                    Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                    UseEmphasisExtras = true,
+                    UseListExtras = true,
+                    UseTaskLists = true
                 };
                 
                 var scrollViewer = new ScrollViewer 
@@ -2077,10 +2088,13 @@ namespace UltraPlusModManager.ViewModels
                     {
                         var content = await File.ReadAllTextAsync(changelogPath);
                         
-                        var markdown = new CommunityToolkit.WinUI.UI.Controls.MarkdownTextBlock
+                        var markdown = new CommunityToolkit.WinUI.Controls.MarkdownTextBlock
                         {
                             Text = content,
-                            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent)
+                            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                            UseEmphasisExtras = true,
+                            UseListExtras = true,
+                            UseTaskLists = true
                         };
                         
                         var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()

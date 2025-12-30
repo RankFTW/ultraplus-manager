@@ -505,22 +505,6 @@
       "exe_path": "P3R/Binaries/Win64/P3R.exe",
       "install_folder": "P3R"
     },
-    "PizzaBandit": {
-      "game_name": "PizzaBandit",
-      "full_name": "PizzaBandit",
-      "ue_game_path": "ProjectPB",
-      "nexus_url": "",
-      "wiki_url": "",
-      "gamepass": false,
-      "no_pak": false,
-      "no_ue4ss": false,
-      "install_root_only": false,
-      "mod_filename_prefix": "",
-      "addons": [],
-      "exe_path": "ProjectPB/Binaries/Win64/ProjectPB-Win64-Shipping.exe",
-      "install_folder": "Pizza Bandit",
-      "dlss_dll_path": "ProjectPB/Plugins/Upscaler/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
-    },
     "ProjectSilverfish": {
       "game_name": "ProjectSilverfish",
       "full_name": "Project Silverfish",
@@ -835,7 +819,7 @@
     },
     "TitanQuest2": {
       "game_name": "TitanQuest2",
-      "full_name": "Titan Quest II: Revenge of the Titans",
+      "full_name": "Titan Quest II",
       "ue_game_path": "TQ2",
       "nexus_url": "",
       "wiki_url": "",
@@ -897,6 +881,22 @@
       "install_folder": "Voidtrain",
       "dlss_dll_path": "VoidTrain/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
+    "Witchfire": {
+      "game_name": "Witchfire",
+      "full_name": "Witchfire",
+      "ue_game_path": "Witchfire",
+      "nexus_url": "",
+      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Witchfire",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "addons": [],
+      "exe_path": "Witchfire/Binaries/Win64/Witchfire-Win64-Shipping.exe",
+      "install_folder": "Witchfire",
+      "dlss_dll_path": "Witchfire/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
     "Wuchang": {
       "game_name": "Wuchang",
       "full_name": "Wuchang: Fallen Feathers",
@@ -950,417 +950,253 @@
   },
   "GameSearchTerms": {
     "Avowed": [
-      "Avowed",
-      "avowed",
-      "alabama",
-      "Alabama"
+      "Avowed"
     ],
     "Bloodlines2": [
-      "Bloodlines2",
-      "bloodlines2",
       "Bloodlines 2",
-      "Bloodlines2",
-      "bloodlines2"
+      "Bloodlines2"
     ],
     "Borderlands4": [
-      "borderlands4",
-      "Borderlands4",
       "Borderlands 4",
-      "oakgame",
-      "OakGame"
+      "Borderlands4"
     ],
     "CallistoProtocol": [
       "CallistoProtocol",
-      "thecallistoprotocol",
       "TheCallistoProtocol",
-      "callistoprotocol",
-      "The Callisto Protocol",
-      "TheCallistoProtocol",
-      "thecallistoprotocol"
+      "The Callisto Protocol"
     ],
     "CronosTheNewDawn": [
-      "CronosTheNewDawn",
       "Cronos.TheNewDawn",
-      "Cronos. The New Dawn",
-      "cronosthenewdawn",
-      "cronos",
-      "Cronos"
+      "CronosTheNewDawn",
+      "Cronos. The New Dawn"
     ],
     "Cyberpunk2077": [
-      "Cyberpunk 2077",
       "Cyberpunk2077",
-      "cyberpunk2077",
-      "Cyberpunk2077",
-      "cyberpunk2077"
+      "Cyberpunk 2077"
     ],
     "EchoesOfTheEnd": [
       "EchoesOfTheEnd",
-      "echoesoftheend",
-      "EchoesoftheEnd",
-      "Echoes of the End",
       "Echoes_of_the_End",
-      "thedarken",
-      "TheDarken"
+      "Echoes of the End"
     ],
     "EternalStrands": [
-      "EternalStrands",
-      "eternalstrands",
       "Eternal Strands",
-      "EternalStrands",
-      "eternalstrands"
+      "EternalStrands"
     ],
     "Everspace2": [
+      "EVERSPACE\u2122 2",
       "Everspace2",
-      "Everspace 2",
-      "everspace2"
+      "Everspace 2"
     ],
     "Expedition33": [
-      "Expedition33",
-      "Clair Obscur- Expedition 33",
-      "clairobscurexpedition33",
-      "expedition33",
       "Clair Obscur: Expedition 33",
+      "Expedition33",
+      "Expedition 33",
       "ClairObscur:Expedition33",
-      "sandfall",
-      "Sandfall"
+      "Clair Obscur- Expedition 33"
     ],
     "FallenOrder": [
-      "fallenorder",
-      "Star Wars Jedi: Fallen Order",
       "FallenOrder",
-      "starwarsjedifallenorder",
-      "Star Wars Jedi- Fallen Order",
       "StarWarsJedi:FallenOrder",
-      "swgame",
-      "SwGame"
+      "Star Wars Jedi: Fallen Order",
+      "Star Wars Jedi- Fallen Order",
+      "Jedi Fallen Order",
+      "JediFallenOrder"
     ],
     "ForeverSkies": [
-      "ForeverSkies",
       "Forever Skies",
-      "foreverskies",
-      "projectzeppelin",
-      "ProjectZeppelin"
+      "ForeverSkies"
     ],
     "Ghostrunner2": [
       "Ghostrunner 2",
-      "Ghostrunner2",
-      "ghostrunner2",
-      "Ghostrunner2",
-      "ghostrunner2"
+      "Ghostrunner2"
     ],
     "Grounded2": [
       "Grounded 2",
-      "Grounded2",
-      "grounded2",
-      "augusta",
-      "Augusta"
+      "Grounded2"
     ],
     "HellIsUs": [
-      "hellisus",
-      "HellisUs",
-      "HellIsUs",
       "Hell is Us",
-      "hellisus",
-      "HellIsUs"
+      "HellisUs"
     ],
     "Hogwarts": [
-      "Hogwarts",
-      "Hogwarts Legacy",
-      "hogwartslegacy",
-      "hogwarts",
       "HogwartsLegacy",
-      "Phoenix",
-      "phoenix"
+      "Hogwarts",
+      "Hogwarts Legacy"
     ],
     "ImmortalsOfAveum": [
-      "ImmortalsOfAveum",
-      "ImmortalsofAveum",
-      "immortalsofaveum",
-      "Immortals of Aveum"
+      "Immortals of Aveum",
+      "ImmortalsofAveum"
     ],
     "LiesOfP": [
-      "liesofp",
       "Lies of P",
-      "LiesOfP",
-      "LiesofP",
-      "liesofp",
       "LiesofP"
     ],
     "LordsOfTheFallen": [
       "Lords of the Fallen",
-      "LordsOfTheFallen",
-      "lordsofthefallen",
-      "LordsoftheFallen",
-      "lotf2",
-      "LOTF2"
+      "LordsoftheFallen"
     ],
     "LostSoulAside": [
-      "lostsoulaside",
-      "LostSoulAside",
       "Lost Soul Aside",
-      "projectlsa",
-      "Projectlsa"
+      "LostSoulAside"
     ],
     "MafiaTheOldCountry": [
+      "Mafia The Old Country",
       "Mafia:TheOldCountry",
       "MafiaTheOldCountry",
-      "mafiatheoldcountry",
       "Mafia- The Old Country",
-      "Mafia: The Old Country",
-      "MafiaTheOldCountry",
-      "mafiatheoldcountry"
+      "Mafia: The Old Country"
     ],
     "MetalEden": [
-      "Metal Eden",
       "MetalEden",
-      "metaleden",
-      "metaleden",
-      "MetalEden"
+      "Metal Eden"
     ],
     "MetalGearSolidDelta": [
-      "metalgearsoliddeltasnakeeater",
-      "Metal Gear Solid Delta: Snake Eater",
-      "MetalGearSolidDelta:SnakeEater",
-      "metalgearsoliddelta",
-      "Metal Gear Solid Delta- Snake Eater",
-      "MetalGearSolidDelta",
       "MGSDelta",
-      "mgsdelta"
+      "Metal Gear Solid Delta: Snake Eater",
+      "MetalGearSolidDelta",
+      "Metal Gear Solid Delta- Snake Eater",
+      "MetalGearSolidDelta:SnakeEater"
     ],
     "NinjaGaiden2": [
-      "ninjagaiden2black",
-      "ninjagaiden2",
       "NinjaGaiden2Black",
       "Ninja Gaiden 2 Black",
-      "NinjaGaiden2",
-      "NINJAGAIDEN2BLACK",
-      "ninjagaiden2black"
+      "NinjaGaiden2"
     ],
     "Oblivion": [
-      "oblivion",
-      "theelderscrollsivoblivionremastered",
-      "The Elder Scrolls IV- Oblivion Remastered",
-      "Oblivion",
+      "Oblivion Remastered",
       "TheElderScrollsIV:OblivionRemastered",
+      "Oblivion",
       "The Elder Scrolls IV: Oblivion Remastered",
-      "OblivionRemastered",
-      "oblivionremastered"
+      "The Elder Scrolls IV- Oblivion Remastered"
     ],
     "OfAshAndSteel": [
-      "OfAshAndSteel",
       "OfAshandSteel",
-      "ofashandsteel",
-      "Of Ash and Steel",
-      "ofashandsteelgame",
-      "ofAshAndSteelGame"
+      "Of Ash and Steel"
     ],
     "Persona3Reload": [
-      "persona3reload",
       "Persona3Reload"
     ],
-    "PizzaBandit": [
-      "pizzabandit",
-      "PizzaBandit",
-      "projectpb",
-      "ProjectPB"
-    ],
     "ProjectSilverfish": [
-      "projectsilverfish",
-      "Project Silverfish",
       "ProjectSilverfish",
-      "Silverfish",
-      "silverfish"
+      "Project Silverfish"
     ],
     "Remnant2": [
-      "Remnant2",
       "Remnant 2",
-      "remnant2",
-      "Remnant2",
-      "remnant2"
+      "Remnant2"
     ],
     "Returnal": [
-      "Returnal",
-      "returnal",
-      "Returnal",
-      "returnal"
+      "Returnal"
     ],
     "Robocop": [
-      "robocoprogueCity",
-      "RoboCop:RogueCity",
-      "RoboCop: Rogue City",
       "RoboCop Rogue City",
+      "RoboCop:RogueCity",
       "RoboCop- Rogue City",
-      "robocoproguecity",
-      "robocop",
-      "robocoprogue",
-      "Robocop"
+      "RoboCop: Rogue City"
     ],
     "RobocopUnfinishedBusiness": [
-      "RoboCop- Rogue City - Unfinished Business",
-      "unfinishedbusiness",
-      "robocoproguecityunfinishedbusiness",
-      "robocoprogue",
-      "RobocopUnfinishedBusiness",
       "RoboCop: Rogue City - Unfinished Business",
+      "RoboCop Rogue City - Unfinished Business",
       "RoboCop:RogueCity-UnfinishedBusiness",
-      "robocopunfinishedbusiness",
-      "RoboCop Rogue City - Unfinished Business"
+      "RoboCop- Rogue City - Unfinished Business",
+      "RobocopUnfinishedBusiness"
     ],
     "Runescape": [
-      "runescape",
-      "Runescape",
-      "RuneScape",
-      "rsdragonwilds",
-      "RSDragonwilds"
+      "RSDragonwilds",
+      "Runescape"
     ],
     "SilentHill2": [
-      "SilentHill",
-      "SILENT HILL 2",
       "Silent Hill 2",
-      "silenthill",
       "SilentHill2",
-      "silenthill2",
-      "shproto",
-      "SHProto"
+      "SHProto",
+      "SilentHill"
     ],
     "SilentHillF": [
-      "Silent Hill f",
-      "SilentHillF",
       "SilentHillf",
-      "silenthillf"
+      "Silent Hill f"
     ],
     "SpeciesUnknown": [
-      "Species Unknown",
-      "speciesunknown",
       "SpeciesUnknown",
-      "speciesunknown",
-      "SpeciesUnknown"
+      "Species Unknown"
     ],
     "SquirrelWithAGun": [
-      "SquirrelWithAGun",
-      "squirrelwithagun",
-      "SquirrelGun",
-      "squirrelgun"
+      "SquirrelWithAGun"
     ],
     "Stalker2": [
-      "S.T.A.L.K.E.R. 2- Heart of Chornobyl",
-      "stalker2heartofchornobyl",
-      "S.T.A.L.K.E.R.2:HeartofChornobyl",
-      "Stalker2",
       "S.T.A.L.K.E.R. 2 Heart of Chornobyl",
-      "STALKER",
+      "S.T.A.L.K.E.R. 2- Heart of Chornobyl",
+      "Stalker2",
       "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
-      "stalker2",
-      "stalker2",
-      "Stalker2"
+      "S.T.A.L.K.E.R.2:HeartofChornobyl"
     ],
     "StellarBlade": [
-      "StellarBlade",
-      "stellarblade"
+      "StellarBlade"
     ],
     "StillWakesTheDeep": [
-      "Still Wakes The Deep",
-      "stillwakesthedeep",
       "StillWakesTheDeep",
-      "Habitat",
-      "habitat"
+      "Still Wakes The Deep"
     ],
     "Survivor": [
-      "Star Wars Jedi- Survivor",
       "StarWarsJedi:Survivor",
-      "survivor",
-      "starwarsjedisurvivor",
-      "Survivor",
       "Star Wars Jedi: Survivor",
-      "swgame",
-      "SwGame"
+      "Jedi Survivor",
+      "Star Wars Jedi Survivor",
+      "Star Wars Jedi- Survivor"
     ],
     "SwordOfTheSea": [
-      "swordofthesea",
       "SwordOfTheSea",
-      "Sword of the Sea",
-      "SwordoftheSea",
-      "Surfer",
-      "surfer"
+      "Sword of the Sea"
     ],
     "TheAlters": [
-      "thealters",
-      "TheAlters",
       "The Alters",
-      "thealters",
       "TheAlters"
     ],
     "TheForeverWinter": [
       "The Forever Winter",
-      "theforeverwinter",
-      "TheForeverWinter",
-      "ForeverWinter",
-      "foreverwinter"
+      "TheForeverWinter"
     ],
     "TheLastCaretaker": [
-      "thelastcaretaker",
+      "Voyage",
       "The Last Caretaker",
-      "TheLastCaretaker",
-      "voyage",
-      "Voyage"
+      "TheLastCaretaker"
     ],
     "TheOuterWorlds2": [
-      "theouterworlds2",
       "TheOuterWorlds2",
-      "Arkansas",
-      "arkansas"
+      "The Outer Worlds 2"
     ],
     "TitanQuest2": [
-      "titanquestiirevengeofthetitans",
       "Titan Quest II: Revenge of the Titans",
+      "TitanQuestII",
       "TitanQuest2",
-      "titanquest2",
-      "titanquestii",
-      "Titan Quest II",
-      "TitanQuestII:RevengeoftheTitans",
-      "Titan Quest II- Revenge of the Titans",
-      "titanquest"
+      "Titan Quest II"
     ],
     "TormentedSouls2": [
-      "Tormented Souls 2",
-      "tormentedsouls2",
       "TormentedSouls2",
-      "tormentedsouls2",
-      "TormentedSouls2"
+      "Tormented Souls 2"
     ],
     "Voidbreaker": [
-      "VOIDBREAKER",
-      "Voidbreaker",
-      "voidbreaker",
-      "VOIDBREAKER",
-      "voidbreaker"
+      "Voidbreaker"
     ],
     "Voidtrain": [
-      "Voidtrain",
-      "voidtrain",
-      "Voidtrain",
-      "voidtrain"
+      "Voidtrain"
+    ],
+    "Witchfire": [
+      "Witchfire"
     ],
     "Wuchang": [
-      "wuchangfallenfeathers",
-      "Wuchang: Fallen Feathers",
-      "Wuchang",
       "Wuchang- Fallen Feathers",
+      "Wuchang",
       "Wuchang:FallenFeathers",
-      "wuchang",
-      "Project_Plague",
-      "projectplague"
+      "Wuchang Fallen Feathers",
+      "Wuchang: Fallen Feathers"
     ],
     "Wukong": [
-      "Black Myth: Wukong",
-      "blackmyth",
-      "wukong",
-      "Wukong",
       "Black Myth- Wukong",
+      "Black Myth: Wukong",
+      "BlackMythWukong",
       "BlackMyth:Wukong",
-      "BlackMyth",
-      "blackmythwukong",
-      "BlackMythWukong"
+      "Wukong",
+      "BlackMyth"
     ]
   }
 }

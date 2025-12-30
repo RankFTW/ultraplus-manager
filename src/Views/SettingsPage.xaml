@@ -103,6 +103,24 @@
                             <TextBlock Text="{Binding FontSize}" VerticalAlignment="Center" Width="30"/>
                         </StackPanel>
                     </Grid>
+                    
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Overlay Hotkey" FontWeight="SemiBold"/>
+                            <TextBlock Text="Enable global hotkey (default Ctrl+Shift+F11) to toggle overlay window" 
+                                       Opacity="0.7" FontSize="12"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                            <ToggleSwitch IsOn="{Binding OverlayHotkeyEnabled, Mode=TwoWay}" 
+                                          OnContent="Enabled" OffContent="Disabled"/>
+                            <Button Content="{Binding OverlayHotkeyText}" Command="{Binding ChangeHotkeyCommand}" 
+                                    Height="32" Padding="12,4" IsEnabled="{Binding OverlayHotkeyEnabled}"/>
+                        </StackPanel>
+                    </Grid>
                 </StackPanel>
             </Border>
             

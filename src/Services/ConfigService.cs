@@ -328,6 +328,10 @@ namespace UltraPlusModManager.Services
                 }
 
                 File.WriteAllLines(configPath, lines);
+                
+                var modifiedPath = Path.Combine(Path.GetDirectoryName(configPath), "config_modified");
+                File.WriteAllText(modifiedPath, string.Empty);
+                
                 return Task.CompletedTask;
             }
             catch (Exception ex)
@@ -543,7 +547,7 @@ namespace UltraPlusModManager.Services
         private string GetParserConfigDirectory(string configPath, Game game)
         {
             // Check if this is a legacy path (in Binaries/Win* folder)
-            if (configPath.Contains("Binaries") && !configPath.Contains("ue4ss"))
+            if (configPath.Contains("binaries", StringComparison.OrdinalIgnoreCase) && !configPath.Contains("ue4ss", StringComparison.OrdinalIgnoreCase))
             {
                 // Legacy path - find UE4SS location
                 if (game != null)

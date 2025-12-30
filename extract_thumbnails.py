@@ -59,6 +59,7 @@ GAME_WHITELIST = [
     "Voidtrain",
     "Wuchang",
     "Wukong",
+    "Witchfire"
 ]
 
 def extract_steam_thumbnails():

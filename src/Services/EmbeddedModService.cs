@@ -447,7 +447,7 @@ namespace UltraPlusModManager.Services
                     foreach (var filePath in metadata.InstalledFiles)
                     {
                         System.Diagnostics.Debug.WriteLine($"Checking file: {filePath}, exists: {File.Exists(filePath)}");
-                        if (File.Exists(filePath) && (filePath.Contains("Content\\Paks") || filePath.Contains("Content/Paks")))
+                        if (File.Exists(filePath) && (filePath.Contains("Content\\Paks", StringComparison.OrdinalIgnoreCase) || filePath.Contains("Content/Paks", StringComparison.OrdinalIgnoreCase)))
                         {
                             File.Delete(filePath);
                             System.Diagnostics.Debug.WriteLine($"Deleted PAK file: {filePath}");

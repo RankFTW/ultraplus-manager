@@ -9,6 +9,7 @@ namespace UltraPlusModManager.Views
     public sealed partial class MainPage : Page
     {
         public MainViewModel ViewModel => (MainViewModel)DataContext;
+        private static bool _hasDownloadedStatusTable = false;
         
         public MainPage()
         {
@@ -428,5 +429,62 @@ namespace UltraPlusModManager.Views
                 : Microsoft.UI.Xaml.Visibility.Visible;
         }
 
+        private async void ShowStatusTable_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        {
+            var tablePath = Services.UpdateService.GetLocalGamesTablePath();
+            
+            if (!_hasDownloadedStatusTable)
+            {
+                var updateService = new Services.UpdateService();
+                await updateService.UpdateGamesTable();
+                _hasDownloadedStatusTable = true;
+            }
+
+            if (!System.IO.File.Exists(tablePath))
+            {
+                var errorDialog = new ContentDialog
+                {
+                    Title = "Download Failed",
+                    Content = "Failed to download status table",
+                    CloseButtonText = "OK",
+                    XamlRoot = this.XamlRoot
+                };
+                await errorDialog.ShowAsync();
+                return;
+            }
+
+            var markdown = await System.IO.File.ReadAllTextAsync(tablePath);
+            
+            var config = new CommunityToolkit.WinUI.Controls.MarkdownConfig
+            {
+                Themes = new CommunityToolkit.WinUI.Controls.MarkdownThemes
+                {
+                    TableHeadingBackground = new Microsoft.UI.Xaml.Media.SolidColorBrush(
+                        Microsoft.UI.ColorHelper.FromArgb(255, 50, 120, 200)
+                    ),
+                    TableCellPadding = new Microsoft.UI.Xaml.Thickness(6, 4, 6, 4)
+                }
+            };
+            
+            var markdownBlock = new CommunityToolkit.WinUI.Controls.MarkdownTextBlock
+            {
+                Text = markdown,
+                UsePipeTables = true,
+                Config = config
+            };
+
+            var scrollViewer = new ScrollViewer { MaxHeight = 800, Content = markdownBlock };
+
+            var statusDialog = new ContentDialog
+            {
+                Title = "Game Support Status",
+                Content = scrollViewer,
+                CloseButtonText = "Close",
+                XamlRoot = this.XamlRoot
+            };
+            statusDialog.Resources["ContentDialogMaxWidth"] = 1200.0;
+            statusDialog.Resources["ContentDialogMaxHeight"] = 900.0;
+            await statusDialog.ShowAsync();
+        }
     }
 }
