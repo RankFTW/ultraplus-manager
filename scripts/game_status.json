@@ -1,0 +1,320 @@
+{
+  "Avowed": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "green",
+    "notes": ""
+  },
+  "Bloodlines2": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "green",
+    "notes": ""
+  },
+  "Borderlands4": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "red",
+    "notes": "No mod settings, pak only"
+  },
+  "CallistoProtocol": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": "U+ 1.0"
+  },
+  "CronosTheNewDawn": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "red",
+    "notes": "U+ 1.0"
+  },
+  "Cyberpunk2077": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "red",
+    "notes": ""
+  },
+  "EchoesOfTheEnd": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": ""
+  },
+  "EternalStrands": {
+    "status": "green",
+    "nexus": "yellow",
+    "wiki": "red",
+    "notes": "Recently refactored to U+ 2.0, nexus needs to be updated"
+  },
+  "Expedition33": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "green",
+    "notes": ""
+  },
+  "Everspace2": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": "Game path must be modified to remove the tm"
+  },
+  "FallenOrder": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "red",
+    "notes": ""
+  },
+  "ForeverSkies": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "Ghostrunner2": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "red",
+    "notes": "U+ 1.0"
+  },
+  "Grounded2": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": ""
+  },
+  "HellIsUs": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": "Recently refactored to U+ 2.0"
+  },
+  "Hogwarts": {
+    "status": "green",
+    "nexus": "yellow",
+    "wiki": "green",
+    "notes": "Nexus needs to be updated"
+  },
+  "ImmortalsOfAveum": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": "U+ 1.0"
+  },
+  "LiesOfP": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "red",
+    "notes": "U+ 1.0"
+  },
+  "LordsOfTheFallen": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": "Recently refactored to U+ 2.0, uninstall prior version and install new one"
+  },
+  "LostSoulAside": {
+    "status": "red",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": "Broken by game patch"
+  },
+  "MafiaTheOldCountry": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": "No mod settings, pak only"
+  },
+  "MetalEden": {
+    "status": "yellow",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": "Needs to be updated for patches"
+  },
+  "MetalGearSolidDelta": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": ""
+  },
+  "NinjaGaiden2": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": "U+ 1.0"
+  },
+  "Oblivion": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "red",
+    "notes": "Presets do not work with UPM"
+  },
+  "OfAshAndSteel": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "Persona3Reload": {
+    "status": "yellow",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": "WIP"
+  },
+  "ProjectSilverfish": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "Remnant2": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": "U+ 1.0"
+  },
+  "Returnal": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": ""
+  },
+  "Robocop": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "red",
+    "notes": "U+ 1.0"
+  },
+  "RobocopUnfinishedBusiness": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "red",
+    "notes": "U+ 1.0"
+  },
+  "Runescape": {
+    "status": "green",
+    "nexus": "yellow",
+    "wiki": "red",
+    "notes": "Recently refactored to U+ 2.0, nexus needs to be updated"
+  },
+  "SilentHill2": {
+    "status": "green",
+    "nexus": "yellow",
+    "wiki": "green",
+    "notes": "Nexus needs to be updated"
+  },
+  "SilentHillF": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "SpeciesUnknown": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": ""
+  },
+  "SquirrelWithAGun": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "Stalker2": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "green",
+    "notes": "UE4SS is unstable for some users after game patches"
+  },
+  "StellarBlade": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": "U+ 1.0"
+  },
+  "StillWakesTheDeep": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": ""
+  },
+  "Survivor": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "red",
+    "notes": ""
+  },
+  "SwordOfTheSea": {
+    "status": "yellow",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": "Needs update"
+  },
+  "TheAlters": {
+    "status": "yellow",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": "Needs update"
+  },
+  "TheForeverWinter": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "TheLastCaretaker": {
+    "status": "red",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": "Broken by engine upgrade to 5.7"
+  },
+  "TheOuterWorlds2": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "green",
+    "notes": ""
+  },
+  "TitanQuest2": {
+    "status": "green",
+    "nexus": "yellow",
+    "wiki": "red",
+    "notes": "Recently refactored to U+ 2.0, nexus needs to be updated"
+  },
+  "TormentedSouls2": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": ""
+  },
+  "Voidbreaker": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "Voidtrain": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": ""
+  },
+  "Wuchang": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": "Follow wiki instructions"
+  },
+  "Wukong": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "red",
+    "notes": ""
+  },
+  "Witchfire": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  }
+}

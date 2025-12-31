@@ -2,63 +2,7 @@ import os
 import json
 import sys
 import re
-
-# Whitelist of games to include. Set to None to include all games.
-GAME_WHITELIST = [
-    "Avowed",
-    "Bloodlines2",
-    "Borderlands4",
-    "CallistoProtocol",
-    "CronosTheNewDawn",
-    "Cyberpunk2077",
-    "EchoesOfTheEnd",
-    "EternalStrands",
-    "Expedition33",
-    "Everspace2",
-    "FallenOrder",
-    "ForeverSkies",
-    "Ghostrunner2",
-    "Grounded2",
-    "HellIsUs",
-    "Hogwarts",
-    "ImmortalsOfAveum",
-    "LiesOfP",
-    "LordsOfTheFallen",
-    "LostSoulAside",
-    "MafiaTheOldCountry",
-    "MetalEden",
-    "MetalGearSolidDelta",
-    "NinjaGaiden2",
-    "Oblivion",
-    "OfAshAndSteel",
-    "Persona3Reload",
-    "ProjectSilverfish",
-    "Remnant2",
-    "Returnal",
-    "Robocop",
-    "RobocopUnfinishedBusiness",
-    "Runescape",
-    "SilentHill2",
-    "SilentHillF",
-    "SpeciesUnknown",
-    "SquirrelWithAGun",
-    "Stalker2",
-    "StellarBlade",
-    "StillWakesTheDeep",
-    "Survivor",
-    "SwordOfTheSea",
-    "TheAlters",
-    "TheForeverWinter",
-    "TheLastCaretaker",
-    "TheOuterWorlds2",
-    "TitanQuest2",
-    "TormentedSouls2",
-    "Voidbreaker",
-    "Voidtrain",
-    "Wuchang",
-    "Wukong",
-    "Witchfire"
-]
+from game_whitelist import GAME_WHITELIST
 
 def normalize_name(name):
     """Remove special characters and spaces for better matching"""
@@ -282,7 +226,7 @@ def build_game_data():
                 return False
             return True
         
-        terms = [t for t in terms_set if is_valid_term(t)]
+        terms = sorted([t for t in terms_set if is_valid_term(t)])
         
         # Remove duplicates while preserving order
         # Keep both original and normalized versions for better matching
@@ -294,7 +238,7 @@ def build_game_data():
                 seen.add(term_lower)
                 unique_terms.append(term)
         
-        search_terms[game_folder] = unique_terms
+        search_terms[game_folder] = sorted(unique_terms)
     
     # Generate portable JSON file
     game_data = {
