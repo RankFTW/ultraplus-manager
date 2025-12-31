@@ -1,7 +1,7 @@
 {
   "name": "EternalStrands",
   "full_name": "Eternal Strands",
-  "version": "0.1.3",
+  "version": "1.0.0_beta2",
   "ue_game_path": "EternalStrands",
   "nexus_url": "https://www.nexusmods.com/avowed/mods/38",
   "flags": {
@@ -11,5 +11,6 @@
     "no_pak": false
   },
   "custom_repak": null,
-  "ue4ss_version": ""
+  "ue4ss_version": "",
+  "extensions_v2": true
 }

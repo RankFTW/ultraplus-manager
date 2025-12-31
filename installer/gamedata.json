@@ -10,13 +10,10 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
-      "addons": [
-        {
-          "Name": "EnhancedRayTracing",
-          "FileName": "EnhancedRayTracing",
-          "Description": ""
-        }
-      ],
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
+      "addons": [],
       "exe_path": "Alabama/Binaries/Win64/Avowed-Win64-Shipping.exe",
       "install_folder": "Avowed",
       "gamepass_install_folder": "Avowed",
@@ -31,6 +28,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "Bloodlines2/Binaries/Win64/Bloodlines2-Win64-Shipping.exe",
       "install_folder": "Bloodlines 2",
@@ -45,6 +45,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "OakGame/Binaries/Win64/Borderlands4.exe",
       "install_folder": "Borderlands 4",
@@ -59,6 +62,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "TheCallistoProtocol/Binaries/Win64/TheCallistoProtocol-Win64-Shipping.exe",
       "install_folder": "The Callisto Protocol",
@@ -73,10 +79,35 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "Cronos/Binaries/Win64/Cronos-Win64-Shipping.exe",
       "install_folder": "Cronos. The New Dawn",
       "dlss_dll_path": "Cronos/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "Cyberpunk2077": {
+      "game_name": "Cyberpunk2077",
+      "full_name": "Cyberpunk 2077",
+      "ue_game_path": "Cyberpunk2077",
+      "nexus_url": "https://www.nexusmods.com/cyberpunk2077/mods/10490",
+      "wiki_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": true,
+      "mod_filename_prefix": "Cyberpunk Ultra Plus",
+      "note": "",
+      "addons": [
+        {
+          "Name": "Ultra Skin",
+          "FileName": "Ultra Skin",
+          "Description": ""
+        }
+      ],
+      "exe_path": "bin/x64/Cyberpunk2077.exe",
+      "install_folder": "Cyberpunk 2077"
     },
     "EchoesOfTheEnd": {
       "game_name": "EchoesOfTheEnd",
@@ -87,6 +118,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "TheDarken/Binaries/Win64/TheDarken-Win64-Shipping.exe",
       "install_folder": "Echoes_of_the_End",
@@ -101,6 +135,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "EternalStrands/Binaries/Win64/EternalStrandsSteam-Win64-Shipping.exe",
       "gamepass_exe_path": "Content/EternalStrands/Binaries/WinGDK/EternalStrands-WinGDK-Shipping.exe",
@@ -117,6 +154,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "ES2/Binaries/Win64/ES2-Win64-Shipping.exe",
       "install_folder": "EVERSPACE\u2122 2",
@@ -131,6 +171,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [
         {
           "Name": "foliage-quality",
@@ -178,6 +221,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "SwGame/Binaries/Win64/SwGame-Win64-Shipping.exe",
       "install_folder": "Jedi Fallen Order"
@@ -191,6 +237,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "ProjectZeppelin/Binaries/Win64/ForeverSkies-Win64-Shipping.exe",
       "install_folder": "Forever Skies",
@@ -205,6 +254,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "GhostRunner2/Game/Binaries/Win64/Ghostrunner2-Win64-Shipping.exe",
       "install_folder": "Ghostrunner2",
@@ -219,6 +271,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "Augusta/Binaries/WinGRTS/Grounded2-WinGRTS-Shipping.exe",
       "install_folder": "Grounded2",
@@ -233,6 +288,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "HellIsUs/Binaries/Win64/HellIsUs-Win64-Shipping.exe",
       "install_folder": "Hell Is Us",
@@ -247,6 +305,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "Phoenix/Binaries/Win64/HogwartsLegacy.exe",
       "install_folder": "Hogwarts Legacy",
@@ -261,6 +322,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "x64/Windows/P3/Binaries/Win64/ImmortalsOfAveum-Win64-Shipping.exe",
       "install_folder": "Immortals of Aveum",
@@ -275,6 +339,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [
         {
           "Name": "HDR",
@@ -300,6 +367,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "Requires disable EAC script to launch the game: [Download from Nexus](https://www.nexusmods.com/lordsofthefallen2023/mods/54)",
       "addons": [],
       "exe_path": "LOTF2/Binaries/Win64/LOTF2-Win64-Shipping.exe",
       "install_folder": "Lords of the Fallen",
@@ -314,6 +384,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "Not currently working due to patch breaking UE4SS",
       "addons": [],
       "exe_path": "Projectlsa/Binaries/Win64/ProjectlsaSteam-Win64-Shipping.exe",
       "install_folder": "Lost Soul Aside",
@@ -328,6 +401,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [
         {
           "Name": "fix_foliage",
@@ -353,6 +429,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "Requires mod enabler",
       "addons": [],
       "exe_path": "MetalEden/Binaries/Win64/MetalEden-Win64-Shipping.exe",
       "install_folder": "Metal Eden",
@@ -367,6 +446,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "MGSDelta/Binaries/Win64/MGSDelta-Win64-Shipping.exe",
       "install_folder": "MGSDelta",
@@ -381,6 +463,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "NINJAGAIDEN2BLACK/Binaries/Win64/NINJAGAIDEN2BLACK-Win64-Shipping.exe",
       "install_folder": "NINJAGAIDEN2BLACK",
@@ -395,6 +480,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [
         {
           "Name": "EnhancedRayTracing",
@@ -420,6 +508,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "ofAshAndSteelGame/Binaries/Win64/ofAshAndSteelGame-Win64-Shipping.exe",
       "install_folder": "ofAshAndSteel",
@@ -434,23 +525,12 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "P3R/Binaries/Win64/P3R.exe",
       "install_folder": "P3R"
-    },
-    "PizzaBandit": {
-      "game_name": "PizzaBandit",
-      "full_name": "PizzaBandit",
-      "ue_game_path": "ProjectPB",
-      "nexus_url": "",
-      "wiki_url": "",
-      "gamepass": false,
-      "no_pak": false,
-      "no_ue4ss": false,
-      "addons": [],
-      "exe_path": "ProjectPB/Binaries/Win64/ProjectPB-Win64-Shipping.exe",
-      "install_folder": "Pizza Bandit",
-      "dlss_dll_path": "ProjectPB/Plugins/Upscaler/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "ProjectSilverfish": {
       "game_name": "ProjectSilverfish",
@@ -461,6 +541,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "Silverfish/Binaries/Win64/Silverfish-Win64-Shipping.exe",
       "install_folder": "Project Silverfish"
@@ -474,6 +557,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "Remnant2/Binaries/Win64/Remnant2-Win64-Shipping.exe",
       "install_folder": "Remnant2",
@@ -488,6 +574,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "Returnal/Binaries/Win64/Returnal-Win64-Shipping.exe",
       "install_folder": "Returnal",
@@ -502,6 +591,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "Game/Binaries/Win64/RoboCop-Win64-Shipping.exe",
       "install_folder": "RoboCop Rogue City",
@@ -516,6 +608,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "Game/Binaries/Win64/RoboCopUnfinishedBusiness-Win64-Shipping.exe",
       "install_folder": "RoboCop Rogue City - Unfinished Business",
@@ -530,6 +625,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "RSDragonwilds/Binaries/Win64/RSDragonwilds-Win64-Shipping.exe",
       "install_folder": "RSDragonwilds",
@@ -544,6 +642,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "SHProto/Binaries/Win64/SHProto-Win64-Shipping.exe",
       "install_folder": "SILENT HILL 2",
@@ -558,10 +659,29 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "SHf/Binaries/Win64/SHf-Win64-Shipping.exe",
       "install_folder": "SILENT HILL f",
       "dlss_dll_path": "Engine/Plugins/Marketplace/NVIDIA/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "SpeciesUnknown": {
+      "game_name": "SpeciesUnknown",
+      "full_name": "Species Unknown",
+      "ue_game_path": "SpeciesUnknown",
+      "nexus_url": "",
+      "wiki_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
+      "addons": [],
+      "exe_path": "SpeciesUnknown/Binaries/Win64/SpeciesUnknown-Win64-Shipping.exe",
+      "install_folder": "Species Unknown"
     },
     "SquirrelWithAGun": {
       "game_name": "SquirrelWithAGun",
@@ -572,6 +692,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "SquirrelGun/Binaries/Win64/SquirrelGun-Win64-Shipping.exe",
       "install_folder": "SquirrelWithAGun"
@@ -585,6 +708,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [
         {
           "Name": "FSR3-FG",
@@ -605,6 +731,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "SB/Binaries/Win64/SB-Win64-Shipping.exe",
       "install_folder": "StellarBlade",
@@ -619,6 +748,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "Habitat/Binaries/Win64/StillWakesTheDeep.exe",
       "install_folder": "Still Wakes the Deep",
@@ -633,6 +765,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "SwGame/Binaries/Win64/JediSurvivor.exe",
       "install_folder": "Jedi Survivor",
@@ -647,6 +782,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "Surfer/Binaries/Win64/SwordOfTheSea-Win64-Shipping.exe",
       "install_folder": "Sword of the Sea"
@@ -660,6 +798,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "TheAlters/Binaries/Win64/TheAlters-Win64-Shipping.exe",
       "install_folder": "The Alters",
@@ -674,6 +815,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "Windows/ForeverWinter/Binaries/Win64/ForeverWinter-Win64-Shipping.exe",
       "install_folder": "The Forever Winter",
@@ -688,6 +832,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "Not currently working due to UE 5.7 engine upgrade",
       "addons": [],
       "exe_path": "Voyage/Binaries/Win64/VoyageSteam-Win64-Shipping.exe",
       "install_folder": "Voyage",
@@ -702,6 +849,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [
         {
           "Name": "OptimizedCrowds",
@@ -715,13 +865,16 @@
     },
     "TitanQuest2": {
       "game_name": "TitanQuest2",
-      "full_name": "Titan Quest II: Revenge of the Titans",
+      "full_name": "Titan Quest II",
       "ue_game_path": "TQ2",
       "nexus_url": "",
       "wiki_url": "",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "TQ2/Binaries/Win64/TQ2-Win64-Shipping.exe",
       "install_folder": "Titan Quest II",
@@ -731,11 +884,14 @@
       "game_name": "TormentedSouls2",
       "full_name": "Tormented Souls 2",
       "ue_game_path": "TormentedSouls2",
-      "nexus_url": "https://www.nexusmods.com/theouterworlds2/mods/21",
+      "nexus_url": "",
       "wiki_url": "",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "TormentedSouls2/Binaries/Win64/TormentedSouls2-Win64-Shipping.exe",
       "install_folder": "Tormented Souls 2",
@@ -750,6 +906,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "VOIDBREAKER/Binaries/Win64/VOIDBREAKER-Win64-Shipping.exe",
       "install_folder": "VOIDBREAKER",
@@ -764,10 +923,30 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [],
       "exe_path": "Voidtrain/Binaries/Win64/Voidtrain-Win64-Shipping.exe",
       "install_folder": "Voidtrain",
       "dlss_dll_path": "VoidTrain/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "Witchfire": {
+      "game_name": "Witchfire",
+      "full_name": "Witchfire",
+      "ue_game_path": "Witchfire",
+      "nexus_url": "",
+      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Witchfire",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
+      "addons": [],
+      "exe_path": "Witchfire/Binaries/Win64/Witchfire-Win64-Shipping.exe",
+      "install_folder": "Witchfire",
+      "dlss_dll_path": "Witchfire/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "Wuchang": {
       "game_name": "Wuchang",
@@ -778,6 +957,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
       "addons": [
         {
           "Name": "FG_Fix",
@@ -810,6 +992,9 @@
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "Requires mod enabler: [Download from Nexus](https://www.nexusmods.com/blackmythwukong/mods/133)",
       "addons": [],
       "exe_path": "b1/Binaries/Win64/b1-Win64-Shipping.exe",
       "install_folder": "BlackMythWukong",
@@ -818,403 +1003,253 @@
   },
   "GameSearchTerms": {
     "Avowed": [
-      "avowed",
-      "Avowed",
-      "Alabama",
-      "alabama"
+      "Avowed"
     ],
     "Bloodlines2": [
       "Bloodlines 2",
-      "bloodlines2",
-      "Bloodlines2",
-      "bloodlines2",
       "Bloodlines2"
     ],
     "Borderlands4": [
-      "borderlands4",
       "Borderlands 4",
-      "Borderlands4",
-      "oakgame",
-      "OakGame"
+      "Borderlands4"
     ],
     "CallistoProtocol": [
-      "callistoprotocol",
-      "The Callisto Protocol",
       "CallistoProtocol",
-      "thecallistoprotocol",
       "TheCallistoProtocol",
-      "TheCallistoProtocol",
-      "thecallistoprotocol"
+      "The Callisto Protocol"
     ],
     "CronosTheNewDawn": [
-      "CronosTheNewDawn",
-      "Cronos. The New Dawn",
-      "cronosthenewdawn",
       "Cronos.TheNewDawn",
-      "Cronos",
-      "cronos"
+      "Cronos. The New Dawn",
+      "CronosTheNewDawn"
+    ],
+    "Cyberpunk2077": [
+      "Cyberpunk 2077",
+      "Cyberpunk2077"
     ],
     "EchoesOfTheEnd": [
-      "Echoes_of_the_End",
-      "EchoesoftheEnd",
       "Echoes of the End",
       "EchoesOfTheEnd",
-      "echoesoftheend",
-      "TheDarken",
-      "thedarken"
+      "Echoes_of_the_End"
     ],
     "EternalStrands": [
-      "Eternal Strands",
-      "eternalstrands",
       "EternalStrands",
-      "eternalstrands",
-      "EternalStrands"
+      "Eternal Strands"
     ],
     "Everspace2": [
+      "Everspace 2",
       "Everspace2",
-      "everspace2",
-      "Everspace 2"
+      "EVERSPACE\u2122 2"
     ],
     "Expedition33": [
-      "expedition33",
-      "ClairObscur:Expedition33",
-      "Expedition33",
       "Clair Obscur- Expedition 33",
-      "clairobscurexpedition33",
       "Clair Obscur: Expedition 33",
-      "sandfall",
-      "Sandfall"
+      "ClairObscur:Expedition33",
+      "Expedition 33",
+      "Expedition33"
     ],
     "FallenOrder": [
       "Star Wars Jedi: Fallen Order",
       "FallenOrder",
+      "Jedi Fallen Order",
       "StarWarsJedi:FallenOrder",
-      "starwarsjedifallenorder",
-      "Star Wars Jedi- Fallen Order",
-      "fallenorder",
-      "SwGame",
-      "swgame"
+      "JediFallenOrder",
+      "Star Wars Jedi- Fallen Order"
     ],
     "ForeverSkies": [
       "ForeverSkies",
-      "foreverskies",
-      "Forever Skies",
-      "projectzeppelin",
-      "ProjectZeppelin"
+      "Forever Skies"
     ],
     "Ghostrunner2": [
-      "Ghostrunner2",
-      "ghostrunner2",
       "Ghostrunner 2",
-      "Ghostrunner2",
-      "ghostrunner2"
+      "Ghostrunner2"
     ],
     "Grounded2": [
-      "Grounded 2",
       "Grounded2",
-      "grounded2",
-      "augusta",
-      "Augusta"
+      "Grounded 2"
     ],
     "HellIsUs": [
-      "hellisus",
-      "HellisUs",
-      "Hell is Us",
       "HellIsUs",
-      "hellisus",
-      "HellIsUs"
+      "Hell Is Us"
     ],
     "Hogwarts": [
-      "hogwartslegacy",
-      "hogwarts",
-      "HogwartsLegacy",
       "Hogwarts Legacy",
-      "Hogwarts",
-      "phoenix",
-      "Phoenix"
+      "HogwartsLegacy",
+      "Hogwarts"
     ],
     "ImmortalsOfAveum": [
-      "immortalsofaveum",
       "ImmortalsofAveum",
-      "Immortals of Aveum",
-      "ImmortalsOfAveum"
+      "Immortals of Aveum"
     ],
     "LiesOfP": [
-      "liesofp",
-      "LiesofP",
-      "Lies of P",
       "LiesOfP",
-      "liesofp",
-      "LiesofP"
+      "Lies of P"
     ],
     "LordsOfTheFallen": [
-      "lordsofthefallen",
       "Lords of the Fallen",
-      "LordsoftheFallen",
-      "LordsOfTheFallen",
-      "LOTF2",
-      "lotf2"
+      "LordsoftheFallen"
     ],
     "LostSoulAside": [
-      "LostSoulAside",
-      "lostsoulaside",
       "Lost Soul Aside",
-      "projectlsa",
-      "Projectlsa"
+      "LostSoulAside"
     ],
     "MafiaTheOldCountry": [
       "Mafia: The Old Country",
-      "mafiatheoldcountry",
       "MafiaTheOldCountry",
-      "Mafia:TheOldCountry",
       "Mafia- The Old Country",
-      "mafiatheoldcountry",
-      "MafiaTheOldCountry"
+      "Mafia:TheOldCountry",
+      "Mafia The Old Country"
     ],
     "MetalEden": [
       "Metal Eden",
-      "MetalEden",
-      "metaleden",
-      "MetalEden",
-      "metaleden"
+      "MetalEden"
     ],
     "MetalGearSolidDelta": [
-      "Metal Gear Solid Delta: Snake Eater",
-      "MetalGearSolidDelta:SnakeEater",
-      "metalgearsoliddelta",
-      "metalgearsoliddeltasnakeeater",
-      "Metal Gear Solid Delta- Snake Eater",
       "MetalGearSolidDelta",
-      "mgsdelta",
-      "MGSDelta"
+      "MetalGearSolidDelta:SnakeEater",
+      "MGSDelta",
+      "Metal Gear Solid Delta- Snake Eater",
+      "Metal Gear Solid Delta: Snake Eater"
     ],
     "NinjaGaiden2": [
-      "Ninja Gaiden 2 Black",
-      "NinjaGaiden2Black",
       "NinjaGaiden2",
-      "ninjagaiden2black",
-      "ninjagaiden2",
-      "ninjagaiden2black",
-      "NINJAGAIDEN2BLACK"
+      "NinjaGaiden2Black",
+      "Ninja Gaiden 2 Black"
     ],
     "Oblivion": [
-      "TheElderScrollsIV:OblivionRemastered",
-      "oblivion",
-      "theelderscrollsivoblivionremastered",
       "Oblivion",
+      "Oblivion Remastered",
+      "TheElderScrollsIV:OblivionRemastered",
       "The Elder Scrolls IV: Oblivion Remastered",
-      "The Elder Scrolls IV- Oblivion Remastered",
-      "OblivionRemastered",
-      "oblivionremastered"
+      "The Elder Scrolls IV- Oblivion Remastered"
     ],
     "OfAshAndSteel": [
-      "Of Ash and Steel",
-      "OfAshandSteel",
-      "ofashandsteel",
       "OfAshAndSteel",
-      "ofashandsteelgame",
-      "ofAshAndSteelGame"
+      "Of Ash and Steel"
     ],
     "Persona3Reload": [
-      "Persona3Reload",
-      "persona3reload"
-    ],
-    "PizzaBandit": [
-      "pizzabandit",
-      "PizzaBandit",
-      "ProjectPB",
-      "projectpb"
+      "Persona3Reload"
     ],
     "ProjectSilverfish": [
       "ProjectSilverfish",
-      "projectsilverfish",
-      "Project Silverfish",
-      "silverfish",
-      "Silverfish"
+      "Project Silverfish"
     ],
     "Remnant2": [
-      "Remnant 2",
-      "remnant2",
       "Remnant2",
-      "remnant2",
-      "Remnant2"
+      "Remnant 2"
     ],
     "Returnal": [
-      "returnal",
-      "Returnal",
-      "returnal",
       "Returnal"
     ],
     "Robocop": [
-      "RoboCop Rogue City",
-      "Robocop",
       "RoboCop:RogueCity",
-      "robocop",
-      "robocoproguecity",
-      "RoboCop- Rogue City",
-      "robocoprogueCity",
+      "RoboCop Rogue City",
       "RoboCop: Rogue City",
-      "robocoprogue"
+      "RoboCop- Rogue City"
     ],
     "RobocopUnfinishedBusiness": [
-      "RoboCop:RogueCity-UnfinishedBusiness",
-      "robocopunfinishedbusiness",
-      "unfinishedbusiness",
-      "robocoproguecityunfinishedbusiness",
       "RobocopUnfinishedBusiness",
-      "RoboCop- Rogue City - Unfinished Business",
-      "RoboCop: Rogue City - Unfinished Business",
       "RoboCop Rogue City - Unfinished Business",
-      "robocoprogue"
+      "RoboCop:RogueCity-UnfinishedBusiness",
+      "RoboCop: Rogue City - Unfinished Business",
+      "RoboCop- Rogue City - Unfinished Business"
     ],
     "Runescape": [
-      "Runescape",
-      "runescape",
       "RuneScape",
-      "rsdragonwilds",
       "RSDragonwilds"
     ],
     "SilentHill2": [
-      "Silent Hill 2",
-      "SilentHill2",
-      "silenthill",
       "SILENT HILL 2",
-      "silenthill2",
-      "SilentHill",
       "SHProto",
-      "shproto"
+      "SilentHill",
+      "SilentHill2"
     ],
     "SilentHillF": [
-      "silenthillf",
-      "Silent Hill f",
-      "SilentHillf",
+      "SILENT HILL f",
       "SilentHillF"
     ],
+    "SpeciesUnknown": [
+      "SpeciesUnknown",
+      "Species Unknown"
+    ],
     "SquirrelWithAGun": [
-      "squirrelwithagun",
-      "SquirrelWithAGun",
-      "squirrelgun",
-      "SquirrelGun"
+      "SquirrelWithAGun"
     ],
     "Stalker2": [
-      "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
-      "STALKER",
-      "S.T.A.L.K.E.R. 2 Heart of Chornobyl",
-      "stalker2",
-      "stalker2heartofchornobyl",
-      "S.T.A.L.K.E.R. 2- Heart of Chornobyl",
-      "S.T.A.L.K.E.R.2:HeartofChornobyl",
       "Stalker2",
-      "stalker2",
-      "Stalker2"
+      "S.T.A.L.K.E.R. 2- Heart of Chornobyl",
+      "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
+      "S.T.A.L.K.E.R. 2 Heart of Chornobyl",
+      "S.T.A.L.K.E.R.2:HeartofChornobyl"
     ],
     "StellarBlade": [
-      "stellarblade",
       "StellarBlade"
     ],
     "StillWakesTheDeep": [
-      "Still Wakes The Deep",
       "StillWakesTheDeep",
-      "stillwakesthedeep",
-      "Habitat",
-      "habitat"
+      "Still Wakes The Deep"
     ],
     "Survivor": [
-      "Survivor",
-      "Star Wars Jedi: Survivor",
+      "Jedi Survivor",
+      "Star Wars Jedi Survivor",
       "Star Wars Jedi- Survivor",
-      "StarWarsJedi:Survivor",
-      "starwarsjedisurvivor",
-      "survivor",
-      "SwGame",
-      "swgame"
+      "Star Wars Jedi: Survivor",
+      "StarWarsJedi:Survivor"
     ],
     "SwordOfTheSea": [
-      "SwordoftheSea",
       "SwordOfTheSea",
-      "swordofthesea",
-      "Sword of the Sea",
-      "surfer",
-      "Surfer"
+      "Sword of the Sea"
     ],
     "TheAlters": [
-      "The Alters",
       "TheAlters",
-      "thealters",
-      "TheAlters",
-      "thealters"
+      "The Alters"
     ],
     "TheForeverWinter": [
-      "theforeverwinter",
-      "TheForeverWinter",
       "The Forever Winter",
-      "foreverwinter",
-      "ForeverWinter"
+      "TheForeverWinter"
     ],
     "TheLastCaretaker": [
       "The Last Caretaker",
-      "thelastcaretaker",
       "TheLastCaretaker",
-      "Voyage",
-      "voyage"
+      "Voyage"
     ],
     "TheOuterWorlds2": [
       "TheOuterWorlds2",
-      "theouterworlds2",
-      "arkansas",
-      "Arkansas"
+      "The Outer Worlds 2"
     ],
     "TitanQuest2": [
       "TitanQuest2",
-      "titanquestii",
-      "titanquest2",
-      "titanquestiirevengeofthetitans",
-      "Titan Quest II- Revenge of the Titans",
-      "TitanQuestII:RevengeoftheTitans",
-      "titanquest",
+      "Titan Quest II",
       "Titan Quest II: Revenge of the Titans",
-      "Titan Quest II"
+      "TitanQuestII"
     ],
     "TormentedSouls2": [
-      "Tormented Souls 2",
       "TormentedSouls2",
-      "tormentedsouls2",
-      "TormentedSouls2",
-      "tormentedsouls2"
+      "Tormented Souls 2"
     ],
     "Voidbreaker": [
-      "voidbreaker",
-      "Voidbreaker",
-      "VOIDBREAKER",
-      "voidbreaker",
       "VOIDBREAKER"
     ],
     "Voidtrain": [
-      "voidtrain",
-      "Voidtrain",
-      "voidtrain",
       "Voidtrain"
     ],
+    "Witchfire": [
+      "Witchfire"
+    ],
     "Wuchang": [
-      "Wuchang: Fallen Feathers",
-      "wuchang",
-      "Wuchang",
-      "wuchangfallenfeathers",
       "Wuchang- Fallen Feathers",
+      "Wuchang",
       "Wuchang:FallenFeathers",
-      "Project_Plague",
-      "projectplague"
+      "Wuchang: Fallen Feathers",
+      "Wuchang Fallen Feathers"
     ],
     "Wukong": [
-      "wukong",
-      "blackmythwukong",
-      "Wukong",
-      "Black Myth: Wukong",
-      "BlackMyth:Wukong",
       "BlackMyth",
+      "Black Myth- Wukong",
+      "Black Myth: Wukong",
       "BlackMythWukong",
-      "blackmyth",
-      "Black Myth- Wukong"
+      "Wukong",
+      "BlackMyth:Wukong"
     ]
   }
 }
