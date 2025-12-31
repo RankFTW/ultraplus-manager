@@ -315,6 +315,7 @@ def build_game_data():
             "no_ue4ss": config.get("no_ue4ss", False),
             "install_root_only": config.get("flags", {}).get("install_root_only", False),
             "mod_filename_prefix": config.get("mod_filename_prefix", ""),
+            "note": config.get("note", ""),
             "addons": []
         }
         
@@ -356,72 +357,6 @@ def build_game_data():
     import shutil
     shutil.copy2(json_output_file, installer_gamedata)
     print(f"Copied game data to installer: {installer_gamedata}")
-    
-    # Generate C# code
-    cs_code = f"""using System.Collections.Generic;
-using UltraPlusModManager.Models;
-
-namespace UltraPlusModManager.Data
-{{
-    public static class GeneratedGameData
-    {{
-        public static readonly Dictionary<string, GameConfig> SupportedGames = new()
-        {{
-"""
-    
-    for game_key, config in game_configs.items():
-        cs_code += f'            ["{game_key}"] = new() {{ '
-        cs_code += f'game_name = "{config.get("game_name", game_key)}", '
-        cs_code += f'full_name = "{config.get("full_name", "")}", '
-        cs_code += f'ue_game_path = "{config.get("ue_game_path", "")}", '
-        cs_code += f'nexus_url = "{config.get("nexus_url", "")}", '
-        cs_code += f'gamepass = {str(config.get("gamepass", False)).lower()}, '
-        cs_code += f'no_pak = {str(config.get("no_pak", False)).lower()}, '
-        cs_code += f'no_ue4ss = {str(config.get("no_ue4ss", False)).lower()}, '
-        cs_code += f'install_root_only = {str(config.get("flags", {}).get("install_root_only", False)).lower()}, '
-        cs_code += f'mod_filename_prefix = "{config.get("mod_filename_prefix", "")}"'
-        
-        # Add addons if they exist
-        if 'addons' in config and config['addons']:
-            cs_code += ', addons = new List<GameAddon> { '
-            for addon in config['addons']:
-                cs_code += f'new GameAddon {{ Name = "{addon["name"]}", FileName = "{addon["filename"]}", Description = "{addon["description"]}" }}, '
-            cs_code = cs_code.rstrip(', ') + ' }'
-        else:
-            cs_code += ', addons = new List<GameAddon>()'
-        if game_key in dev_configs:
-            if 'exe' in dev_configs[game_key]:
-                cs_code += f', exe_path = "{dev_configs[game_key]["exe"]}"'
-            if 'gamepass_exe' in dev_configs[game_key]:
-                cs_code += f', gamepass_exe_path = "{dev_configs[game_key]["gamepass_exe"]}"'
-            if 'install_folder' in dev_configs[game_key]:
-                cs_code += f', install_folder = "{dev_configs[game_key]["install_folder"]}"'
-            if 'gamepass_install_folder' in dev_configs[game_key]:
-                cs_code += f', gamepass_install_folder = "{dev_configs[game_key]["gamepass_install_folder"]}"'
-            if 'dlss_dll_path' in dev_configs[game_key]:
-                cs_code += f', dlss_dll_path = "{dev_configs[game_key]["dlss_dll_path"]}"'
-        cs_code += ' },\n'
-    
-    cs_code += """        };
-        
-        public static readonly Dictionary<string, string[]> GameSearchTerms = new()
-        {
-"""
-    
-    for game_key, terms in search_terms.items():
-        terms_str = ', '.join(f'"{term}"' for term in terms)
-        cs_code += f'            ["{game_key}"] = new[] {{ {terms_str} }},\n'
-    
-    cs_code += """        };
-    }
-}"""
-    
-    # Write to file
-    os.makedirs(os.path.dirname(output_file), exist_ok=True)
-    with open(output_file, 'w') as f:
-        f.write(cs_code)
-    
-    print(f"Generated embedded game data for {len(game_configs)} games")
 
 if __name__ == "__main__":
     build_game_data()

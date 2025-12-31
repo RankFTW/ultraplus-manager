@@ -11,5 +11,6 @@
     "no_pak": false
   },
   "custom_repak": "--version V11",
-  "ue4ss_version": ""
+  "ue4ss_version": "",
+  "note": "Requires mod enabler: [Download from Nexus](https://www.nexusmods.com/blackmythwukong/mods/133)"
 }

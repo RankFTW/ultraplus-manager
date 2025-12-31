@@ -12,5 +12,6 @@
     "extensions_v2": true
   },
   "custom_repak": null,
-  "ue4ss_version": ""
+  "ue4ss_version": "",
+  "note": "Not currently working due to UE 5.7 engine upgrade"
 }

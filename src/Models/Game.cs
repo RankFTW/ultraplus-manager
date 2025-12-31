@@ -101,6 +101,7 @@ namespace UltraPlusModManager.Models
         public string WikiUrl => string.IsNullOrEmpty(Config?.wiki_url) ? null : Config.wiki_url;
         public bool HasNexusUrl => !string.IsNullOrEmpty(NexusUrl);
         public bool HasWikiUrl => !string.IsNullOrEmpty(WikiUrl);
+        public bool HasNote => !string.IsNullOrEmpty(Config?.note);
         
         public void UpdateStatus()
         {
@@ -211,6 +212,7 @@ namespace UltraPlusModManager.Models
         public string ue_game_path { get; set; }
         public string nexus_url { get; set; }
         public string wiki_url { get; set; }
+        public string note { get; set; }
         public bool gamepass { get; set; }
         public bool no_pak { get; set; }
         public bool no_ue4ss { get; set; }
