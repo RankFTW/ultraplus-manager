@@ -379,6 +379,7 @@ namespace UltraPlusModManager.ViewModels
             });
 
             _ = Task.Run(async () => await CheckAppUpdateSilently());
+            _ = Task.Run(async () => await CheckGameDataUpdateSilently());
 
             RefreshGames();
         }
@@ -406,15 +407,7 @@ namespace UltraPlusModManager.ViewModels
             IsLoading = true;
             try
             {
-                // Reload game data before detection
                 GameDatabase.ReloadGameData();
-                
-                // Check for game data updates silently
-                _ = Task.Run(async () => 
-                {
-                    try { await CheckGameDataUpdateSilently(); }
-                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Silent update error: {ex.Message}"); }
-                });
                 
                 var detectionResult = _gameDetectionService.DetectGamesWithNotFound();
                 _allGames.Clear();
@@ -1839,7 +1832,7 @@ namespace UltraPlusModManager.ViewModels
                     if (success)
                     {
                         System.Diagnostics.Debug.WriteLine("Game data updated successfully, refreshing games list...");
-                        GameDatabase.ReloadGameData();
+                        await Task.Delay(100);
                         
                         if (App.MainWindow != null)
                         {

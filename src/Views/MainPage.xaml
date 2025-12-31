@@ -242,7 +242,7 @@
                                                              Visibility="{Binding SelectedGame.HasNexusUrl, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                             <HyperlinkButton Content="Wiki" NavigateUri="{Binding SelectedGame.WikiUrl}" 
                                                              Foreground="#19A7FF"
-                                                             Margin="0,0,0,0" Padding="12,4" FontSize="{ThemeResource BaseTextBlockFontSize}"
+                                                             Margin="-12,0,0,0" Padding="12,4" FontSize="{ThemeResource BaseTextBlockFontSize}"
                                                              Visibility="{Binding SelectedGame.HasWikiUrl, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                         </StackPanel>
                                     </StackPanel>

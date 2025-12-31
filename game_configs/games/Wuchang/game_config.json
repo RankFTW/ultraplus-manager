@@ -12,5 +12,6 @@
     "no_pak": false
   },
   "custom_repak": null,
-  "ue4ss_version": ""
+  "ue4ss_version": "",
+  "note": "Hardware Lumen requires manual edits to config in appdata, see Wiki"
 }

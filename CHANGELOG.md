@@ -1,3 +1,7 @@
+## Version 1.5.4
+- Fix issue where if gamedata updated on launch, it wouldn't always display the new data until a refresh
+- Minor formatting
+
 ## Version 1.5.3
 - Add a note section to game information to display important information such as requiring a mod enabler
 - Some formatting in Game Information card
