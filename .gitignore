@@ -2,5 +2,17 @@
 bin/
 obj/
 .env
+__pycache__/
+aws
 
 installer/UltraPlusManager-Setup.exe
+
+game_configs/games/AbioticFactor/
+game_configs/games/Abyssus/
+game_configs/games/AtomicHeart/
+game_configs/games/Banishers/
+game_configs/games/DeadzoneRogue/
+game_configs/games/RVThereYet/
+game_configs/games/SenuasSagaHellblade2/
+game_configs/games/SpongeBobTitansOfTheTide/
+game_configs/games/Z_GAME_TEMPLATE/
