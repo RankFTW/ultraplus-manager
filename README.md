@@ -1,6 +1,13 @@
-# UltraPlus Mod Manager 2
+# Ultra+ Manager
 
 A Windows desktop application for managing UltraPlus graphics enhancement mods for Unreal Engine games. Built with WinUI 3 and .NET 8.
+
+## Contributing
+
+Please let us know if you have any suggestions for improvements to the application or have any questions. If you would like to contribute you can find us in the Ultra Place discord.
+
+### License
+This project is licensed under the GNU General Public License v3.0 - see the [LICENSE](LICENSE) file for details.
 
 ## Project Overview
 
@@ -166,8 +173,3 @@ ultraplus-mod-manager-2/
 - Microsoft.Win32.Registry 5.0.0 (Game detection)
 - System.Management 8.0.0 (Hardware detection)
 - CommunityToolkit.Labs.WinUI.Controls.MarkdownTextBlock (Changelog display)
-
-### License
-This project is licensed under the GNU General Public License v3.0 - see the [LICENSE](LICENSE) file for details.
-
-This architecture enables automated game detection, centralized mod management, and a consistent user experience across diverse Unreal Engine titles.
