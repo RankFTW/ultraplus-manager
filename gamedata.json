@@ -156,7 +156,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefix": "",
-      "note": "",
+      "note": "Must remove the tm from the game folder name and launch with UPM",
       "addons": [],
       "exe_path": "ES2/Binaries/Win64/ES2-Win64-Shipping.exe",
       "install_folder": "EVERSPACE\u2122 2",
@@ -370,7 +370,13 @@
       "install_root_only": false,
       "mod_filename_prefix": "",
       "note": "Requires disable EAC script to launch the game: [Download from Nexus](https://www.nexusmods.com/lordsofthefallen2023/mods/54)",
-      "addons": [],
+      "addons": [
+        {
+          "Name": "LetThereBeShadows",
+          "FileName": "LetThereBeShadows",
+          "Description": ""
+        }
+      ],
       "exe_path": "LOTF2/Binaries/Win64/LOTF2-Win64-Shipping.exe",
       "install_folder": "Lords of the Fallen",
       "dlss_dll_path": "LOTF2/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -959,7 +965,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefix": "",
-      "note": "",
+      "note": "Hardware Lumen requires manual edits to config in appdata, see Wiki",
       "addons": [
         {
           "Name": "FG_Fix",

@@ -4,7 +4,7 @@ A Windows desktop application for managing UltraPlus graphics enhancement mods f
 
 ## Project Overview
 
-UltraPlus Mod Manager is a specialized tool that installs and manages graphics enhancement modifications for modern Unreal Engine games. It provides a unified interface for applying visual improvements, ray tracing enhancements, and performance optimizations across 60+ supported games.
+UltraPlus Mod Manager is a specialized tool that installs and manages graphics enhancement modifications for modern Unreal Engine games. It provides a unified interface for applying visual improvements, ray tracing enhancements, and performance optimizations across 50+ supported games.
 
 ## Architecture
 
@@ -17,23 +17,33 @@ UltraPlus Mod Manager is a specialized tool that installs and manages graphics e
 ### Core Components
 
 #### Models (`src/Models/`)
-- `Game.cs` - Represents a game with installation status, paths, and UltraPlus mod state
-- `GameConfig.cs` - Configuration structure for game-specific settings
+- `Game.cs` - Represents a game with installation status, paths, and UltraPlus mod state (includes GameConfig class)
 - `ConfigSetting.cs` - Individual mod configuration parameters
 - `GameAddon.cs` - Additional mod components (paks, addons)
 - `ModVersion.cs` - Version tracking for mod updates
+- `GameDataFile.cs` - Structure for game database JSON
+- `InstallMetadata.cs` - Tracks installation history
+- `UserPreferences.cs` - User settings and preferences
+- `VersionInfo.cs` - Application version information
 
 #### Services (`src/Services/`)
-- `GameDetectionService.cs` - Automatically discovers installed games
-- `ModService.cs` - Handles mod installation/uninstallation via Python scripts
+- `GameDetectionService.cs` - Automatically discovers installed games from Steam, Epic, GamePass, GOG
+- `EmbeddedModService.cs` - Handles mod installation/uninstallation with embedded mod files
 - `ConfigService.cs` - Manages mod configuration files and settings
 - `GamePathService.cs` - Resolves game installation paths and mod directories
 - `S3ModService.cs` - Downloads mod files from cloud storage
 - `UpdateService.cs` - Handles application and mod updates
+- `GameDataService.cs` - Loads and manages game database
+- `ModVersionService.cs` - Tracks and retrieves mod versions
+- `ThemeService.cs` - Manages UI theme preferences
+- `PresetSharingService.cs` - Handles configuration preset import/export
+- `ScreenshotService.cs` - Captures configuration screenshots
+- `ThumbnailSyncService.cs` - Syncs game thumbnails from cloud
 
 #### ViewModels (`src/ViewModels/`)
-- `MainViewModel.cs` - Primary UI state management
-- `ConfigViewModel.cs` - Mod configuration interface
+- `MainViewModel.cs` - Primary UI state management and game operations
+- `ConfigViewModel.cs` - Mod configuration interface (deprecated/unused)
+- `SimpleConfigViewModel.cs` - Simplified configuration view
 - `SettingsViewModel.cs` - Application preferences
 
 ### Game Configuration System
@@ -42,11 +52,11 @@ Each supported game has a configuration structure in `game_configs/games/[GameNa
 
 ```
 GameName/
-├── game_config.json     # Game metadata and paths
-├── dev_config.json      # Development settings
-├── paks/               # Pre-built mod packages
+├── game_config.json     # Game metadata and mod settings
+├── dev_config.json      # Development paths (not distributed)
+├── paks/               # Optional pre-built mod packages
 │   └── [ModName]/
-└── addons/             # Additional components
+└── addons/             # Optional additional components
     └── [AddonName]/
 ```
 
@@ -55,28 +65,35 @@ GameName/
 {
   "name": "GameName",
   "full_name": "Display Name",
+  "version": "5.4.4",
   "ue_game_path": "UnrealEngineProjectName",
   "nexus_url": "https://nexusmods.com/...",
+  "wiki_url": "https://gitlab.com/ultra-plus/...",
   "flags": {
-    "gamepass": false,
+    "gamepass": true,
     "no_pak": false,
-    "no_ue4ss": false
+    "no_ue4ss": false,
+    "install_root_only": false,
+    "extensions_v2": true
   },
-  "exe_path": "relative/path/to/executable.exe",
-  "install_folder": "Steam Install Folder Name"
+  "custom_repak": null,
+  "ue4ss_version": ""
 }
 ```
 
+Note: `exe_path` and `install_folder` are extracted from `dev_config.json` during build and stored in the generated `gamedata.json`.
+
 ### Mod Installation Process
 
-1. **Game Detection**: Scans Steam/GamePass libraries for supported games
+1. **Game Detection**: Scans Steam/Epic/GamePass/GOG libraries for supported games
 2. **Path Resolution**: Locates game installation and mod directories
-3. **Mod Download**: Fetches latest mod files from S3 storage
+3. **Mod Download**: Fetches latest mod files from Cloudfront storage (AWS)
 4. **Installation**: 
    - Copies `.pak` files to `[Game]/[UEProject]/Content/Paks/~mods/`
-   - Installs UE4SS (Unreal Engine 4 Scripting System) if needed
+   - Installs UE4SS (Unreal Engine Scripting System) if needed
+   - Installs UltraPlus Extensions for UE4SS
    - Applies configuration files
-5. **Configuration**: Generates `UltraPlusConfig.ini` with user settings
+5. **Configuration**: Generates `UltraPlusConfig.ini` with user settings from UI
 
 ### Configuration Categories
 
@@ -92,29 +109,38 @@ The mod system organizes settings into logical groups (defined in `UltraPlusSett
 
 ### Supported Games
 
-The application supports 60+ modern Unreal Engine games including:
+The application supports 50+ Unreal Engine (and Cyberpunk) games including:
 - S.T.A.L.K.E.R. 2: Heart of Chornobyl
 - Silent Hill 2 (2024)
 - Black Myth: Wukong
 - Hogwarts Legacy
 - Lies of P
 - Lords of the Fallen
+- Cyberpunk 2077 (special support)
+- Star Wars Jedi: Fallen Order & Survivor
 - And many more...
 
-Game support is defined in `gamedata.json` with search terms and metadata.
+Game support is defined in `gamedata.json` which is generated from individual game configs in `game_configs/games/`.
 
 ### Build System
 
-#### Python Scripts
-- `build_game_data.py` - Generates game database from configs
-- `update_version.py` - Updates version numbers across files
+#### Python Scripts (`scripts/`)
+- `build_game_data.py` - Generates `gamedata.json` from individual game configs
+- `generate_game_status.py` - Creates game status tracking file
+- `generate_game_table.py` - Generates markdown table of supported games
+- `upload_gamedata_s3.py` - Uploads game data to S3
+- `upload_version_s3.py` - Uploads version info to S3
 - `extract_thumbnails.py` - Processes game thumbnail images
 
 #### Build Process
-1. Version update via Python script
-2. Game data generation from individual configs
-3. .NET compilation with embedded resources
-4. Inno Setup installer creation
+1. Update `Version.txt` manually
+2. Run `update_version.py` to sync version across project files
+3. Run `build_game_data.py` to generate `gamedata.json`
+4. Build .NET project with `dotnet build` or Visual Studio
+5. Create installer with Inno Setup using `installer.iss`
+
+#### Build Scripts
+- `build.bat` - Release build with version update and installer creation
 
 ### File Structure Context
 
@@ -135,8 +161,13 @@ ultraplus-mod-manager-2/
 ```
 
 ### Key Dependencies
-- Microsoft.WindowsAppSDK (WinUI 3)
-- System.Text.Json (Configuration parsing)
-- Microsoft.Win32.Registry (Game detection)
+- Microsoft.WindowsAppSDK 1.8.* (WinUI 3 framework)
+- System.Text.Json 9.0.8 (Configuration parsing)
+- Microsoft.Win32.Registry 5.0.0 (Game detection)
+- System.Management 8.0.0 (Hardware detection)
+- CommunityToolkit.Labs.WinUI.Controls.MarkdownTextBlock (Changelog display)
+
+### License
+This project is licensed under the GNU General Public License v3.0 - see the [LICENSE](LICENSE) file for details.
 
 This architecture enables automated game detection, centralized mod management, and a consistent user experience across diverse Unreal Engine titles.
