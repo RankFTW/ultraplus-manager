@@ -47,6 +47,6 @@
     <Content Include="gamedata.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <EmbeddedResource Include="UltraPlusSettings_UI.json" />
+    <EmbeddedResource Include="src/Data/UltraPlusSettings_UI.json" />
   </ItemGroup>
 </Project>

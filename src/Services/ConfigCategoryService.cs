@@ -24,7 +24,7 @@ namespace UltraPlusModManager.Services
             try
             {
                 var assembly = Assembly.GetExecutingAssembly();
-                using var stream = assembly.GetManifestResourceStream("UltraPlusModManager.UltraPlusSettings_UI.json");
+                using var stream = assembly.GetManifestResourceStream("UltraPlusModManager.src.Data.UltraPlusSettings_UI.json");
                 if (stream != null)
                 {
                     using var reader = new StreamReader(stream);
