@@ -32,26 +32,44 @@ UltraPlus Mod Manager is a specialized tool that installs and manages graphics e
 - `InstallMetadata.cs` - Tracks installation history
 - `UserPreferences.cs` - User settings and preferences
 - `VersionInfo.cs` - Application version information
+- `Keybind.cs` - Keybinding configuration
+- `WindowBounds.cs` - Window position and size persistence
 
 #### Services (`src/Services/`)
 - `GameDetectionService.cs` - Automatically discovers installed games from Steam, Epic, GamePass, GOG
 - `EmbeddedModService.cs` - Handles mod installation/uninstallation with embedded mod files
-- `ConfigService.cs` - Manages mod configuration files and settings
-- `GamePathService.cs` - Resolves game installation paths and mod directories
+- `ModService.cs` - Core mod management operations
 - `S3ModService.cs` - Downloads mod files from cloud storage
-- `UpdateService.cs` - Handles application and mod updates
+- `ConfigService.cs` - Manages mod configuration files and settings
+- `ConfigCategoryService.cs` - Organizes configuration settings into categories
+- `GamePathService.cs` - Resolves game installation paths and mod directories
+- `PathService.cs` - General path resolution utilities
 - `GameDataService.cs` - Loads and manages game database
+- `GameStatusService.cs` - Tracks game status information
 - `ModVersionService.cs` - Tracks and retrieves mod versions
+- `UpdateService.cs` - Handles application and mod updates
 - `ThemeService.cs` - Manages UI theme preferences
 - `PresetSharingService.cs` - Handles configuration preset import/export
 - `ScreenshotService.cs` - Captures configuration screenshots
 - `ThumbnailSyncService.cs` - Syncs game thumbnails from cloud
+- `DataPersistenceService.cs` - Handles data persistence operations
+- `GuidanceService.cs` - Provides user guidance and tips
 
 #### ViewModels (`src/ViewModels/`)
 - `MainViewModel.cs` - Primary UI state management and game operations
 - `ConfigViewModel.cs` - Mod configuration interface (deprecated/unused)
 - `SimpleConfigViewModel.cs` - Simplified configuration view
 - `SettingsViewModel.cs` - Application preferences
+
+#### Converters (`src/Converters/`)
+- XAML value converters for data binding (14 converters for visibility, brushes, rotation, etc.)
+
+#### Data (`src/Data/`)
+- `GameDatabase.cs` - Game database management
+- `UltraPlusSettings_UI.json` - UI configuration settings schema
+
+#### Styles (`src/Styles/`)
+- XAML styling resources
 
 ### Game Configuration System
 
@@ -157,14 +175,18 @@ ultraplus-mod-manager-2/
 │   ├── Models/            # Data models
 │   ├── Services/          # Business logic
 │   ├── ViewModels/        # UI state management
-│   └── Views/             # XAML UI definitions
+│   ├── Views/             # XAML UI definitions
+│   ├── Converters/        # XAML value converters
+│   ├── Data/              # Database and settings
+│   └── Styles/            # UI styling resources
 ├── game_configs/          # Per-game configuration
 │   └── games/            # Individual game configs
 ├── Assets/               # UI resources
 │   ├── Icon/             # Application icons
 │   └── Thumbnails/       # Game artwork
 ├── installer/            # Installation package data
-└── [Build Scripts]       # Python automation
+├── scripts/              # Python build automation
+└── aws/                  # AWS infrastructure code
 ```
 
 ### Key Dependencies
