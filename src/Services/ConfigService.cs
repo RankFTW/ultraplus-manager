@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UltraPlusModManager.Models;
@@ -12,10 +14,29 @@ namespace UltraPlusModManager.Services
     public class ConfigService
     {
         private readonly ConfigCategoryService _categoryService;
+        private readonly Dictionary<string, string> _descriptionOverrides;
         
         public ConfigService()
         {
             _categoryService = new ConfigCategoryService();
+            _descriptionOverrides = LoadDescriptionOverrides();
+        }
+
+        private Dictionary<string, string> LoadDescriptionOverrides()
+        {
+            try
+            {
+                var assembly = Assembly.GetExecutingAssembly();
+                var resourceName = "UltraPlusModManager.src.Data.UltraPlusSettings_description_overrides.json";
+                using var stream = assembly.GetManifestResourceStream(resourceName);
+                if (stream != null)
+                {
+                    var options = new JsonSerializerOptions { AllowTrailingCommas = true };
+                    return JsonSerializer.Deserialize<Dictionary<string, string>>(stream, options) ?? new Dictionary<string, string>();
+                }
+            }
+            catch { }
+            return new Dictionary<string, string>();
         }
 
         public List<ConfigSetting> LoadConfig(string configPath, Game game = null)
@@ -50,7 +71,9 @@ namespace UltraPlusModManager.Services
                     Key = parserSetting.Key,
                     Value = currentValues.GetValueOrDefault(parserSetting.Key, parserSetting.DefaultValue ?? ""),
                     Options = parserSetting.Options,
-                    Description = parserSetting.Description,
+                    Description = _descriptionOverrides.TryGetValue(parserSetting.Key, out var overrideDesc) && !string.IsNullOrEmpty(overrideDesc) 
+                        ? overrideDesc 
+                        : parserSetting.Description,
                     Keybind = parserSetting.Keybind,
                     DefaultValue = parserSetting.DefaultValue ?? defaultValues.GetValueOrDefault(parserSetting.Key, ""),
                     Type = parserSetting.Type,

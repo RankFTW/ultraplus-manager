@@ -12,8 +12,8 @@
     <AssemblyName>UltraPlusManager</AssemblyName>
 	<ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\Icon\U_LOGO_3.ico</ApplicationIcon>
-    <AssemblyVersion>1.5.4.0</AssemblyVersion>
-    <FileVersion>1.5.4.0</FileVersion>
+    <AssemblyVersion>1.5.5.0</AssemblyVersion>
+    <FileVersion>1.5.5.0</FileVersion>
 	<EnableMsixTooling>true</EnableMsixTooling>
     <Platforms>x64</Platforms>
   </PropertyGroup>
@@ -48,5 +48,6 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <EmbeddedResource Include="src/Data/UltraPlusSettings_UI.json" />
+    <EmbeddedResource Include="src/Data/UltraPlusSettings_description_overrides.json" />
   </ItemGroup>
 </Project>

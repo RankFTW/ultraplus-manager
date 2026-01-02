@@ -1,3 +1,6 @@
+## Version 1.5.5
+- Add global setting description overrides and rewrite many setting descriptions
+
 ## Version 1.5.4
 - Fix issue where if gamedata updated on launch, it wouldn't always display the new data until a refresh
 - Minor formatting
