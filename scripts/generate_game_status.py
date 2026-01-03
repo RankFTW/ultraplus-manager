@@ -26,7 +26,7 @@ for game_folder in GAME_WHITELIST:
         "notes": ""
     }
 
-with open("game_status.json", 'w') as f:
+with open("scripts/game_status.json", 'w') as f:
     json.dump(status_data, f, indent=2)
 
 print(f"Generated game_status.json with {len(status_data)} games")

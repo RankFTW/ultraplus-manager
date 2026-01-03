@@ -241,9 +241,9 @@
   },
   "Survivor": {
     "status": "green",
-    "nexus": "green",
+    "nexus": "yellow",
     "wiki": "red",
-    "notes": ""
+    "notes": "Recently refactored to U+ 2.0, nexus needs to be updated"
   },
   "SwordOfTheSea": {
     "status": "yellow",

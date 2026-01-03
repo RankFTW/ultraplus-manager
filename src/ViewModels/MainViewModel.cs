@@ -30,6 +30,7 @@ namespace UltraPlusModManager.ViewModels
         private readonly UpdateService _updateService;
         private readonly ThumbnailSyncService _thumbnailSyncService;
         private readonly DispatcherTimer _statusTimer;
+        private FileSystemWatcher _configWatcher;
         private Game _selectedGame;
         private bool _isLoading;
         private bool _showDefaults;
@@ -90,6 +91,7 @@ namespace UltraPlusModManager.ViewModels
             get => _selectedGame;
             set
             {
+                StopConfigWatcher();
                 _selectedGame = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(IsGameSelected));
@@ -402,6 +404,51 @@ namespace UltraPlusModManager.ViewModels
             _statusTimer?.Stop();
         }
 
+        private void StartConfigWatcher()
+        {
+            StopConfigWatcher();
+
+            if (SelectedGame?.HasUltraPlus != true) return;
+
+            var configPath = SelectedGame.GetConfigPath();
+            if (configPath == null || !File.Exists(configPath)) return;
+
+            var enableKeybinds = ConfigSettings.FirstOrDefault(s => s.Key == "EnableKeybinds");
+            if (enableKeybinds?.Value?.ToLower() != "on") return;
+
+            try
+            {
+                _configWatcher = new FileSystemWatcher
+                {
+                    Path = Path.GetDirectoryName(configPath),
+                    Filter = Path.GetFileName(configPath),
+                    NotifyFilter = NotifyFilters.LastWrite
+                };
+
+                _configWatcher.Changed += async (s, e) =>
+                {
+                    await Task.Delay(100);
+                    App.MainWindow.DispatcherQueue.TryEnqueue(() => LoadConfig());
+                };
+
+                _configWatcher.EnableRaisingEvents = true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Config watcher error: {ex.Message}");
+            }
+        }
+
+        private void StopConfigWatcher()
+        {
+            if (_configWatcher != null)
+            {
+                _configWatcher.EnableRaisingEvents = false;
+                _configWatcher.Dispose();
+                _configWatcher = null;
+            }
+        }
+
         private void RefreshGames()
         {
             IsLoading = true;
@@ -693,6 +740,7 @@ namespace UltraPlusModManager.ViewModels
                         
                         LoadPresets(configPath);
                         OnPropertyChanged(nameof(ShowRayReconstructionButton));
+                        StartConfigWatcher();
                     }
                 }
                 else
@@ -703,6 +751,7 @@ namespace UltraPlusModManager.ViewModels
                     AdvancedSettings.Clear();
                     AvailablePresets.Clear();
                     OnPropertyChanged(nameof(ShowRayReconstructionButton));
+                    StopConfigWatcher();
                 }
             }
             catch (Exception ex)
@@ -720,6 +769,7 @@ namespace UltraPlusModManager.ViewModels
         {
             try
             {
+                StopConfigWatcher();
                 ConfigSettings.Clear();
                 StandardSettings.Clear();
                 AdvancedSettings.Clear();
@@ -982,6 +1032,15 @@ namespace UltraPlusModManager.ViewModels
         {
             if (e.PropertyName == nameof(ConfigSetting.Value) && SelectedGame?.HasUltraPlus == true)
             {
+                var setting = sender as ConfigSetting;
+                if (setting?.Key == "EnableKeybinds")
+                {
+                    if (setting.Value?.ToLower() == "on")
+                        StartConfigWatcher();
+                    else
+                        StopConfigWatcher();
+                }
+
                 var configPath = SelectedGame.GetConfigPath();
                 if (configPath != null)
                 {

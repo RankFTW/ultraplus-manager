@@ -51,5 +51,7 @@ GAME_WHITELIST = [
     "Voidtrain",
     "Wuchang",
     "Wukong",
-    "Witchfire"
+    "Witchfire",
+    "TheSinkingCity",
+    "VOIN"
 ]
