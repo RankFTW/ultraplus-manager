@@ -1,7 +1,7 @@
 {
   "name": "Everspace2",
   "full_name": "Everspace 2",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "ue_game_path": "ES2",
   "nexus_url": "",
   "flags": {
@@ -14,5 +14,6 @@
   "custom_repak": null,
   "ue4ss_version": null,
   "extensions_v2": true,
-  "note": "Must remove the tm from the game folder name and launch with UPM"
+  "note": "Must remove the tm from the game folder name and launch with UPM",
+  "wiki_url": "https://theultraplace.com/games/everspace2"
 }

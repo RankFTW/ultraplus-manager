@@ -1,7 +1,7 @@
 {
   "name": "Survivor",
   "full_name": "Star Wars Jedi: Survivor",
-  "version": "5.1.0",
+  "version": "5.2.0",
   "ue_game_path": "SwGame",
   "nexus_url": "https://www.nexusmods.com/starwarsjedisurvivor/mods/236",
   "flags": {
@@ -11,5 +11,7 @@
     "no_pak": false
   },
   "custom_repak": null,
-  "ue4ss_version": ""
+  "ue4ss_version": "",
+  "extensions_v2": true,
+  "wiki_url": "https://theultraplace.com/games/survivor"
 }

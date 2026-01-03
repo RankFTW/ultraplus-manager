@@ -1,9 +1,9 @@
 {
   "name": "EternalStrands",
   "full_name": "Eternal Strands",
-  "version": "1.0.0_beta2",
+  "version": "1.0.1",
   "ue_game_path": "EternalStrands",
-  "nexus_url": "https://www.nexusmods.com/avowed/mods/38",
+  "nexus_url": "https://www.nexusmods.com/eternalstrands/mods/10",
   "flags": {
     "gamepass": true,
     "no_console": false,
@@ -12,5 +12,6 @@
   },
   "custom_repak": null,
   "ue4ss_version": "",
-  "extensions_v2": true
+  "extensions_v2": true,
+  "wiki_url": "https://theultraplace.com/games/eternalstrands"
 }

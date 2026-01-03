@@ -14,5 +14,6 @@
   "ue4ss_version": "",
   "custom_binary_path": "WinGRTS",
   "ue_version": "GAME_Grounded2",
-  "extensions_v2": true
+  "extensions_v2": true,
+  "wiki_url": "https://theultraplace.com/games/grounded2"
 }
