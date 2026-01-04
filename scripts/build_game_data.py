@@ -260,7 +260,8 @@ def build_game_data():
             "install_root_only": config.get("flags", {}).get("install_root_only", False),
             "mod_filename_prefix": config.get("mod_filename_prefix", ""),
             "note": config.get("note", ""),
-            "addons": []
+            "addons": [],
+            "launch_options": config.get("launch_options", ""),
         }
         
         if 'addons' in config and config['addons']:

@@ -1,3 +1,13 @@
+## Version 1.6.0
+- Select current game when overlay is toggled on
+- Add support for passing launch arguments to steam (only implemented for new VOIN support)
+- Other minor fixes
+
+## Version 1.5.6
+- When EnableKeybinds is set, the overlay and UI will automatically update when a keybind is pressed
+- New wiki links for all games
+- Fix a couple typos
+
 ## Version 1.5.5
 - Add global setting description overrides and rewrite many setting descriptions
 
@@ -8,15 +18,3 @@
 ## Version 1.5.3
 - Add a note section to game information to display important information such as requiring a mod enabler
 - Some formatting in Game Information card
-
-## Version 1.5.2
-- Add a U+ Status button which displays a table of the status of all mods
-
-## Version 1.5.1
-- Remove extra show overlay button
-
-## Version 1.5.0
-- Overlay capability with a configurable keybind - default CTRL + SHIFT + F11 - requires borderless windowed in game
-- Pressing the keybind will open the overlay and focus it by default allowing you to change mod settings without minimizing the game window
-- Added support for new mod setting - AutoApplyConfig - in the future you will be able to open the overlay, change a setting, and it will be automatically applied in game
-- Some fixes for game paths
