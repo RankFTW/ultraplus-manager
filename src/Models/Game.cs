@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System;
 using Microsoft.UI.Xaml;
 using UltraPlusModManager.Services;
+using System.Text.Json.Serialization;
 
 namespace UltraPlusModManager.Models
 {
@@ -225,5 +226,29 @@ namespace UltraPlusModManager.Models
         public string gamepass_install_folder { get; set; }
         public string dlss_dll_path { get; set; }
         public List<GameAddon> addons { get; set; } = new();
+        
+        [JsonConverter(typeof(LaunchOptionsConverter))]
+        public LaunchOptions launch_options { get; set; }
+    }
+
+    public class LaunchOptions
+    {
+        public bool? dx11 { get; set; }
+        public bool? dx12 { get; set; }
+    }
+
+    public class LaunchOptionsConverter : JsonConverter<LaunchOptions>
+    {
+        public override LaunchOptions Read(ref System.Text.Json.Utf8JsonReader reader, Type typeToConvert, System.Text.Json.JsonSerializerOptions options)
+        {
+            if (reader.TokenType == System.Text.Json.JsonTokenType.String)
+                return null;
+            return System.Text.Json.JsonSerializer.Deserialize<LaunchOptions>(ref reader, options);
+        }
+
+        public override void Write(System.Text.Json.Utf8JsonWriter writer, LaunchOptions value, System.Text.Json.JsonSerializerOptions options)
+        {
+            System.Text.Json.JsonSerializer.Serialize(writer, value, options);
+        }
     }
 }

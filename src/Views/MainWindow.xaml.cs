@@ -124,6 +124,7 @@ namespace UltraPlusModManager.Views
             if (uMsg == WM_HOTKEY && wParam.ToInt32() == HOTKEY_ID)
             {
                 var mainPage = this.Content as MainPage;
+                mainPage?.ViewModel?.SelectRunningGame();
                 OverlayWindow.ShowOrCreate(mainPage?.ViewModel);
                 return IntPtr.Zero;
             }

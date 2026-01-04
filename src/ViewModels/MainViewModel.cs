@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -240,6 +241,28 @@ namespace UltraPlusModManager.ViewModels
         public ICommand CheckAppUpdateCommand { get; }
         public ICommand ViewChangelogCommand { get; }
         public ICommand ShowOverlayCommand { get; }
+
+        public void SelectRunningGame()
+        {
+            try
+            {
+                var runningProcesses = Process.GetProcesses().Select(p => p.ProcessName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var runningGame = _allGames.FirstOrDefault(g => 
+                {
+                    var exePath = g.GetExecutablePath();
+                    return !string.IsNullOrEmpty(exePath) && runningProcesses.Contains(Path.GetFileNameWithoutExtension(exePath));
+                });
+                
+                if (runningGame != null)
+                {
+                    SelectedGame = runningGame;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Error detecting running game: {ex.Message}");
+            }
+        }
 
         public async Task OpenKeybindsDialog(Microsoft.UI.Xaml.XamlRoot xamlRoot)
         {
@@ -1750,12 +1773,43 @@ namespace UltraPlusModManager.ViewModels
             
             try
             {
+                var launchArg = "";
+                
+                // Show launch options dialog for Steam games if options are defined
+                if (SelectedGame.Platform == "Steam" && SelectedGame.Config?.launch_options != null)
+                {
+                    var options = SelectedGame.Config.launch_options;
+                    if (options.dx11 == true || options.dx12 == true)
+                    {
+                        var items = new List<string>();
+                        if (options.dx11 == true) items.Add("DirectX 11");
+                        if (options.dx12 == true) items.Add("DirectX 12");
+                        
+                        var comboBox = new ComboBox { ItemsSource = items, SelectedIndex = 0, HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch };
+                        var dialog = new ContentDialog
+                        {
+                            Title = "Select Launch Option",
+                            Content = comboBox,
+                            PrimaryButtonText = "Launch",
+                            CloseButtonText = "Cancel",
+                            XamlRoot = App.MainWindow.Content.XamlRoot
+                        };
+                        
+                        var result = await dialog.ShowAsync();
+                        if (result != ContentDialogResult.Primary) return;
+                        
+                        launchArg = comboBox.SelectedItem?.ToString() == "DirectX 11" ? "-dx11" : "-dx12";
+                    }
+                }
+                
                 var startInfo = new System.Diagnostics.ProcessStartInfo();
                 
                 switch (SelectedGame.Platform)
                 {
                     case "Steam":
-                        startInfo.FileName = $"steam://rungameid/{GetSteamAppId()}";
+                        startInfo.FileName = string.IsNullOrEmpty(launchArg) 
+                            ? $"steam://rungameid/{GetSteamAppId()}"
+                            : $"steam://rungameid/{GetSteamAppId()}//{launchArg}";
                         startInfo.UseShellExecute = true;
                         break;
                     case "Epic":
