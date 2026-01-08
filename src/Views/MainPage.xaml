@@ -302,6 +302,9 @@
                                             </MenuFlyout>
                                         </Button.Flyout>
                                     </Button>
+                                    <Button Content="📊 Performance" Command="{Binding ExportConfigTableCommand}" 
+                                            MinHeight="32" MinWidth="36" Margin="0,0,8,0" Padding="16,4"
+                                            Visibility="{Binding SelectedGame.HasUltraPlusUE4SS, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                     <Button Content="📋 Changelog" Command="{Binding ViewChangelogCommand}" 
                                             MinHeight="32" Margin="0,0,8,0" Padding="16,4"
                                             Visibility="{Binding CanUpdate}"/>
@@ -407,20 +410,16 @@
                                         <Button Content="Configure Keybinds" Click="ConfigureKeybinds_Click" 
                                                 MinHeight="32" Margin="0,0,8,0" Padding="12,4"
                                                 Visibility="{Binding ShowKeybindsButton}"/>
-                                        <ToggleButton IsChecked="{Binding ShowDefaults, Mode=TwoWay}" 
-                                                      MinHeight="32" Margin="0,0,8,0" Padding="12,4">
-                                            <ToggleButton.Resources>
-                                                <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#3C64E8"/>
-                                                <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#4A6FED"/>
-                                                <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#2E55D9"/>
-                                                <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="White"/>
-                                                <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="White"/>
-                                                <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="White"/>
-                                            </ToggleButton.Resources>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="Show Defaults"/>
-                                            </StackPanel>
-                                        </ToggleButton>
+                                        <Button Content="Show..." MinHeight="32" Margin="0,0,8,0" Padding="12,4">
+                                            <Button.Flyout>
+                                                <MenuFlyout>
+                                                    <ToggleMenuFlyoutItem Text="Show Defaults" IsChecked="{Binding ShowDefaults, Mode=TwoWay}"/>
+                                                    <ToggleMenuFlyoutItem Text="Show Performance Costs" IsChecked="{Binding ShowPerformanceCost, Mode=TwoWay}"/>
+                                                    <ToggleMenuFlyoutItem Text="Show Advanced Separately" IsChecked="{Binding ShowAdvancedSeparately, Mode=TwoWay}"/>
+                                                    <ToggleMenuFlyoutItem Text="Show Categories" IsChecked="{Binding ShowCategories, Mode=TwoWay}"/>
+                                                </MenuFlyout>
+                                            </Button.Flyout>
+                                        </Button>
                                         <ComboBox x:Name="PresetComboBox" PlaceholderText="Presets" 
                                                   MinHeight="32" Margin="0,0,8,0"
                                                   SelectionChanged="PresetComboBox_SelectionChanged">
@@ -489,8 +488,8 @@
                                                         </ToolTipService.ToolTip>
                                                     </StackPanel>
                                                     
-                                                    <StackPanel Grid.Column="1" Margin="8,0">
-                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                    <StackPanel Grid.Column="1">
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,0">
                                                             <TextBlock Text="{Binding Keybind}" 
                                                                        FontFamily="Consolas" Opacity="0.5" 
                                                                        VerticalAlignment="Center" FontSize="{StaticResource SmallFontSize}" Margin="0,0,8,0"/>
@@ -507,11 +506,24 @@
                                                                       BorderThickness="{Binding IsHighlighted, Converter={StaticResource HighlightToThicknessConverter}}"
                                                                       Visibility="{Binding Type, Converter={StaticResource TypeToVisibilityConverter}, ConverterParameter=numeric}"/>
                                                         </StackPanel>
-                                                        <TextBlock FontSize="{ThemeResource TinyFontSize}" Opacity="0.5" HorizontalAlignment="Right" Margin="0,2,0,0"
-                                                                   Visibility="{Binding DefaultValueVisibility}">
-                                                            <Run Text="Default: "/>
-                                                            <Run Text="{Binding DefaultValue}" FontStyle="Italic"/>
-                                                        </TextBlock>
+                                                        <Grid HorizontalAlignment="Right" Margin="0,2,0,0" >
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="Auto"/>
+                                                                <RowDefinition Height="Auto"/>
+                                                            </Grid.RowDefinitions>
+                                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="default:" FontSize="{ThemeResource SmallFontSize}" Opacity="0.5" Margin="0,0,4,0"
+                                                                       Visibility="{Binding DefaultValueVisibility}"/>
+                                                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding DefaultValue}" FontSize="{ThemeResource SmallFontSize}" Opacity="0.5"
+                                                                       Visibility="{Binding DefaultValueVisibility}"/>
+                                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="performance:" FontSize="{ThemeResource SmallFontSize}" Opacity="0.5" Margin="0,0,4,0"
+                                                                       Visibility="{Binding PerformanceCostVisibility}"/>
+                                                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding PerformanceCost}" FontSize="{ThemeResource SmallFontSize}" Opacity="0.5"
+                                                                       Visibility="{Binding PerformanceCostVisibility}"/>
+                                                        </Grid>
                                                     </StackPanel>
                                                 </Grid>
                                             </Border>

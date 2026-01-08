@@ -15,11 +15,13 @@ namespace UltraPlusModManager.Services
     {
         private readonly ConfigCategoryService _categoryService;
         private readonly Dictionary<string, string> _descriptionOverrides;
+        private readonly Dictionary<string, Dictionary<string, string>> _performanceCosts;
         
         public ConfigService()
         {
             _categoryService = new ConfigCategoryService();
             _descriptionOverrides = LoadDescriptionOverrides();
+            _performanceCosts = LoadPerformanceCosts();
         }
 
         private Dictionary<string, string> LoadDescriptionOverrides()
@@ -37,6 +39,23 @@ namespace UltraPlusModManager.Services
             }
             catch { }
             return new Dictionary<string, string>();
+        }
+
+        private Dictionary<string, Dictionary<string, string>> LoadPerformanceCosts()
+        {
+            try
+            {
+                var assembly = Assembly.GetExecutingAssembly();
+                var resourceName = "UltraPlusModManager.src.Data.UltraPlusSettings_performance.json";
+                using var stream = assembly.GetManifestResourceStream(resourceName);
+                if (stream != null)
+                {
+                    var options = new JsonSerializerOptions { AllowTrailingCommas = true };
+                    return JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(stream, options) ?? new Dictionary<string, Dictionary<string, string>>();
+                }
+            }
+            catch { }
+            return new Dictionary<string, Dictionary<string, string>>();
         }
 
         public List<ConfigSetting> LoadConfig(string configPath, Game game = null)
@@ -66,6 +85,13 @@ namespace UltraPlusModManager.Services
             // Combine parser settings with current values
             foreach (var parserSetting in parserSettings)
             {
+                var performanceCost = "none";
+                if (_performanceCosts.TryGetValue(parserSetting.Key, out var costs))
+                {
+                    var currentValue = currentValues.GetValueOrDefault(parserSetting.Key, parserSetting.DefaultValue ?? "");
+                    performanceCost = costs.GetValueOrDefault(currentValue, "none");
+                }
+
                 var setting = new ConfigSetting
                 {
                     Key = parserSetting.Key,
@@ -76,6 +102,7 @@ namespace UltraPlusModManager.Services
                         : parserSetting.Description,
                     Keybind = parserSetting.Keybind,
                     DefaultValue = parserSetting.DefaultValue ?? defaultValues.GetValueOrDefault(parserSetting.Key, ""),
+                    PerformanceCost = performanceCost,
                     Type = parserSetting.Type,
                     Category = parserSetting.Category,
                     IsAdvanced = parserSetting.IsAdvanced,
@@ -97,27 +124,7 @@ namespace UltraPlusModManager.Services
                 }
             }
             
-            // Sort settings based on preferences
-            var dataService = new DataPersistenceService();
-            var preferences = dataService.LoadData<UserPreferences>("preferences.json");
-            
-            if (preferences.ShowCategories)
-            {
-                var categoryOrder = categories.Select(c => c.Name).ToList();
-                
-                return preferences.ShowAdvancedSeparately
-                    ? settings.OrderBy(s => s.IsAdvanced)
-                             .ThenBy(s => categoryOrder.IndexOf(s.Category))
-                             .ThenBy(s => s.Key).ToList()
-                    : settings.OrderBy(s => categoryOrder.IndexOf(s.Category))
-                             .ThenBy(s => s.Key).ToList();
-            }
-            else
-            {
-                return preferences.ShowAdvancedSeparately 
-                    ? settings.OrderBy(s => s.IsAdvanced).ThenBy(s => s.Key).ToList()
-                    : settings.OrderBy(s => s.Key).ToList();
-            }
+            return settings;
         }
 
         public bool UpdateExistingSettings(List<ConfigSetting> existingSettings, string configPath, Game game = null)
@@ -169,6 +176,12 @@ namespace UltraPlusModManager.Services
                 if (currentValues.TryGetValue(setting.Key, out var newValue) && setting.Value != newValue)
                 {
                     setting.Value = newValue;
+                    
+                    // Update performance cost
+                    if (_performanceCosts.TryGetValue(setting.Key, out var costs))
+                    {
+                        setting.PerformanceCost = costs.GetValueOrDefault(newValue, "none");
+                    }
                 }
             }
             
@@ -364,10 +377,10 @@ namespace UltraPlusModManager.Services
             }
         }
         
-        public List<string> GetAvailablePresets(string configPath)
+        public List<string> GetAvailablePresets(string configPath, Game game = null)
         {
             var presets = new List<string>();
-            var configDir = Path.GetDirectoryName(configPath);
+            var configDir = GetPresetDirectory(configPath, game);
             
             if (Directory.Exists(configDir))
             {
@@ -383,9 +396,9 @@ namespace UltraPlusModManager.Services
             return presets;
         }
         
-        public bool ApplyPreset(string configPath, string presetName, List<ConfigSetting> currentSettings)
+        public bool ApplyPreset(string configPath, string presetName, List<ConfigSetting> currentSettings, Game game = null)
         {
-            var configDir = Path.GetDirectoryName(configPath);
+            var configDir = GetPresetDirectory(configPath, game);
             var presetPath = Path.Combine(configDir, $"preset_{presetName}.ini");
             
             if (!File.Exists(presetPath)) return false;
@@ -412,11 +425,11 @@ namespace UltraPlusModManager.Services
             return true;
         }
 
-        public bool SavePreset(string configPath, string presetName)
+        public bool SavePreset(string configPath, string presetName, Game game = null)
         {
             try
             {
-                var configDir = Path.GetDirectoryName(configPath);
+                var configDir = GetPresetDirectory(configPath, game);
                 var presetPath = Path.Combine(configDir, $"preset_{presetName}.ini");
                 var lines = File.ReadAllLines(configPath).ToList();
                 lines.Insert(0, ";custom_preset");
@@ -429,11 +442,11 @@ namespace UltraPlusModManager.Services
             }
         }
 
-        public bool IsCustomPreset(string configPath, string presetName)
+        public bool IsCustomPreset(string configPath, string presetName, Game game = null)
         {
             try
             {
-                var configDir = Path.GetDirectoryName(configPath);
+                var configDir = GetPresetDirectory(configPath, game);
                 var presetPath = Path.Combine(configDir, $"preset_{presetName}.ini");
                 if (!File.Exists(presetPath)) return false;
                 var firstLine = File.ReadLines(presetPath).FirstOrDefault();
@@ -445,12 +458,12 @@ namespace UltraPlusModManager.Services
             }
         }
 
-        public bool DeletePreset(string configPath, string presetName)
+        public bool DeletePreset(string configPath, string presetName, Game game = null)
         {
             try
             {
-                if (!IsCustomPreset(configPath, presetName)) return false;
-                var configDir = Path.GetDirectoryName(configPath);
+                if (!IsCustomPreset(configPath, presetName, game)) return false;
+                var configDir = GetPresetDirectory(configPath, game);
                 var presetPath = Path.Combine(configDir, $"preset_{presetName}.ini");
                 File.Delete(presetPath);
                 return true;
@@ -585,6 +598,20 @@ namespace UltraPlusModManager.Services
             return Path.GetDirectoryName(configPath);
         }
 
+        private string GetPresetDirectory(string configPath, Game game)
+        {
+            // Presets are always in UE4SS location, never in legacy location
+            if (game != null)
+            {
+                var ue4ssPath = GamePathService.GetUE4SSPath(game);
+                if (ue4ssPath != null)
+                {
+                    return Path.Combine(ue4ssPath, "Mods", "UltraPlusExtensions", "scripts", "config");
+                }
+            }
+            return Path.GetDirectoryName(configPath);
+        }
+
         private string GetLegacyConfigPath(Game game)
         {
             if (game == null) return null;
@@ -600,6 +627,21 @@ namespace UltraPlusModManager.Services
             }
             catch { }
             return null;
+        }
+
+        public void UpdatePerformanceCost(ConfigSetting setting)
+        {
+            if (setting == null) return;
+            
+            if (_performanceCosts.TryGetValue(setting.Key, out var costs))
+            {
+                setting.PerformanceCost = costs.GetValueOrDefault(setting.Value, "none");
+            }
+        }
+
+        public Dictionary<string, Dictionary<string, string>> GetPerformanceCosts()
+        {
+            return _performanceCosts;
         }
 
     }

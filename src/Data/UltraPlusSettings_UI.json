@@ -1,9 +1,11 @@
 {
-  "System & Display": [
+  "System": [
+    "AutoApplyConfig",
     "EnableKeybinds",
     "DLSSAutoExposure",
     "DLSSFrameGeneration",
     "DLAAFix",
+    "DLAA",
     "DLSSFrameGen",
     "DLSSPreset",
     "Denoiser",
@@ -14,7 +16,34 @@
     "HDR",
     "DynamicFPS"
   ],
-  "Lighting & Illumination": [
+  "U+ Custom": [
+    "FGCutscenes",
+    "BetterTorches",
+    "CustomLantern",
+    "DisableFogIndoors",
+    "LightingDownsampleFactorInteriors",
+    "LocalExposure",
+    "ReduceSettingsDuringBattle",
+    "Render4K_FMVs",
+    "TexturePoolSize",
+    "TextureQuality",
+    "TuneCityLights",
+    "TuneDungeonLights",
+    "TuneInteriorLights",
+    "TuneOutdoorFog",
+    "BattleDisableFrameGeneration",
+    "BattleUpscalingQuality",
+    "CustomEyeAdaptation",
+    "SkinAndLightEnhancements",
+    "FixHairVRAM",
+    "TuneLightSources",
+    "TuneFoliageWind",
+    "TuneFog",
+    "FixRenoDLSSFG",
+    "EnhancedRTMod",
+    "TuneContactShadows"
+  ],
+  "Lighting": [
     "DynamicLighting",
     "HardwareLumen",
     "HighQualityTracing",
@@ -35,15 +64,17 @@
     "SkylightIntensityNight",
     "SkylightLeaking",
     "SkylightLocationProfile",
-    "SkinAndLightEnhancements",
     "DynamicSkylight",
     "EnableLumen",
     "SceneBrightness",
     "SunMoonIndirectIntensity",
     "CustomAutoExposure",
+    "EyeAdaptation",
+    "LensAttenuation",
     "RoughSpecularMode",
     "LightingMaxIntensity",
-    "LightingMinimizeLeakage"
+    "LightingMinimizeLeakage",
+    "SkinSubsurfaceScattering"
   ],
   "Reflections": [
     "BetterReflectionSDFs",
@@ -54,7 +85,7 @@
     "ScreenSpaceReflections",
     "FixSkylightInReflections"
   ],
-  "Visual Effects & Post-Processing": [
+  "Postprocessing": [
     "Bloom",
     "ChromaticAberration",
     "ColorGrading",
@@ -72,11 +103,11 @@
     "LightShaftBlur",
     "LightShaftIntensity"
   ],
-  "Shadows & Lighting Quality": [
+  "Shadows": [
     "ExtendedShadowQuality",
     "VirtualShadows"
   ],
-  "Ray Tracing": [
+  "Raytracing": [
     "RTAO",
     "RTWater",
     "RTSkyLight",
@@ -88,9 +119,11 @@
     "RayTracingRadius",
     "RaytracingEffects",
     "RayTracingCullingRadius",
-    "HardwareLumen"
+    "HardwareLumen",
+    "RTAllOfTheLights"
   ],
-  "Level of Detail & Distance": [
+  "Draw Distance": [
+    "GrassDensity",
     "ExtendedFoliageQuality",
     "LODBias",
     "LODDistanceScale",
@@ -98,7 +131,8 @@
     "ExtendedViewDistance",
     "ExtendedDrawDistance"
   ],
-  "Fog & Atmosphere": [
+  "Atmospherics": [
+    "FixFoliageAgainstSky",
     "CloudQuality",
     "ExtendedFogQuality",
     "FixFogForPerformanceHit",
@@ -111,19 +145,7 @@
     "VolumetricFogDistance",
     "ExtendedCloudQuality"
   ],
-  "Other": [
-    "FGCutscenes",
-    "BetterTorches",
-    "CustomLantern",
-    "DisableFogIndoors",
-    "EyeAdaptation",
-    "FixFoliageAgainstSky",
-    "GrassDensity",
-    "LensAttenuation",
-    "LightingDownsampleFactorInteriors",
-    "LocalExposure",
-    "ReduceSettingsDuringBattle",
-    "Render4K_FMVs",
+  "Scalability": [
     "ScalabilityAntiAliasingQuality",
     "ScalabilityEffectsQuality",
     "ScalabilityFoliageQuality",
@@ -134,12 +156,6 @@
     "ScalabilityShadowQuality",
     "ScalabilityTextureQuality",
     "ScalabilityViewDistanceQuality",
-    "TAAGen5",
-    "TexturePoolSize",
-    "TextureQuality",
-    "TuneCityLights",
-    "TuneDungeonLights",
-    "TuneInteriorLights",
-    "TuneOutdoorFog"
+    "ScalabilityPreset"
   ]
 }

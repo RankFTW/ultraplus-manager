@@ -51,34 +51,6 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
-                            <TextBlock Text="Advanced Section" FontWeight="SemiBold"/>
-                            <TextBlock Text="Show Advanced settings in a separate collapsible section" 
-                                       Opacity="0.7" FontSize="12"/>
-                        </StackPanel>
-                        <ToggleSwitch Grid.Column="1" IsOn="{Binding ShowAdvancedSeparately, Mode=TwoWay}" 
-                                      OnContent="Separate" OffContent="Combined"/>
-                    </Grid>
-                    
-                    <Grid Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="Category Headers" FontWeight="SemiBold"/>
-                            <TextBlock Text="Show category headers to group related settings" 
-                                       Opacity="0.7" FontSize="12"/>
-                        </StackPanel>
-                        <ToggleSwitch Grid.Column="1" IsOn="{Binding ShowCategories, Mode=TwoWay}" 
-                                      OnContent="Show" OffContent="Hide"/>
-                    </Grid>
-                    
-                    <Grid Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
                             <TextBlock Text="Hide Descriptions" FontWeight="SemiBold"/>
                             <TextBlock Text="Hide setting descriptions and show them on mouse hover" 
                                        Opacity="0.7" FontSize="12"/>

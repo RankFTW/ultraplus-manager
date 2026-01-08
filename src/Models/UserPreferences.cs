@@ -9,8 +9,9 @@ namespace UltraPlusModManager.Models
         public bool CompactScreenshots { get; set; } = false; // Compact vs Standard screenshots
         public bool ShowCategorizedConfig { get; set; } = false; // Show categorized vs alphabetical config
         public bool ShowDefaults { get; set; } = false; // Show default values as subtext
-        public bool ShowAdvancedSeparately { get; set; } = true; // Show Advanced section separately
-        public bool ShowCategories { get; set; } = false; // Show category headers
+        public bool ShowPerformanceCost { get; set; } = false; // Show performance cost as subtext
+        public bool ShowAdvancedSeparately { get; set; } = false; // Show Advanced section separately
+        public bool ShowCategories { get; set; } = true; // Show category headers
         public bool HideDescriptions { get; set; } = false; // Hide descriptions, show on mouseover
         public double FontSize { get; set; } = 14; // Base font size
         public bool OverlayHotkeyEnabled { get; set; } = true; // Enable overlay hotkey

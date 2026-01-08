@@ -2,7 +2,12 @@ import os
 import json
 from game_whitelist import GAME_WHITELIST
 
+status_file = "scripts/game_status.json"
 status_data = {}
+
+if os.path.exists(status_file):
+    with open(status_file, 'r') as f:
+        status_data = json.load(f)
 
 for game_folder in GAME_WHITELIST:
     game_path = os.path.join("game_configs/games", game_folder)
@@ -19,14 +24,16 @@ for game_folder in GAME_WHITELIST:
             has_wiki = bool(config.get("wiki_url"))
     
     status = "green" if os.path.exists(dev_config_path) else "yellow"
-    status_data[game_folder] = {
-        "status": status,
-        "nexus": "green" if has_nexus else "red",
-        "wiki": "green" if has_wiki else "red",
-        "notes": ""
-    }
+    
+    if game_folder not in status_data:
+        status_data[game_folder] = {
+            "status": status,
+            "nexus": "green" if has_nexus else "red",
+            "wiki": "green" if has_wiki else "red",
+            "notes": ""
+        }
 
-with open("scripts/game_status.json", 'w') as f:
+with open(status_file, 'w') as f:
     json.dump(status_data, f, indent=2)
 
-print(f"Generated game_status.json with {len(status_data)} games")
+print(f"Updated game_status.json with {len(status_data)} games")

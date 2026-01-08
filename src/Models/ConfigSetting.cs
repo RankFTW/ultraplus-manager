@@ -10,7 +10,9 @@ namespace UltraPlusModManager.Models
     {
         private string _value;
         private bool _showDefaults;
+        private bool _showPerformanceCost;
         private bool _isHighlighted;
+        private string _performanceCost;
         
         public string Key { get; set; }
         public string Value 
@@ -44,6 +46,17 @@ namespace UltraPlusModManager.Models
         public string Description { get; set; }
         public string Keybind { get; set; }
         public string DefaultValue { get; set; }
+        public string PerformanceCost 
+        { 
+            get => _performanceCost; 
+            set 
+            { 
+                if (_performanceCost == value) return;
+                _performanceCost = value; 
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(PerformanceCostVisibility));
+            } 
+        }
         public string Type { get; set; }
         public string Category { get; set; }
         public bool IsAdvanced { get; set; }
@@ -57,9 +70,22 @@ namespace UltraPlusModManager.Models
             get => _showDefaults; 
             set 
             { 
+                if (_showDefaults == value) return;
                 _showDefaults = value; 
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(DefaultValueVisibility));
+            } 
+        }
+        
+        public bool ShowPerformanceCost 
+        { 
+            get => _showPerformanceCost; 
+            set 
+            { 
+                if (_showPerformanceCost == value) return;
+                _showPerformanceCost = value; 
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(PerformanceCostVisibility));
             } 
         }
         
@@ -69,6 +95,9 @@ namespace UltraPlusModManager.Models
         
         public Visibility DefaultValueVisibility => 
             ShowDefaults && !string.IsNullOrEmpty(DefaultValue) ? Visibility.Visible : Visibility.Collapsed;
+        
+        public Visibility PerformanceCostVisibility => 
+            ShowPerformanceCost && !string.IsNullOrEmpty(PerformanceCost) && PerformanceCost != "none" ? Visibility.Visible : Visibility.Collapsed;
         
         public bool IsHighlighted
         {

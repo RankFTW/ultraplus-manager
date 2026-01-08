@@ -36,8 +36,7 @@ namespace UltraPlusModManager.Services
                 var requiresUltra = string.IsNullOrEmpty(modFilenamePrefix);
 
                 var gameVersions = manifest.files
-                    .Where(f => f.filename.Contains(searchPrefix, StringComparison.OrdinalIgnoreCase) && 
-                               (!requiresUltra || f.filename.Contains("Ultra", StringComparison.OrdinalIgnoreCase)) &&
+                    .Where(f => (requiresUltra ? f.filename.StartsWith(searchPrefix + " Ultra", StringComparison.OrdinalIgnoreCase) : f.filename.StartsWith(searchPrefix, StringComparison.OrdinalIgnoreCase)) &&
                                f.filename.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
                                (platform == "GamePass" ? f.filename.Contains("gamepass", StringComparison.OrdinalIgnoreCase) : !f.filename.Contains("gamepass", StringComparison.OrdinalIgnoreCase)))
                     .OrderByDescending(f => DateTime.Parse(f.updated, CultureInfo.InvariantCulture))
@@ -70,7 +69,7 @@ namespace UltraPlusModManager.Services
                 if (manifest?.files == null) return new List<ModVersion>();
 
                 IEnumerable<ModFileEntry> query = manifest.files
-                    .Where(f => f.filename.Contains(gameKey, StringComparison.OrdinalIgnoreCase) &&
+                    .Where(f => f.filename.StartsWith(gameKey + " ", StringComparison.OrdinalIgnoreCase) &&
                                f.filename.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
                                (string.IsNullOrEmpty(addonName) || f.filename.Contains(addonName, StringComparison.OrdinalIgnoreCase)))
                     .OrderByDescending(f => DateTime.Parse(f.updated, CultureInfo.InvariantCulture));

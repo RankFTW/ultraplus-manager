@@ -35,7 +35,9 @@ namespace UltraPlusModManager.ViewModels
         private Game _selectedGame;
         private bool _isLoading;
         private bool _showDefaults;
+        private bool _showPerformanceCost;
         private bool _showCategories;
+        private bool _showAdvancedSeparately;
         private bool _hideDescriptions;
         private bool _isAdvancedCollapsed = true;
         private bool _isAddonsCollapsed = true;
@@ -53,6 +55,26 @@ namespace UltraPlusModManager.ViewModels
             {
                 _showCategories = value;
                 OnPropertyChanged();
+                ForceLoadConfig();
+                
+                var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+                preferences.ShowCategories = value;
+                _dataService.SaveData("preferences.json", preferences);
+            }
+        }
+        
+        public bool ShowAdvancedSeparately
+        {
+            get => _showAdvancedSeparately;
+            set
+            {
+                _showAdvancedSeparately = value;
+                OnPropertyChanged();
+                ForceLoadConfig();
+                
+                var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+                preferences.ShowAdvancedSeparately = value;
+                _dataService.SaveData("preferences.json", preferences);
             }
         }
         
@@ -193,6 +215,27 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
+        public bool ShowPerformanceCost
+        {
+            get => _showPerformanceCost;
+            set
+            {
+                _showPerformanceCost = value;
+                OnPropertyChanged();
+                
+                // Update all settings
+                foreach (var setting in ConfigSettings)
+                {
+                    setting.ShowPerformanceCost = value;
+                }
+                
+                // Save preference
+                var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+                preferences.ShowPerformanceCost = value;
+                _dataService.SaveData("preferences.json", preferences);
+            }
+        }
+        
         public bool IsAdvancedCollapsed
         {
             get => _isAdvancedCollapsed;
@@ -228,6 +271,7 @@ namespace UltraPlusModManager.ViewModels
         public ICommand OverrideGamePathCommand { get; }
         public ICommand RemoveManualOverrideCommand { get; }
         public ICommand CaptureConfigScreenshotCommand { get; }
+        public ICommand ExportConfigTableCommand { get; }
         public ICommand ToggleAddonsCommand { get; }
         public ICommand InstallRayReconstructionCommand { get; }
         public ICommand SavePresetCommand { get; }
@@ -359,7 +403,9 @@ namespace UltraPlusModManager.ViewModels
             // Load saved preferences
             var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
             _showDefaults = preferences.ShowDefaults;
+            _showPerformanceCost = preferences.ShowPerformanceCost;
             _showCategories = preferences.ShowCategories;
+            _showAdvancedSeparately = preferences.ShowAdvancedSeparately;
             _hideDescriptions = preferences.HideDescriptions;
             AppFontSize = preferences.FontSize > 0 ? preferences.FontSize : 14;
             
@@ -384,6 +430,7 @@ namespace UltraPlusModManager.ViewModels
             OverrideGamePathCommand = new RelayCommand<Game>(async (game) => await OverrideGamePath(game));
             RemoveManualOverrideCommand = new RelayCommand<Game>(async (game) => await RemoveManualOverride(game));
             CaptureConfigScreenshotCommand = new RelayCommand<FrameworkElement>(async (element) => await CaptureConfigScreenshot(element));
+            ExportConfigTableCommand = new RelayCommand(async () => await ExportConfigTable());
             SavePresetCommand = new RelayCommand(async () => await SavePreset());
             DeletePresetCommand = new RelayCommand<string>(async (presetName) => await DeletePreset(presetName));
 
@@ -735,27 +782,44 @@ namespace UltraPlusModManager.ViewModels
                         Converters.IsAdvancedToVisibilityConverter.Reset();
                         
                         var settings = _configService.LoadConfig(configPath, SelectedGame);
-                        
-                        var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+                        var categories = new ConfigCategoryService().CategorizeSettings(settings);
+                        var categoryOrder = categories.Select((c, i) => new { c.Name, Index = i })
+                            .GroupBy(x => x.Name)
+                            .ToDictionary(g => g.Key, g => g.First().Index);
                         
                         string lastStandardCategory = null;
                         string lastAdvancedCategory = null;
+                        
+                        // Sort based on current UI state
+                        if (_showCategories)
+                        {
+                            settings = _showAdvancedSeparately
+                                ? settings.OrderBy(s => s.IsAdvanced).ThenBy(s => categoryOrder.GetValueOrDefault(s.Category, int.MaxValue)).ToList()
+                                : settings.OrderBy(s => categoryOrder.GetValueOrDefault(s.Category, int.MaxValue)).ToList();
+                        }
+                        else
+                        {
+                            settings = _showAdvancedSeparately
+                                ? settings.OrderBy(s => s.IsAdvanced).ThenBy(s => s.Key).ToList()
+                                : settings.OrderBy(s => s.Key).ToList();
+                        }
                         
                         foreach (var setting in settings)
                         {
                             setting.PropertyChanged += Setting_PropertyChanged;
                             setting.ShowDefaults = _showDefaults;
+                            setting.ShowPerformanceCost = _showPerformanceCost;
                             ConfigSettings.Add(setting);
                             
-                            if (preferences.ShowAdvancedSeparately && setting.IsAdvanced)
+                            if (_showAdvancedSeparately && setting.IsAdvanced)
                             {
-                                setting.ShowCategoryHeader = preferences.ShowCategories && setting.Category != lastAdvancedCategory;
+                                setting.ShowCategoryHeader = _showCategories && setting.Category != lastAdvancedCategory;
                                 if (setting.ShowCategoryHeader) lastAdvancedCategory = setting.Category;
                                 AdvancedSettings.Add(setting);
                             }
                             else
                             {
-                                setting.ShowCategoryHeader = preferences.ShowCategories && setting.Category != lastStandardCategory;
+                                setting.ShowCategoryHeader = _showCategories && setting.Category != lastStandardCategory;
                                 if (setting.ShowCategoryHeader) lastStandardCategory = setting.Category;
                                 StandardSettings.Add(setting);
                             }
@@ -811,7 +875,7 @@ namespace UltraPlusModManager.ViewModels
             AvailablePresets.Add("💾 Save Preset...");
             AvailablePresets.Add("📤 Share Current...");
             AvailablePresets.Add("📥 Import Code...");
-            var presets = _configService.GetAvailablePresets(configPath);
+            var presets = _configService.GetAvailablePresets(configPath, SelectedGame);
             var order = new[] { "low", "low_raytracing", "medium", "medium_raytracing", "high", "high_raytracing", "veryhigh", "veryhigh_raytracing", "epic", "epic_raytracing" };
             foreach (var preset in presets.OrderBy(p => p.StartsWith("uplus_", StringComparison.OrdinalIgnoreCase) ? -1 : Array.IndexOf(order, p.ToLower())))
             {
@@ -832,7 +896,7 @@ namespace UltraPlusModManager.ViewModels
                             setting.PropertyChanged -= Setting_PropertyChanged;
                         
                         var oldValues = ConfigSettings.ToDictionary(s => s.Key, s => s.Value);
-                        var success = _configService.ApplyPreset(configPath, presetName, ConfigSettings.ToList());
+                        var success = _configService.ApplyPreset(configPath, presetName, ConfigSettings.ToList(), SelectedGame);
                         
                         if (success)
                         {
@@ -841,7 +905,10 @@ namespace UltraPlusModManager.ViewModels
                             foreach (var setting in ConfigSettings)
                             {
                                 if (oldValues.TryGetValue(setting.Key, out var oldValue) && oldValue != setting.Value)
+                                {
                                     setting.IsHighlighted = true;
+                                    _configService.UpdatePerformanceCost(setting);
+                                }
                             }
                             
                             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
@@ -901,7 +968,7 @@ namespace UltraPlusModManager.ViewModels
             if (result == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(inputBox.Text))
             {
                 var presetName = inputBox.Text.Trim();
-                if (_configService.SavePreset(configPath, presetName))
+                if (_configService.SavePreset(configPath, presetName, SelectedGame))
                 {
                     LoadPresets(configPath);
                 }
@@ -926,7 +993,7 @@ namespace UltraPlusModManager.ViewModels
             var configPath = SelectedGame.GetConfigPath();
             if (configPath == null) return;
 
-            if (!_configService.IsCustomPreset(configPath, presetName))
+            if (!_configService.IsCustomPreset(configPath, presetName, SelectedGame))
             {
                 var dialog = new ContentDialog
                 {
@@ -951,7 +1018,7 @@ namespace UltraPlusModManager.ViewModels
             var result = await confirmDialog.ShowAsync();
             if (result == ContentDialogResult.Primary)
             {
-                if (_configService.DeletePreset(configPath, presetName))
+                if (_configService.DeletePreset(configPath, presetName, SelectedGame))
                 {
                     LoadPresets(configPath);
                 }
@@ -1056,6 +1123,10 @@ namespace UltraPlusModManager.ViewModels
             if (e.PropertyName == nameof(ConfigSetting.Value) && SelectedGame?.HasUltraPlus == true)
             {
                 var setting = sender as ConfigSetting;
+                
+                // Update performance cost when value changes
+                _configService.UpdatePerformanceCost(setting);
+                
                 if (setting?.Key == "EnableKeybinds")
                 {
                     if (setting.Value?.ToLower() == "on")
@@ -1076,26 +1147,16 @@ namespace UltraPlusModManager.ViewModels
         {
             if (SelectedGame?.HasUltraPlus == true)
             {
-                try
+                foreach (var setting in ConfigSettings)
+                    setting.PropertyChanged -= Setting_PropertyChanged;
+                
+                var success = await _modService.RestoreDefaults(SelectedGame);
+                if (success)
                 {
-                    // Unbind property change handlers before restoring
-                    foreach (var setting in ConfigSettings)
-                        setting.PropertyChanged -= Setting_PropertyChanged;
-                    
-                    var success = await _modService.RestoreDefaults(SelectedGame);
-                    if (success)
-                    {
-                        LoadConfig();
-                    }
-                    
-                    // Rebind property change handlers
-                    foreach (var setting in ConfigSettings)
-                        setting.PropertyChanged += Setting_PropertyChanged;
+                    ForceLoadConfig();
                 }
-                catch (Exception ex)
+                else
                 {
-                    System.Diagnostics.Debug.WriteLine($"RestoreDefaults error: {ex.Message}");
-                    // Ensure handlers are rebound even on error
                     foreach (var setting in ConfigSettings)
                         setting.PropertyChanged += Setting_PropertyChanged;
                 }
@@ -1763,6 +1824,77 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
+        private async Task ExportConfigTable()
+        {
+            if (SelectedGame?.HasUltraPlus != true || !ConfigSettings.Any()) return;
+            
+            try
+            {
+                var html = GenerateConfigHtmlTable();
+                var window = Views.ConfigTableWindow.GetOrCreate();
+                window.Title = $"{SelectedGame.DisplayName} - Configuration";
+                window.LoadHtml(html);
+                window.Activate();
+            }
+            catch (Exception ex)
+            {
+                var dialog = new ContentDialog
+                {
+                    Title = "WebView2 Not Available",
+                    Content = $"WebView2 Runtime is required for this feature. Please install it from:\nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703 : {ex.Message}",
+                    CloseButtonText = "OK",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                await dialog.ShowAsync();
+            }
+        }
+        
+        private string GenerateConfigHtmlTable()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("<!DOCTYPE html><html><head><style>");
+            sb.AppendLine("body { font-family: 'Segoe UI', sans-serif; margin: 20px; padding-bottom: 40px; background: #1e1e1e; color: #fff; }");
+            sb.AppendLine("h1 { color: #fff; margin-bottom: 10px; }");
+            sb.AppendLine("p { margin-bottom: 20px; line-height: 1.5; }");
+            sb.AppendLine("table { width: 100%; border-collapse: collapse; margin-top: 20px; margin-bottom: 40px; }");
+            sb.AppendLine("th { background: #8C55F4; color: white; padding: 12px; text-align: left; font-weight: 600; }");
+            sb.AppendLine("td { padding: 10px; border-bottom: 1px solid #333; }");
+            sb.AppendLine("tr:hover { background: #2a2a2a; }");
+            sb.AppendLine("</style></head><body>");
+            sb.AppendLine($"<h1>Performance Costs</h1>");
+            sb.AppendLine($"<p>This table is an estimate of the cost of settings, performance for each setting may vary per game. Each column represents the performance impact. If a setting is not present, it has a negligible impact.</p>");
+            sb.AppendLine("<table><thead><tr><th>Setting</th><th>Low</th><th>Medium</th><th>High</th><th>Very High</th></tr></thead><tbody>");
+            
+            var performanceCosts = _configService.GetPerformanceCosts();
+            
+            foreach (var setting in ConfigSettings.OrderBy(s => s.Key))
+            {
+                if (!performanceCosts.TryGetValue(setting.Key, out var costs)) continue;
+                
+                var low = new System.Collections.Generic.List<string>();
+                var medium = new System.Collections.Generic.List<string>();
+                var high = new System.Collections.Generic.List<string>();
+                var veryHigh = new System.Collections.Generic.List<string>();
+                
+                foreach (var kvp in costs)
+                {
+                    if (setting.Options == null || !setting.Options.Contains(kvp.Key)) continue;
+                    
+                    if (kvp.Value == "low") low.Add(kvp.Key);
+                    else if (kvp.Value == "medium") medium.Add(kvp.Key);
+                    else if (kvp.Value == "high") high.Add(kvp.Key);
+                    else if (kvp.Value == "very_high") veryHigh.Add(kvp.Key);
+                }
+                
+                if (low.Count + medium.Count + high.Count + veryHigh.Count == 0) continue;
+                
+                sb.AppendLine($"<tr><td>{setting.Key}</td><td>{string.Join(", ", low)}</td><td>{string.Join(", ", medium)}</td><td>{string.Join(", ", high)}</td><td>{string.Join(", ", veryHigh)}</td></tr>");
+            }
+            
+            sb.AppendLine("</tbody></table></body></html>");
+            return sb.ToString();
+        }
+        
 
         
         private async void LaunchGame()
@@ -2017,9 +2149,10 @@ namespace UltraPlusModManager.ViewModels
         {
             var stackPanel = new StackPanel { Spacing = 12 };
             
+            var currentVersion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
             var infoText = new TextBlock 
             { 
-                Text = $"Version {version.Version} is available ({version.InstallerSize / 1024 / 1024:F1} MB)",
+                Text = $"Version {version.Version} is available ({version.InstallerSize / 1024 / 1024:F1} MB)\nCurrent version: {currentVersion}",
                 TextWrapping = TextWrapping.Wrap
             };
             stackPanel.Children.Add(infoText);

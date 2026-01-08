@@ -51,22 +51,38 @@ def generate_table():
         games_data.append({
             "name": config.get("full_name", game_folder),
             "status": STATUS_MAP.get(status_key, "❌"),
-            "nexus": f"{STATUS_MAP.get(nexus_key, '❌')} [Link]({nexus_url})" if nexus_url else STATUS_MAP.get(nexus_key, "❌"),
-            "wiki": f"{STATUS_MAP.get(wiki_key, '❌')} [Link]({wiki_url})" if wiki_url else STATUS_MAP.get(wiki_key, "❌"),
+            "nexus": (STATUS_MAP.get(nexus_key, "❌"), nexus_url),
+            "wiki": (STATUS_MAP.get(wiki_key, "❌"), wiki_url),
             "notes": game_info.get("notes", "")
         })
     
-    # Generate markdown table
-    md = "| Game | Status | Nexus | Wiki | Notes |\n"
-    md += "|------|--------|-------|------|-------|\n"
+    # Generate HTML
+    html = "<!DOCTYPE html><html><head><style>\n"
+    html += "body { font-family: 'Segoe UI', sans-serif; margin: 20px; background: #1e1e1e; color: #fff; }\n"
+    html += "h1 { color: #fff; }\n"
+    html += "table { width: 100%; border-collapse: collapse; margin-top: 20px; }\n"
+    html += "th { background: #8C55F4; color: white; padding: 12px; text-align: left; font-weight: 600; }\n"
+    html += "td { padding: 10px; border-bottom: 1px solid #333; }\n"
+    html += "tr:hover { background: #2a2a2a; }\n"
+    html += "a { color: #8C55F4; text-decoration: none; }\n"
+    html += "a:hover { text-decoration: underline; }\n"
+    html += "</style></head><body>\n"
+    html += "<h1>Supported Games</h1>\n"
+    html += "<table><thead><tr><th>Game</th><th>Status</th><th>Nexus</th><th>Wiki</th><th>Notes</th></tr></thead><tbody>\n"
     
     for game in games_data:
-        md += f"| {game['name']} | {game['status']} | {game['nexus']} | {game['wiki']} | {game['notes']} |\n"
+        nexus_icon, nexus_url = game['nexus']
+        wiki_icon, wiki_url = game['wiki']
+        nexus_cell = f"<a href='{nexus_url}'>{nexus_icon}</a>" if nexus_url else nexus_icon
+        wiki_cell = f"<a href='{wiki_url}'>{wiki_icon}</a>" if wiki_url else wiki_icon
+        html += f"<tr><td>{game['name']}</td><td>{game['status']}</td><td>{nexus_cell}</td><td>{wiki_cell}</td><td>{game['notes']}</td></tr>\n"
     
-    with open("GAMES_TABLE.md", 'w', encoding='utf-8') as f:
-        f.write(md)
+    html += "</tbody></table></body></html>"
     
-    print(f"Generated table with {len(games_data)} games -> GAMES_TABLE.md")
+    with open("GAMES_TABLE.html", 'w', encoding='utf-8') as f:
+        f.write(html)
+    
+    print(f"Generated table with {len(games_data)} games -> GAMES_TABLE.html")
 
 if __name__ == "__main__":
     generate_table()

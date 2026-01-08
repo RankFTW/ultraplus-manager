@@ -14,7 +14,7 @@ namespace UltraPlusModManager.Services
         private readonly HttpClient _httpClient;
         private readonly string _s3BaseUrl = "https://d25cpafae92g0h.cloudfront.net/";
         private readonly string _gameDataUrl = "https://d25cpafae92g0h.cloudfront.net/gamedata.json";
-        private readonly string _gamesTableUrl = "https://d25cpafae92g0h.cloudfront.net/GAMES_TABLE.md";
+        private readonly string _gamesTableUrl = "https://d25cpafae92g0h.cloudfront.net/GAMES_TABLE.html";
         private readonly string _versionUrl = "https://d25cpafae92g0h.cloudfront.net/version.json";
         private readonly string _modsManifestFile = "mods_manifest.json";
         private readonly string _addonsManifestFile = "addons_manifest.json";
@@ -114,7 +114,7 @@ namespace UltraPlusModManager.Services
 
         public static string GetLocalGamesTablePath()
         {
-            return Path.Combine(PathService.GetDataPath(), "GAMES_TABLE.md");
+            return Path.Combine(PathService.GetDataPath(), "GAMES_TABLE.html");
         }
 
         private string GetLocalManifestPath(string manifestFile)

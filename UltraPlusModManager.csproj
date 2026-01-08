@@ -12,8 +12,8 @@
     <AssemblyName>UltraPlusManager</AssemblyName>
 	<ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\Icon\U_LOGO_3.ico</ApplicationIcon>
-    <AssemblyVersion>1.6.0.0</AssemblyVersion>
-    <FileVersion>1.6.0.0</FileVersion>
+    <AssemblyVersion>1.6.5.0</AssemblyVersion>
+    <FileVersion>1.6.5.0</FileVersion>
 	<EnableMsixTooling>true</EnableMsixTooling>
     <Platforms>x64</Platforms>
   </PropertyGroup>
@@ -21,6 +21,7 @@
     <PackageReference Include="CommunityToolkit.Labs.WinUI.Controls.MarkdownTextBlock" Version="0.1.251217-build.2433" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.*" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4948" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.*" />
     <PackageReference Include="System.Text.Json" Version="9.0.8" />
     <PackageReference Include="Microsoft.Win32.Registry" Version="5.0.0" />
     <PackageReference Include="System.Management" Version="8.0.0" />
@@ -29,6 +30,7 @@
   <PropertyGroup>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <CsWinRTIncludes>Windows.Management.Deployment</CsWinRTIncludes>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
   
   <ItemGroup>
@@ -49,5 +51,6 @@
     </Content>
     <EmbeddedResource Include="src/Data/UltraPlusSettings_UI.json" />
     <EmbeddedResource Include="src/Data/UltraPlusSettings_description_overrides.json" />
+    <EmbeddedResource Include="src/Data/UltraPlusSettings_performance.json" />
   </ItemGroup>
 </Project>

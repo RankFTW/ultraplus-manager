@@ -1,0 +1,573 @@
+{
+  "AutoApplyConfig": {
+    "off": "none",
+    "on": "none"
+  },
+  "BattleDisableFrameGeneration": {
+    "off": "none",
+    "on": "none"
+  },
+  "BattleUpscalingQuality": {
+    "balanced": "none",
+    "off": "none",
+    "performance": "none",
+    "quality": "none"
+  },
+  "BetterReflectionSDFs": {
+    "off": "none",
+    "on": "medium",
+    "game": "none"
+  },
+  "ChromaticAberration": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "ColorGrading": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "ContactShadows": {
+    "game": "low",
+    "off": "low",
+    "on": "medium"
+  },
+  "CustomAutoExposure": {
+    "game": "none",
+    "off": "none",
+    "off_darker": "none",
+    "off_medium_brightness": "none",
+    "on": "none",
+    "on_brighter": "none",
+    "on_medium_brightness": "none"
+  },
+  "CustomEyeAdaptation": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "CustomLocalExposure": {
+    "game": "none",
+    "high": "none",
+    "low": "none",
+    "standard": "none"
+  },
+  "DLAA": {
+    "game": "none",
+    "off": "none",
+    "on": "very_high"
+  },
+  "DLSSAutoExposure": {
+    "off": "none",
+    "on": "none"
+  },
+  "DLSSFrameGeneration": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "Denoiser": {
+    "game": "none",
+    "none": "none",
+    "rayreconstruction": "very_high",
+    "rayreconstruction_temporalgihigh": "very_high",
+    "temporal": "none",
+    "temporal_high": "none"
+  },
+  "DepthOfField": {
+    "game": "none",
+    "off": "none",
+    "on": "none",
+    "on_less_blurry": "none"
+  },
+  "DynamicLighting": {
+    "off": "none",
+    "on": "medium"
+  },
+  "DynamicSkylight": {
+    "off": "none",
+    "on": "none"
+  },
+  "EnableKeybinds": {
+    "off": "none",
+    "on": "none"
+  },
+  "EnableLumen": {
+    "game": "none",
+    "on": "very_high"
+  },
+  "EnableLumenGI": {
+    "game": "none",
+    "off": "none",
+    "on": "very_high"
+  },
+  "EnableLumenReflections": {
+    "game": "none",
+    "off": "none",
+    "on": "very_high"
+  },
+  "EnhancedRTMod": {
+    "game": "none",
+    "on": "none"
+  },
+  "ExtendedCloudQuality": {
+    "epic": "medium",
+    "game": "none"
+  },
+  "ExtendedDrawDistance": {
+    "epic": "very_high",
+    "game": "none",
+    "high": "high",
+    "insane": "very_high",
+    "low": "low",
+    "medium": "medium"
+  },
+  "ExtendedFogQuality": {
+    "vanilla": "none",
+    "insane": "very_high",
+    "epic": "high",
+    "game": "none",
+    "ultra": "high"
+  },
+  "ExtendedFoliageQuality": {
+    "epic": "high",
+    "extreme": "high",
+    "game": "none",
+    "high": "medium",
+    "ihatepopin": "very_high",
+    "keepdistant_epic": "high",
+    "keepdistant_extreme": "high",
+    "keepdistant_high": "medium",
+    "keepdistant_ihatepopin": "very_high"
+  },
+  "ExtendedShadowQuality": {
+    "off": "none",
+    "on": "high",
+    "epic": "high",
+    "game": "none",
+    "high": "medium",
+    "insane": "very_high",
+    "ultra": "high",
+    "veryhigh": "high"
+  },
+  "FGCutscenes": {
+    "off": "none",
+    "on": "none",
+    "on_spammy": "none"
+  },
+  "FakeRectangleLights": {
+    "off": "none",
+    "on": "none"
+  },
+  "FilmGrain": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "FixHairVRAM": {
+    "game": "none",
+    "off": "none",
+    "on": "low"
+  },
+  "FixRenoDLSSFG": {
+    "game": "none",
+    "on": "none"
+  },
+  "FlashLightShadows": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "Fog": {
+    "game": "none",
+    "off": "none",
+    "on": "none",
+    "on_with_lumen": "low"
+  },
+  "FogDOF": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "HDR": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "HardwareLumen": {
+    "epic": "very_high",
+    "game": "low",
+    "high": "high",
+    "lighting_mode0": "low",
+    "lighting_mode1": "high",
+    "lighting_mode2": "high",
+    "lighting_mode3": "very_high",
+    "low": "low",
+    "medium": "medium",
+    "off": "none"
+  },
+  "HighQualityTracing": {
+    "off": "none",
+    "on": "high",
+    "game": "none"
+  },
+  "LODBias": {
+    "off": "none",
+    "minuspoint5": "low",
+    "minus1": "medium",
+    "minus1point5": "high",
+    "minus2": "high",
+    "game": "none"
+  },
+  "LODDistanceScale": {
+    "vanilla": "none",
+    "medium": "low",
+    "high": "medium",
+    "ultra": "high",
+    "epic": "medium",
+    "game": "none",
+    "insane": "very_high",
+    "veryhigh": "high"
+  },
+  "LensFlare": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "LightDrawDistance": {
+    "x1_0": "low",
+    "x1_5": "medium",
+    "x2_0": "medium",
+    "x2_5": "high",
+    "x3_0": "high",
+    "game": "none"
+  },
+  "LightingAO": {
+    "ssao": "none",
+    "gtao": "none",
+    "lumen": "none",
+    "lumen_less_noise": "none"
+  },
+  "LightingMinimizeLeakage": {
+    "game": "none",
+    "on": "low"
+  },
+  "LightingMode": {
+    "standard": "none",
+    "advanced": "medium",
+    "game": "none",
+    "gtao": "none",
+    "rtao": "none",
+    "ssao": "none",
+    "ssgi": "none"
+  },
+  "LightingNoiseQuality": {
+    "epic": "high",
+    "game": "none",
+    "high": "low",
+    "insane": "high",
+    "standard": "low",
+    "veryhigh": "medium"
+  },
+  "LightingPreset": {
+    "darkmoor": "none",
+    "fairytale": "none",
+    "fantasy": "none",
+    "harys": "none",
+    "realism": "none",
+    "vanilla": "none",
+    "vanillatweaked": "none"
+  },
+  "LightingQuality": {
+    "performance": "none",
+    "standard": "none",
+    "high": "medium",
+    "epic": "high",
+    "insane": "very_high",
+    "insaneplus": "very_high",
+    "game": "none",
+    "veryhigh": "high"
+  },
+  "LightingResolution": {
+    "epic": "high",
+    "extreme": "very_high",
+    "high": "medium",
+    "insane": "very_high",
+    "low": "low",
+    "medium": "low",
+    "mediumhigh": "low",
+    "veryhigh": "medium"
+  },
+  "LightingUpdateSpeed": {
+    "default": "low",
+    "high": "low",
+    "epic": "medium",
+    "insane": "high"
+  },
+  "MegaLightsQuality": {
+    "epic": "high",
+    "game": "none"
+  },
+  "PPVSharpening": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "PostProcessingTonemapperPreset": {
+    "game": "none",
+    "morecontrast": "none",
+    "vanilla": "none"
+  },
+  "RTAllOfTheLights": {
+    "game": "none",
+    "off": "none",
+    "on": "medium"
+  },
+  "RTSamples": {
+    "game": "none",
+    "one": "none",
+    "three": "high",
+    "two": "medium"
+  },
+  "RTShadows": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "RTSkyLight": {
+    "off": "none",
+    "on": "high",
+    "game": "none"
+  },
+  "RTWater": {
+    "off": "none",
+    "on": "high",
+    "game": "none"
+  },
+  "RayReconstruction": {
+    "off": "none",
+    "on": "high",
+    "force_on": "high",
+    "game": "none"
+  },
+  "RayTracedAmbientOcclusion": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "RayTracedReflections": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "RayTracingCullingRadius": {
+    "epic": "high",
+    "game": "low",
+    "high": "medium",
+    "insane": "very_high",
+    "low": "low",
+    "medium": "medium"
+  },
+  "RaytracingMode": {
+    "detailed": "very_high",
+    "game": "none",
+    "off": "none",
+    "simple": "low"
+  },
+  "ReduceInputLatency": {
+    "game": "none",
+    "off": "none",
+    "on": "low"
+  },
+  "ReduceSettingsDuringBattle": {
+    "off": "none",
+    "on": "none",
+    "on_disable_rr": "none"
+  },
+  "ReflectionQuality": {
+    "vanilla": "none",
+    "high": "medium",
+    "ultra": "high",
+    "insane": "very_high",
+    "max": "very_high",
+    "epic": "high",
+    "game": "none",
+    "medium": "low",
+    "veryhigh": "high"
+  },
+  "ReflectionSmoothness": {
+    "game": "none",
+    "high": "none",
+    "medium": "none",
+    "physicallybased": "none",
+    "vanilla_highest": "none"
+  },
+  "Reflex": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "Render4K_FMVs": {
+    "off": "none",
+    "on": "none",
+    "on_ultrawide": "none"
+  },
+  "RetroEffect": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "RoughSpecularMode": {
+    "game": "none",
+    "one": "none",
+    "zero": "none"
+  },
+  "SSGI": {
+    "game": "none",
+    "off": "none",
+    "on": "medium"
+  },
+  "ScalabilityAntiAliasingQuality": {
+    "epic": "none",
+    "game": "none",
+    "high": "none",
+    "low": "none",
+    "medium": "none"
+  },
+  "ScalabilityEffectsQuality": {
+    "epic": "none",
+    "game": "none",
+    "high": "none",
+    "low": "none",
+    "medium": "none"
+  },
+  "ScalabilityFoliageQuality": {
+    "epic": "none",
+    "game": "none",
+    "high": "none",
+    "low": "none",
+    "medium": "none"
+  },
+  "ScalabilityPostProcessQuality": {
+    "epic": "none",
+    "game": "none",
+    "high": "none",
+    "low": "none",
+    "medium": "none"
+  },
+  "ScalabilityPreset": {
+    "epic": "none",
+    "game": "none",
+    "high": "none",
+    "low": "none",
+    "medium": "none"
+  },
+  "ScalabilityShadingQuality": {
+    "epic": "none",
+    "game": "none",
+    "high": "none",
+    "low": "none",
+    "medium": "none"
+  },
+  "ScalabilityShadowQuality": {
+    "epic": "high",
+    "game": "low",
+    "high": "medium",
+    "low": "low",
+    "medium": "medium"
+  },
+  "ScalabilityTextureQuality": {
+    "epic": "none",
+    "game": "none",
+    "high": "none",
+    "low": "none",
+    "medium": "none"
+  },
+  "ScalabilityViewDistanceQuality": {
+    "epic": "none",
+    "game": "none",
+    "high": "none",
+    "low": "none",
+    "medium": "none"
+  },
+  "ScreenSpaceGI": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "ScreenSpaceReflections": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "ScreenTraces": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "SharpeningFilter": {
+    "half": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "SkinAndLightEnhancements": {
+    "off": "none",
+    "on": "none"
+  },
+  "TAAGen5": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "TemporalAAQuality": {
+    "epic": "medium",
+    "game": "none",
+    "high": "low",
+    "insane": "high"
+  },
+  "TuneContactShadows": {
+    "game": "none",
+    "on": "none"
+  },
+  "TuneFog": {
+    "game": "none",
+    "on": "none"
+  },
+  "TuneFoliageWind": {
+    "game": "none",
+    "on": "none"
+  },
+  "TuneLightSources": {
+    "game": "none",
+    "on": "none"
+  },
+  "VSync": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "ViewDistanceScale": {
+    "one": "none",
+    "two": "low",
+    "three": "medium",
+    "four": "medium",
+    "game": "none"
+  },
+  "Vignette": {
+    "game": "none",
+    "off": "none",
+    "on": "none"
+  },
+  "VirtualShadows": {
+    "off": "none",
+    "on": "medium",
+    "game": "none"
+  },
+  "VolumetricFog": {
+    "game": "none",
+    "off": "none",
+    "on": "none",
+    "on_disable_emissive": "none"
+  }
+}

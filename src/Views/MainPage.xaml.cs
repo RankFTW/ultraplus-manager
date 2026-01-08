@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml.Controls;
 using UltraPlusModManager.ViewModels;
 using UltraPlusModManager.Models;
 using System;
+using System.IO;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace UltraPlusModManager.Views
@@ -452,39 +453,25 @@ namespace UltraPlusModManager.Views
                 await errorDialog.ShowAsync();
                 return;
             }
-
-            var markdown = await System.IO.File.ReadAllTextAsync(tablePath);
             
-            var config = new CommunityToolkit.WinUI.Controls.MarkdownConfig
-            {
-                Themes = new CommunityToolkit.WinUI.Controls.MarkdownThemes
-                {
-                    TableHeadingBackground = new Microsoft.UI.Xaml.Media.SolidColorBrush(
-                        Microsoft.UI.ColorHelper.FromArgb(255, 50, 120, 200)
-                    ),
-                    TableCellPadding = new Microsoft.UI.Xaml.Thickness(6, 4, 6, 4)
-                }
-            };
+            var html = await System.IO.File.ReadAllTextAsync(tablePath);
             
-            var markdownBlock = new CommunityToolkit.WinUI.Controls.MarkdownTextBlock
-            {
-                Text = markdown,
-                UsePipeTables = true,
-                Config = config
-            };
+            var dataFolder = Path.Combine(Path.GetTempPath(), "UltraPlusWebView2");
+            var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateWithOptionsAsync(null, dataFolder, new Microsoft.Web.WebView2.Core.CoreWebView2EnvironmentOptions());
+            var webView = new Microsoft.UI.Xaml.Controls.WebView2 { Width = 1100, Height = 800 };
+            await webView.EnsureCoreWebView2Async(env);
+            webView.NavigateToString(html);
 
-            var scrollViewer = new ScrollViewer { MaxHeight = 800, Content = markdownBlock };
-
-            var statusDialog = new ContentDialog
+            var dialog = new ContentDialog
             {
-                Title = "Game Support Status",
-                Content = scrollViewer,
+                Title = $"U+ Status",
+                Content = webView,
                 CloseButtonText = "Close",
-                XamlRoot = this.XamlRoot
+                XamlRoot = App.MainWindow.Content.XamlRoot
             };
-            statusDialog.Resources["ContentDialogMaxWidth"] = 1200.0;
-            statusDialog.Resources["ContentDialogMaxHeight"] = 900.0;
-            await statusDialog.ShowAsync();
+            dialog.Resources["ContentDialogMaxWidth"] = 1200.0;
+            dialog.Resources["ContentDialogMaxHeight"] = 900.0;
+            await dialog.ShowAsync();
         }
     }
 }

@@ -22,7 +22,7 @@ namespace UltraPlusModManager.Services
                 var stackPanel = new Microsoft.UI.Xaml.Controls.StackPanel();
                 var checkBox = new Microsoft.UI.Xaml.Controls.CheckBox()
                 {
-                    Content = "I manage my own UE4SS, only install U+ files",
+                    Content = "I manage my own UE4SS, only install U+ files. Do not select this if you don't know what UE4SS is.",
                     Margin = new Microsoft.UI.Xaml.Thickness(0, 10, 0, 0)
                 };
                 stackPanel.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock() { Text = "Choose installation method:" });
