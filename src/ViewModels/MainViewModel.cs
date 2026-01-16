@@ -416,7 +416,7 @@ namespace UltraPlusModManager.ViewModels
 
 
             RefreshGamesCommand = new RelayCommand(() => RefreshGames());
-            InstallModCommand = new RelayCommand(async () => await InstallMod());
+            InstallModCommand = new RelayCommand(() => InstallMod());
             UpdateModCommand = new RelayCommand(async () => await UpdateMod());
             UninstallModCommand = new RelayCommand(async () => await UninstallMod());
             OpenConfigCommand = new RelayCommand(() => OpenConfig());
@@ -601,7 +601,7 @@ namespace UltraPlusModManager.ViewModels
             }
         }
 
-        private async Task InstallMod()
+        private async void InstallMod()
         {
             if (SelectedGame == null) return;
             

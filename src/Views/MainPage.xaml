@@ -290,8 +290,13 @@
                                 </Grid>
                 
                                 <!-- Action Buttons -->
-                                <StackPanel Orientation="Horizontal" Margin="0,15,0,0" HorizontalAlignment="Right">
-                                    <Button Content="📁" VerticalAlignment="Center" Margin="0,0,8,0" Padding="0" MinWidth="36" MinHeight="32" >
+                                <ItemsControl Margin="0,15,0,0">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <ctk:WrapPanel HorizontalAlignment="Right"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <Button Content="📁" VerticalAlignment="Center" Margin="0,0,8,4" Padding="0" MinWidth="36" MinHeight="32" >
                                         <Button.Flyout>
                                             <MenuFlyout>
                                                 <MenuFlyoutItem Text="Open Game Folder" Click="OpenGameFolder_Click"/>
@@ -303,33 +308,28 @@
                                         </Button.Flyout>
                                     </Button>
                                     <Button Content="📊 Performance" Command="{Binding ExportConfigTableCommand}" 
-                                            MinHeight="32" MinWidth="36" Margin="0,0,8,0" Padding="16,4"
+                                            MinHeight="32" MinWidth="36" Margin="0,0,8,4" Padding="16,4"
                                             Visibility="{Binding SelectedGame.HasUltraPlusUE4SS, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                     <Button Content="📋 Changelog" Command="{Binding ViewChangelogCommand}" 
-                                            MinHeight="32" Margin="0,0,8,0" Padding="16,4"
+                                            MinHeight="32" Margin="0,0,8,4" Padding="16,4"
                                             Visibility="{Binding CanUpdate}"/>
-                                    
                                     <Button Content="Install Ray Reconstruction" Command="{Binding InstallRayReconstructionCommand}" 
-                                            MinHeight="32" Margin="0,0,8,0" Padding="16,4"
+                                            MinHeight="32" Margin="0,0,8,4" Padding="16,4"
                                             Visibility="{Binding ShowRayReconstructionButton}"/>
-                                    
                                     <Button Content="▶ Launch" Command="{Binding LaunchGameCommand}" 
-                                            MinHeight="32" Margin="0,0,8,0" Padding="16,4"/>
-                                    
+                                            MinHeight="32" Margin="0,0,8,4" Padding="16,4"/>
                                     <Button Content="Install Ultra+" Command="{Binding InstallModCommand}" 
-                                            MinHeight="32" Margin="0,0,8,0" Padding="16,4"
+                                            MinHeight="32" Margin="0,0,8,4" Padding="16,4"
                                             Background="{StaticResource AccentBrushPurple}"
                                             Visibility="{Binding CanInstall}"/>
-                                    
                                     <Button Content="Update" Command="{Binding UpdateModCommand}" 
-                                            MinHeight="32" Margin="0,0,8,0" Padding="16,4"
+                                            MinHeight="32" Margin="0,0,8,4" Padding="16,4"
                                             Background="{Binding SelectedGame.ShowAvailableVersion, Converter={StaticResource BoolToBrushConverter}}"
                                             Visibility="{Binding CanUpdate}"/>
-                                    
                                     <Button Content="Uninstall" Command="{Binding UninstallModCommand}" 
-                                            MinHeight="32" Padding="16,4"
+                                            MinHeight="32" Margin="0,0,0,4" Padding="16,4"
                                             Visibility="{Binding CanUpdate}"/>
-                                </StackPanel>
+                                </ItemsControl>
                             </StackPanel>
                         </Border>
                         
@@ -405,12 +405,17 @@
                                 Visibility="{Binding ShowConfig}">
                             <StackPanel>
                                 <Grid Margin="0,0,0,15" SizeChanged="ConfigToolbar_SizeChanged">
-                                    <TextBlock x:Name="ConfigTitle" Text="Ultra+ Configuration" FontSize="{StaticResource SubtitleTextBlockFontSize}" FontWeight="Bold"/>
-                                    <StackPanel x:Name="ConfigButtons" Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <TextBlock x:Name="ConfigTitle" Text="Ultra+ Configuration" FontSize="{StaticResource SubtitleTextBlockFontSize}" FontWeight="Bold" VerticalAlignment="Top"/>
+                                    <ItemsControl x:Name="ConfigButtons" HorizontalAlignment="Right">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <ctk:WrapPanel HorizontalAlignment="Right"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
                                         <Button Content="Configure Keybinds" Click="ConfigureKeybinds_Click" 
-                                                MinHeight="32" Margin="0,0,8,0" Padding="12,4"
+                                                MinHeight="32" Margin="0,0,8,4" Padding="12,4"
                                                 Visibility="{Binding ShowKeybindsButton}"/>
-                                        <Button Content="Show..." MinHeight="32" Margin="0,0,8,0" Padding="12,4">
+                                        <Button Content="Show..." MinHeight="32" Margin="0,0,8,4" Padding="12,4">
                                             <Button.Flyout>
                                                 <MenuFlyout>
                                                     <ToggleMenuFlyoutItem Text="Show Defaults" IsChecked="{Binding ShowDefaults, Mode=TwoWay}"/>
@@ -421,7 +426,7 @@
                                             </Button.Flyout>
                                         </Button>
                                         <ComboBox x:Name="PresetComboBox" PlaceholderText="Presets" 
-                                                  MinHeight="32" Margin="0,0,8,0"
+                                                  MinHeight="32" Margin="0,0,8,4"
                                                   SelectionChanged="PresetComboBox_SelectionChanged">
                                             <ComboBox.ItemTemplate>
                                                 <DataTemplate>
@@ -448,10 +453,10 @@
                                         <Button Content="📷" Command="{Binding CaptureConfigScreenshotCommand}" 
                                                 CommandParameter="{Binding ElementName=ConfigSection}"
                                                 VerticalAlignment="Center"
-                                                MinHeight="32" MinWidth="36" Margin="0,0,8,0" FontSize="{ThemeResource LargeFontSize}" Padding="0"/>
+                                                MinHeight="32" MinWidth="36" Margin="0,0,8,4" FontSize="{ThemeResource LargeFontSize}" Padding="0"/>
                                         <Button Content="Restore Defaults" Command="{Binding RestoreDefaultsCommand}" 
-                                                MinHeight="32" Padding="12,4"/>
-                                    </StackPanel>
+                                                MinHeight="32" Margin="0,0,0,4" Padding="12,4"/>
+                                    </ItemsControl>
                                 </Grid>
                                 
                                 <!-- Standard Settings -->

@@ -16,9 +16,12 @@ namespace UltraPlusModManager.Services
 
         public async Task<bool> InstallMod(Game game)
         {
+            Windows.Storage.StorageFile file = null;
+            bool skipUE4SS = false;
+            bool downloadFromS3 = false;
+            
             if (game.Config?.install_root_only != true)
             {
-                // Show install options dialog with UE4SS checkbox
                 var stackPanel = new Microsoft.UI.Xaml.Controls.StackPanel();
                 var checkBox = new Microsoft.UI.Xaml.Controls.CheckBox()
                 {
@@ -41,20 +44,22 @@ namespace UltraPlusModManager.Services
                 var result = await optionsDialog.ShowAsync();
                 if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.None) return false;
                 
-                _skipUE4SS = checkBox.IsChecked == true;
+                skipUE4SS = checkBox.IsChecked == true;
+                downloadFromS3 = result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary;
                 
-                if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+                if (!downloadFromS3)
                 {
-                    return await InstallFromS3(game);
-                }
-                else
-                {
-                    return await InstallFromFile(game);
+                    var picker = new Windows.Storage.Pickers.FileOpenPicker();
+                    picker.FileTypeFilter.Add(".zip");
+                    picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Downloads;
+                    var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
+                    WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+                    file = await picker.PickSingleFileAsync();
+                    if (file == null) return false;
                 }
             }
             else
             {
-                // Root-only games: simple dialog
                 var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                 {
                     Title = "Install Ultra+ Mod",
@@ -68,15 +73,28 @@ namespace UltraPlusModManager.Services
                 var result = await dialog.ShowAsync();
                 if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.None) return false;
                 
-                if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+                downloadFromS3 = result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary;
+                
+                if (!downloadFromS3)
                 {
-                    return await InstallFromS3(game);
-                }
-                else
-                {
-                    return await InstallFromFile(game);
+                    var picker = new Windows.Storage.Pickers.FileOpenPicker();
+                    picker.FileTypeFilter.Add(".zip");
+                    picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Downloads;
+                    var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
+                    WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+                    file = await picker.PickSingleFileAsync();
+                    if (file == null) return false;
                 }
             }
+            
+            _skipUE4SS = skipUE4SS;
+            
+            if (downloadFromS3)
+            {
+                return await InstallFromS3(game);
+            }
+            
+            return await InstallFromFileWithPicker(game, file);
         }
         
         public async Task<bool> InstallRayReconstructionDll(Game game)
@@ -148,95 +166,91 @@ namespace UltraPlusModManager.Services
             }
         }
         
-        public async Task<bool> InstallFromFile(Game game)
+        public async Task<bool> InstallFromFileWithPicker(Game game, Windows.Storage.StorageFile file)
         {
-            var tcs = new TaskCompletionSource<Windows.Storage.StorageFile>();
-            
-            App.MainWindow.DispatcherQueue.TryEnqueue(async () =>
+            try
             {
-                try
-                {
-                    var picker = new Windows.Storage.Pickers.FileOpenPicker();
-                    picker.FileTypeFilter.Add(".zip");
-                    picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Downloads;
-                    
-                    var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
-                    WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
-
-                    var file = await picker.PickSingleFileAsync();
-                    tcs.SetResult(file);
-                }
-                catch (Exception ex)
-                {
-                    tcs.SetException(ex);
-                }
-            });
-            
-            var file = await tcs.Task;
-            if (file == null) return false;
-            
-            System.Diagnostics.Debug.WriteLine($"File picked: {file.Name}");
-            
-            if (!string.IsNullOrEmpty(game.Config?.mod_filename_prefix))
-            {
-                var hasPrefix = file.Name.Contains(game.Config.mod_filename_prefix, StringComparison.OrdinalIgnoreCase);
+                if (file == null) return false;
                 
-                if (!hasPrefix)
+                System.Diagnostics.Debug.WriteLine($"File picked: {file.Name}");
+                
+                if (!string.IsNullOrEmpty(game.Config?.mod_filename_prefix))
                 {
-                    var requiredText = $"'{game.Config.mod_filename_prefix}'";
+                    var hasPrefix = file.Name.Contains(game.Config.mod_filename_prefix, StringComparison.OrdinalIgnoreCase);
                     
+                    if (!hasPrefix)
+                    {
+                        var requiredText = $"'{game.Config.mod_filename_prefix}'";
+                        
+                        var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                        {
+                            Title = "Invalid Mod File",
+                            Content = $"Selected file must contain {requiredText} in the filename.",
+                            CloseButtonText = "OK",
+                            XamlRoot = App.MainWindow.Content.XamlRoot
+                        };
+                        await dialog.ShowAsync();
+                        return false;
+                    }
+                }
+                else
+                {
+                    var hasGameName = file.Name.Contains(game.Name, StringComparison.OrdinalIgnoreCase);
+                    var hasUltra = file.Name.Contains("Ultra", StringComparison.OrdinalIgnoreCase);
+                    var hasGamePass = file.Name.Contains("gamepass", StringComparison.OrdinalIgnoreCase);
+                    
+                    if (!hasGameName || !hasUltra || (game.Platform == "GamePass" && !hasGamePass))
+                    {
+                        var requiredText = game.Platform == "GamePass" 
+                            ? $"'{game.Name}', 'Ultra', and 'gamepass'"
+                            : $"'{game.Name}' and 'Ultra'";
+                        
+                        var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                        {
+                            Title = "Invalid Mod File",
+                            Content = $"Selected file must contain {requiredText} in the filename.",
+                            CloseButtonText = "OK",
+                            XamlRoot = App.MainWindow.Content.XamlRoot
+                        };
+                        await dialog.ShowAsync();
+                        return false;
+                    }
+                }
+                
+                System.Diagnostics.Debug.WriteLine("Reading file buffer...");
+                var buffer = await Windows.Storage.FileIO.ReadBufferAsync(file);
+                System.Diagnostics.Debug.WriteLine($"Buffer size: {buffer.Length}");
+                
+                var zipData = await Task.Run(() => {
+                    var data = new byte[buffer.Length];
+                    using (var dataReader = Windows.Storage.Streams.DataReader.FromBuffer(buffer))
+                    {
+                        dataReader.ReadBytes(data);
+                    }
+                    return data;
+                });
+                
+                System.Diagnostics.Debug.WriteLine("Calling InstallModFromData...");
+                
+                var version = ExtractVersionFromFilename(file.Name);
+                return await InstallModFromData(game, zipData, version);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"InstallFromFile error: {ex.Message}\n{ex.StackTrace}");
+                App.MainWindow.DispatcherQueue.TryEnqueue(async () =>
+                {
                     var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                     {
-                        Title = "Invalid Mod File",
-                        Content = $"Selected file must contain {requiredText} in the filename.",
+                        Title = "File Installation Failed",
+                        Content = ex.Message,
                         CloseButtonText = "OK",
                         XamlRoot = App.MainWindow.Content.XamlRoot
                     };
                     await dialog.ShowAsync();
-                    return false;
-                }
+                });
+                return false;
             }
-            else
-            {
-                var hasGameName = file.Name.Contains(game.Name, StringComparison.OrdinalIgnoreCase);
-                var hasUltra = file.Name.Contains("Ultra", StringComparison.OrdinalIgnoreCase);
-                var hasGamePass = file.Name.Contains("gamepass", StringComparison.OrdinalIgnoreCase);
-                
-                if (!hasGameName || !hasUltra || (game.Platform == "GamePass" && !hasGamePass))
-                {
-                    var requiredText = game.Platform == "GamePass" 
-                        ? $"'{game.Name}', 'Ultra', and 'gamepass'"
-                        : $"'{game.Name}' and 'Ultra'";
-                    
-                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
-                    {
-                        Title = "Invalid Mod File",
-                        Content = $"Selected file must contain {requiredText} in the filename.",
-                        CloseButtonText = "OK",
-                        XamlRoot = App.MainWindow.Content.XamlRoot
-                    };
-                    await dialog.ShowAsync();
-                    return false;
-                }
-            }
-            
-            System.Diagnostics.Debug.WriteLine("Reading file buffer...");
-            var buffer = await Windows.Storage.FileIO.ReadBufferAsync(file);
-            System.Diagnostics.Debug.WriteLine($"Buffer size: {buffer.Length}");
-            
-            var zipData = await Task.Run(() => {
-                var data = new byte[buffer.Length];
-                using (var dataReader = Windows.Storage.Streams.DataReader.FromBuffer(buffer))
-                {
-                    dataReader.ReadBytes(data);
-                }
-                return data;
-            });
-            
-            System.Diagnostics.Debug.WriteLine("Calling InstallModFromData...");
-            
-            var version = ExtractVersionFromFilename(file.Name);
-            return await InstallModFromData(game, zipData, version);
         }
         
         private async Task<bool> InstallModFromData(Game game, byte[] zipData, string version)
@@ -301,15 +315,18 @@ namespace UltraPlusModManager.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"InstallModFromData error: {ex.Message}");
-                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                System.Diagnostics.Debug.WriteLine($"InstallModFromData error: {ex.Message}\n{ex.StackTrace}");
+                App.MainWindow.DispatcherQueue.TryEnqueue(async () =>
                 {
-                    Title = "Installation Failed",
-                    Content = ex.Message,
-                    CloseButtonText = "OK",
-                    XamlRoot = App.MainWindow.Content.XamlRoot
-                };
-                await dialog.ShowAsync();
+                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                    {
+                        Title = "Installation Failed",
+                        Content = ex.Message,
+                        CloseButtonText = "OK",
+                        XamlRoot = App.MainWindow.Content.XamlRoot
+                    };
+                    await dialog.ShowAsync();
+                });
                 return false;
             }
         }
@@ -562,9 +579,11 @@ namespace UltraPlusModManager.Services
             var files = new Dictionary<string, byte[]>();
             try
             {
+                System.Diagnostics.Debug.WriteLine($"Extracting ZIP, size: {zipData.Length} bytes");
                 using var stream = new MemoryStream(zipData);
-                using var archive = new System.IO.Compression.ZipArchive(stream);
+                using var archive = new System.IO.Compression.ZipArchive(stream, ZipArchiveMode.Read);
                 
+                System.Diagnostics.Debug.WriteLine($"ZIP entries count: {archive.Entries.Count}");
                 if (archive.Entries.Count == 0)
                 {
                     throw new Exception("The ZIP file appears to be empty or corrupted.");
@@ -574,6 +593,7 @@ namespace UltraPlusModManager.Services
                 {
                     try
                     {
+                        System.Diagnostics.Debug.WriteLine($"Extracting: {entry.FullName} ({entry.Length} bytes)");
                         using var entryStream = entry.Open();
                         using var ms = new MemoryStream();
                         entryStream.CopyTo(ms);
@@ -581,12 +601,15 @@ namespace UltraPlusModManager.Services
                     }
                     catch (Exception ex)
                     {
+                        System.Diagnostics.Debug.WriteLine($"Failed to extract {entry.FullName}: {ex.Message}");
                         throw new Exception($"Failed to extract '{entry.FullName}' from ZIP: {ex.Message}");
                     }
                 }
+                System.Diagnostics.Debug.WriteLine($"Successfully extracted {files.Count} files");
             }
             catch (Exception ex) when (!(ex.Message.Contains("Failed to extract") || ex.Message.Contains("ZIP file appears")))
             {
+                System.Diagnostics.Debug.WriteLine($"ZIP extraction failed: {ex.Message}");
                 throw new Exception($"Invalid or corrupted ZIP file: {ex.Message}");
             }
             
@@ -740,7 +763,9 @@ namespace UltraPlusModManager.Services
             var installedFiles = new List<string>();
             try
             {
+                System.Diagnostics.Debug.WriteLine($"Installing addon from {fileName}...");
                 var addonFiles = ExtractZipFiles(zipData);
+                System.Diagnostics.Debug.WriteLine($"Extracted {addonFiles.Count} addon files");
                 
                 // Check if ZIP contains PAK/UCAS/UTOC files (skip for install_root_only games)
                 var modFiles = addonFiles.Where(f => 
@@ -804,6 +829,7 @@ namespace UltraPlusModManager.Services
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Debug.WriteLine($"Addon install error: {ex.Message}\n{ex.StackTrace}");
                 // Clean up any partially installed files
                 foreach (var filePath in installedFiles)
                 {
@@ -817,14 +843,17 @@ namespace UltraPlusModManager.Services
                     catch { }
                 }
                 
-                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                App.MainWindow.DispatcherQueue.TryEnqueue(async () =>
                 {
-                    Title = "Add-on Installation Failed",
-                    Content = ex.Message,
-                    CloseButtonText = "OK",
-                    XamlRoot = App.MainWindow.Content.XamlRoot
-                };
-                await dialog.ShowAsync();
+                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                    {
+                        Title = "Add-on Installation Failed",
+                        Content = ex.Message,
+                        CloseButtonText = "OK",
+                        XamlRoot = App.MainWindow.Content.XamlRoot
+                    };
+                    await dialog.ShowAsync();
+                });
                 return false;
             }
         }
