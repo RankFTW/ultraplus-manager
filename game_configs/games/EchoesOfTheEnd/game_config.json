@@ -1,7 +1,7 @@
 {
   "name": "EchoesOfTheEnd",
   "full_name": "Echoes of the End",
-  "version": "0.1.4",
+  "version": "1.1.1",
   "ue_game_path": "TheDarken",
   "nexus_url": "",
   "flags": {
@@ -11,6 +11,7 @@
     "no_pak": false,
     "without_ue4ss": false
   },
+  "extensions_v2": true,
   "custom_repak": null,
   "ue4ss_version": null,
   "wiki_url": "https://theultraplace.com/games/echoesoftheend"

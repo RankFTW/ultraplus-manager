@@ -1,7 +1,7 @@
 {
   "name": "RobocopUnfinishedBusiness",
   "full_name": "RoboCop: Rogue City - Unfinished Business",
-  "version": "0.1.1",
+  "version": "1.0.0",
   "ue_game_path": "Game",
   "nexus_url": "https://www.nexusmods.com/robocoproguecity/mods/2",
   "flags": {
@@ -10,6 +10,7 @@
     "no_ue4ss": false,
     "no_pak": false
   },
+  "extensions_v2": true,
   "custom_repak": null,
   "ue4ss_version": "",
   "wiki_url": "https://theultraplace.com/games/robocopunfinishedbusiness"

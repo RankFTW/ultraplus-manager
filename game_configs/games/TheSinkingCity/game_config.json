@@ -1,7 +1,7 @@
 {
   "name": "TheSinkingCity",
   "full_name": "The Sinking City",
-  "version": "1.0.0_beta3",
+  "version": "1.0.0",
   "ue_game_path": "The Sinking City Remastered\\TSCGame",
   "nexus_url": "",
   "flags": {

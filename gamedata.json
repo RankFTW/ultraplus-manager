@@ -213,6 +213,11 @@
           "Name": "RenoDXBattleDelayFix",
           "FileName": "RenoDXBattleDelayFix",
           "Description": ""
+        },
+        {
+          "Name": "VersosDraftsDrawDistance",
+          "FileName": "VersosDraftsDrawDistance",
+          "Description": ""
         }
       ],
       "launch_options": "",
@@ -560,7 +565,18 @@
       "install_root_only": false,
       "mod_filename_prefix": "",
       "note": "",
-      "addons": [],
+      "addons": [
+        {
+          "Name": "EnableRT",
+          "FileName": "EnableRT",
+          "Description": ""
+        },
+        {
+          "Name": "TAASamples",
+          "FileName": "TAASamples",
+          "Description": ""
+        }
+      ],
       "launch_options": "",
       "exe_path": "P3R/Binaries/Win64/P3R.exe",
       "install_folder": "P3R"
@@ -702,7 +718,18 @@
       "install_root_only": false,
       "mod_filename_prefix": "",
       "note": "",
-      "addons": [],
+      "addons": [
+        {
+          "Name": "MoreShadows",
+          "FileName": "MoreShadows",
+          "Description": ""
+        },
+        {
+          "Name": "NoFakeLights",
+          "FileName": "NoFakeLights",
+          "Description": ""
+        }
+      ],
       "launch_options": "",
       "exe_path": "SHf/Binaries/Win64/SHf-Win64-Shipping.exe",
       "install_folder": "SILENT HILL f",
@@ -765,6 +792,24 @@
       "exe_path": "Stalker2/Binaries/Win64/Stalker2-Win64-Shipping.exe",
       "install_folder": "S.T.A.L.K.E.R. 2 Heart of Chornobyl",
       "dlss_dll_path": "Engine/Plugins/Marketplace/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "StarRupture": {
+      "game_name": "StarRupture",
+      "full_name": "StarRupture",
+      "ue_game_path": "StarRupture",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/starrupture",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefix": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "exe_path": "StarRupture/Binaries/Win64/StarRuptureGameSteam-Win64-Shipping.exe",
+      "install_folder": "StarRupture",
+      "dlss_dll_path": "StarRupture/Plugins/NVidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "StellarBlade": {
       "game_name": "StellarBlade",
@@ -884,7 +929,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefix": "",
-      "note": "Not currently working due to UE 5.7 engine upgrade",
+      "note": "Must used delayed injection UE4SS available at [UE4SS](https://www.nexusmods.com/thelastcaretaker/mods/4)",
       "addons": [],
       "launch_options": "",
       "exe_path": "Voyage/Binaries/Win64/VoyageSteam-Win64-Shipping.exe",
@@ -1279,6 +1324,9 @@
       "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
       "S.T.A.L.K.E.R.2:HeartofChornobyl",
       "Stalker2"
+    ],
+    "StarRupture": [
+      "StarRupture"
     ],
     "StellarBlade": [
       "StellarBlade"

@@ -1,0 +1,5 @@
+{
+  "game_install_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\StarRupture",
+  "executable_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\StarRupture\\StarRupture\\Binaries\\Win64\\StarRuptureGameSteam-Win64-Shipping.exe",
+  "dlss_dll_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\StarRupture\\StarRupture\\Plugins\\NVidia\\DLSS\\Binaries\\ThirdParty\\Win64\\nvngx_dlss.dll"
+}

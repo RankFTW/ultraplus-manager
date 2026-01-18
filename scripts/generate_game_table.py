@@ -1,20 +1,7 @@
 import os
 import json
 import sys
-
-GAME_WHITELIST = [
-    "Avowed", "Bloodlines2", "Borderlands4", "CallistoProtocol", "CronosTheNewDawn",
-    "Cyberpunk2077", "EchoesOfTheEnd", "EternalStrands", "Expedition33", "Everspace2",
-    "FallenOrder", "ForeverSkies", "Ghostrunner2", "Grounded2", "HellIsUs",
-    "Hogwarts", "ImmortalsOfAveum", "LiesOfP", "LordsOfTheFallen", "LostSoulAside",
-    "MafiaTheOldCountry", "MetalEden", "MetalGearSolidDelta", "NinjaGaiden2", "Oblivion",
-    "OfAshAndSteel", "Persona3Reload", "ProjectSilverfish", "Remnant2", "Returnal",
-    "Robocop", "RobocopUnfinishedBusiness", "Runescape", "SilentHill2", "SilentHillF",
-    "SpeciesUnknown", "SquirrelWithAGun", "Stalker2", "StellarBlade", "StillWakesTheDeep",
-    "Survivor", "SwordOfTheSea", "TheAlters", "TheForeverWinter", "TheLastCaretaker",
-    "TheOuterWorlds2", "TitanQuest2", "TormentedSouls2", "Voidbreaker", "Voidtrain",
-    "Wuchang", "Wukong", "Witchfire"
-]
+from game_whitelist import GAME_WHITELIST
 
 STATUS_MAP = {"green": "✅", "yellow": "⚠️", "red": "        "}
 

@@ -13,6 +13,6 @@
   },
   "custom_repak": null,
   "ue4ss_version": "",
-  "note": "Not currently working due to UE 5.7 engine upgrade",
+  "note": "Must used delayed injection UE4SS available at [UE4SS](https://www.nexusmods.com/thelastcaretaker/mods/4)",
   "wiki_url": "https://theultraplace.com/games/thelastcaretaker"
 }

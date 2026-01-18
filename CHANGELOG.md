@@ -1,3 +1,14 @@
+## Version 1.7.0
+- Refactor the initialization of the application, there is now a brief loading popup to indicate checking for game data updates
+- This should resolve cases where users have had trouble starting the application the first time, or needing to refresh to see new data
+
+## Version 1.6.7
+- Improve reliability and error reporting of installing mod from zip file
+- Update settings mappings
+
+## Version 1.6.6
+- Overflow buttons instead of cut them off for users who want to minimize width
+
 ## Version 1.6.5
 - Add current version number to the update dialog
 - Fix Robocop (and potentially other) games showing updates from a different game
@@ -22,13 +33,3 @@
 - Add a Show Performance Costs option to "Show..." which displays the impact of the current selected setting
 - Improve formatting of U+ status table
 - Added wording to the Install/Update prompt to say "if you don't know what UE4SS is don't click this"
-
-## Version 1.6.0
-- Select current game when overlay is toggled on
-- Add support for passing launch arguments to steam (only implemented for new VOIN support)
-- Other minor fixes
-
-## Version 1.5.6
-- When EnableKeybinds is set, the overlay and UI will automatically update when a keybind is pressed
-- New wiki links for all games
-- Fix a couple typos

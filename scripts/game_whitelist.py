@@ -53,5 +53,6 @@ GAME_WHITELIST = [
     "Wukong",
     "Witchfire",
     "TheSinkingCity",
-    "VOIN"
+    "VOIN",
+    "StarRupture"
 ]

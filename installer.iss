@@ -1,7 +1,7 @@
 [Setup]
 AppName=UltraPlus Manager
-AppVersion=1.6.5
-VersionInfoVersion=1.6.5.0
+AppVersion=1.7.0
+VersionInfoVersion=1.7.0.0
 DefaultDirName={autopf}\UltraPlus Manager
 DefaultGroupName=UltraPlus Manager
 OutputDir=installer
@@ -17,6 +17,19 @@ RestartIfNeededByRun=no
 CloseApplications=yes
 RestartApplications=yes
 DisableDirPage=no
+
+; Publisher info helps AV trust the installer
+AppPublisher=UltraPlus Manager
+AppPublisherURL=https://gitlab.com/ultra-plus/ultraplus-manager
+AppSupportURL=https://gitlab.com/ultra-plus/ultraplus-manager/-/issues
+AppUpdatesURL=https://gitlab.com/ultra-plus/ultraplus-manager/-/releases
+
+; Version info metadata
+VersionInfoCompany=UltraPlus Manager
+VersionInfoDescription=UltraPlus Manager Setup
+VersionInfoCopyright=Copyright (C) 2024-2026
+VersionInfoProductName=UltraPlus Manager
+VersionInfoProductVersion=1.7.0.0
 
 
 
