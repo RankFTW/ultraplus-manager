@@ -4,32 +4,69 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using UltraPlusModManager.Models;
+using UltraPlusModManager.Services.Initialization;
 
 namespace UltraPlusModManager.Services
 {
-    public class ThumbnailSyncService
+    public class ThumbnailSyncService : IInitializableService
     {
         private readonly HttpClient _httpClient;
         private readonly string _s3BaseUrl = "https://d25cpafae92g0h.cloudfront.net/thumbnails/";
         private readonly string _localThumbnailsPath;
+        private readonly TimeSpan _requestTimeout = TimeSpan.FromSeconds(10);
         
+        /// <summary>
+        /// Gets a value indicating whether the service has been successfully initialized.
+        /// </summary>
+        public bool IsInitialized { get; private set; }
+        
+        /// <summary>
+        /// Event raised when thumbnails have been updated.
+        /// </summary>
         public event Action ThumbnailsUpdated;
 
         public ThumbnailSyncService()
         {
+            // Use a longer timeout for the HttpClient itself, but we'll use per-request timeouts
             _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
             _httpClient.DefaultRequestHeaders.Add("User-Agent", "UltraPlusModManager/1.0");
             _localThumbnailsPath = Path.Combine(PathService.GetDataPath(), "Thumbnails");
         }
 
-        public async Task<bool> SyncMissingThumbnails(IEnumerable<Game> games)
+        /// <summary>
+        /// Initializes the thumbnail sync service.
+        /// </summary>
+        /// <param name="cancellationToken">Token to cancel the initialization operation.</param>
+        public Task InitializeAsync(CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            
+            // Ensure the thumbnails directory exists
+            Directory.CreateDirectory(_localThumbnailsPath);
+            
+            IsInitialized = true;
+            System.Diagnostics.Debug.WriteLine("ThumbnailSyncService initialized");
+            
+            return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// Synchronizes missing thumbnails for the specified games.
+        /// </summary>
+        /// <param name="games">The games to sync thumbnails for.</param>
+        /// <param name="cancellationToken">Token to cancel the operation.</param>
+        /// <returns>True if any thumbnails were synced, false otherwise.</returns>
+        public async Task<bool> SyncMissingThumbnailsAsync(IEnumerable<Game> games, CancellationToken cancellationToken = default)
         {
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                
                 System.Diagnostics.Debug.WriteLine($"Starting thumbnail sync for {games?.Count() ?? 0} games");
-                var manifest = await GetThumbnailManifest();
+                var manifest = await GetThumbnailManifestAsync(cancellationToken);
                 if (manifest == null) 
                 {
                     System.Diagnostics.Debug.WriteLine("Failed to get thumbnail manifest");
@@ -40,7 +77,9 @@ namespace UltraPlusModManager.Services
                 var syncedCount = 0;
                 foreach (var game in games)
                 {
-                    if (await SyncGameThumbnail(game.Name, manifest))
+                    cancellationToken.ThrowIfCancellationRequested();
+                    
+                    if (await SyncGameThumbnailAsync(game.Name, manifest, cancellationToken))
                         syncedCount++;
                 }
 
@@ -49,6 +88,11 @@ namespace UltraPlusModManager.Services
                     ThumbnailsUpdated?.Invoke();
                 return syncedCount > 0;
             }
+            catch (OperationCanceledException)
+            {
+                System.Diagnostics.Debug.WriteLine("Thumbnail sync was cancelled");
+                throw;
+            }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Thumbnail sync failed: {ex.Message}");
@@ -56,13 +100,25 @@ namespace UltraPlusModManager.Services
             }
         }
 
-        private async Task<ThumbnailManifest> GetThumbnailManifest()
+        private async Task<ThumbnailManifest> GetThumbnailManifestAsync(CancellationToken cancellationToken = default)
         {
             try
             {
-                var response = await _httpClient.GetStringAsync($"{_s3BaseUrl}manifest.json");
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(_requestTimeout);
+                
+                var response = await _httpClient.GetStringAsync($"{_s3BaseUrl}manifest.json", timeoutCts.Token);
                 System.Diagnostics.Debug.WriteLine($"Manifest response: {response}");
                 return JsonSerializer.Deserialize<ThumbnailManifest>(response);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                System.Diagnostics.Debug.WriteLine("Manifest request timed out after 10 seconds");
+                return null;
+            }
+            catch (OperationCanceledException)
+            {
+                throw; // Re-throw if it was the original cancellation token
             }
             catch (Exception ex)
             {
@@ -73,7 +129,7 @@ namespace UltraPlusModManager.Services
             }
         }
 
-        private async Task<bool> SyncGameThumbnail(string gameName, ThumbnailManifest manifest)
+        private async Task<bool> SyncGameThumbnailAsync(string gameName, ThumbnailManifest manifest, CancellationToken cancellationToken = default)
         {
             var localPath = Path.Combine(_localThumbnailsPath, $"{gameName}.jpg");
             System.Diagnostics.Debug.WriteLine($"Checking thumbnail for {gameName} at {localPath}");
@@ -112,12 +168,27 @@ namespace UltraPlusModManager.Services
 
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                
                 System.Diagnostics.Debug.WriteLine($"Downloading thumbnail for {gameName} from {thumbnailEntry.url}");
                 Directory.CreateDirectory(_localThumbnailsPath);
-                var imageData = await _httpClient.GetByteArrayAsync(thumbnailEntry.url);
-                await File.WriteAllBytesAsync(localPath, imageData);
+                
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(_requestTimeout);
+                
+                var imageData = await _httpClient.GetByteArrayAsync(thumbnailEntry.url, timeoutCts.Token);
+                await File.WriteAllBytesAsync(localPath, imageData, cancellationToken);
                 System.Diagnostics.Debug.WriteLine($"Successfully downloaded thumbnail for {gameName}");
                 return true;
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                System.Diagnostics.Debug.WriteLine($"Thumbnail download for {gameName} timed out after 10 seconds");
+                return false;
+            }
+            catch (OperationCanceledException)
+            {
+                throw; // Re-throw if it was the original cancellation token
             }
             catch (Exception ex)
             {

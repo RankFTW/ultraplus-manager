@@ -391,6 +391,7 @@ namespace UltraPlusModManager.ViewModels
             _updateService = new UpdateService();
             _thumbnailSyncService = new ThumbnailSyncService();
             _thumbnailSyncService.ThumbnailsUpdated += OnThumbnailsUpdated;
+            _updateService.ManifestUpdated += OnManifestUpdated;
             
             // Setup status update timer
             _statusTimer = new DispatcherTimer();
@@ -444,16 +445,49 @@ namespace UltraPlusModManager.ViewModels
             InstallRayReconstructionCommand = new RelayCommand(async () => await InstallRayReconstruction());
             ShowOverlayCommand = new RelayCommand(() => ShowOverlay());
 
-            _ = Task.Run(async () => 
-            {
-                try { await _updateService.UpdateManifests(); }
-                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Manifest update error: {ex.Message}"); }
-            });
-
-            _ = Task.Run(async () => await CheckAppUpdateSilently());
-            _ = Task.Run(async () => await CheckGameDataUpdateSilently());
+            // Note: Fire-and-forget patterns removed - initialization is now handled by AppInitializer
+            // The following operations are performed during app startup:
+            // - UpdateService.UpdateManifests() - handled in Network phase
+            // - CheckAppUpdateSilently() - can be triggered manually via command
+            // - CheckGameDataUpdateSilently() - can be triggered manually via command
 
             RefreshGames();
+        }
+        
+        /// <summary>
+        /// Gets whether the ViewModel has been initialized.
+        /// </summary>
+        public bool IsInitialized { get; private set; }
+        
+        /// <summary>
+        /// Initializes the ViewModel asynchronously.
+        /// This method should be called after construction to perform async initialization.
+        /// </summary>
+        public async Task InitializeAsync()
+        {
+            if (IsInitialized)
+                return;
+                
+            try
+            {
+                // Perform any async initialization that was previously fire-and-forget
+                // These are now optional background operations that don't block startup
+                await Task.Run(async () =>
+                {
+                    try { await CheckAppUpdateSilently(); }
+                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"App update check error: {ex.Message}"); }
+                });
+                
+                await Task.Run(async () =>
+                {
+                    try { await CheckGameDataUpdateSilently(); }
+                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Game data update check error: {ex.Message}"); }
+                });
+            }
+            finally
+            {
+                IsInitialized = true;
+            }
         }
         
         private void UpdateGameStatuses()
@@ -461,6 +495,47 @@ namespace UltraPlusModManager.ViewModels
             if (SelectedGame?.HasUltraPlus == true)
             {
                 SelectedGame.UpdateStatus();
+            }
+        }
+        
+        /// <summary>
+        /// Syncs thumbnails in the background without blocking the UI.
+        /// Exceptions are logged but do not propagate.
+        /// </summary>
+        private async void SyncThumbnailsInBackground()
+        {
+            try
+            {
+                await _thumbnailSyncService.SyncMissingThumbnailsAsync(_allGames);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Thumbnail sync error: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// Shows a game detection error dialog without blocking the calling code.
+        /// </summary>
+        private async void ShowGameDetectionErrorDialog(string errorMessage)
+        {
+            try
+            {
+                if (App.MainWindow?.Content?.XamlRoot == null)
+                    return;
+                    
+                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                {
+                    Title = "Game Detection Error",
+                    Content = $"An error occurred while detecting games: {errorMessage}",
+                    CloseButtonText = "OK",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                await dialog.ShowAsync();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Error showing dialog: {ex.Message}");
             }
         }
         
@@ -522,6 +597,10 @@ namespace UltraPlusModManager.ViewModels
         private void RefreshGames()
         {
             IsLoading = true;
+            
+            // Store current selection for preservation
+            var previouslySelectedGameName = SelectedGame?.Name;
+            
             try
             {
                 GameDatabase.ReloadGameData();
@@ -544,25 +623,39 @@ namespace UltraPlusModManager.ViewModels
                         NotDetectedGames.Add(gameName);
                 }
                 
-                // Select default game if set
-                try
+                // Try to restore previous selection first
+                bool selectionRestored = false;
+                if (!string.IsNullOrEmpty(previouslySelectedGameName))
                 {
-                    var preferences = _dataService.LoadData<Models.UserPreferences>("preferences.json");
-                    if (!string.IsNullOrEmpty(preferences.DefaultGameKey))
+                    var previousGame = _allGames.FirstOrDefault(g => g.Name.Equals(previouslySelectedGameName, StringComparison.OrdinalIgnoreCase));
+                    if (previousGame != null)
                     {
-                        var defaultGame = _allGames.FirstOrDefault(g => g.Name.Equals(preferences.DefaultGameKey, StringComparison.OrdinalIgnoreCase) ||
-                                                                    g.DisplayName.Equals(preferences.DefaultGameKey, StringComparison.OrdinalIgnoreCase));
-                        if (defaultGame != null)
-                        {
-                            SelectedGame = defaultGame;
-                        }
-                    }
-                    else if (_allGames.Any())
-                    {
-                        SelectedGame = _allGames.FirstOrDefault(g => g.HasUltraPlus) ?? _allGames.First();
+                        SelectedGame = previousGame;
+                        selectionRestored = true;
                     }
                 }
-                catch (Exception ex)
+                
+                // Fall back to default game selection if no previous selection or previous game not found
+                if (!selectionRestored)
+                {
+                    try
+                    {
+                        var preferences = _dataService.LoadData<Models.UserPreferences>("preferences.json");
+                        if (!string.IsNullOrEmpty(preferences.DefaultGameKey))
+                        {
+                            var defaultGame = _allGames.FirstOrDefault(g => g.Name.Equals(preferences.DefaultGameKey, StringComparison.OrdinalIgnoreCase) ||
+                                                                        g.DisplayName.Equals(preferences.DefaultGameKey, StringComparison.OrdinalIgnoreCase));
+                            if (defaultGame != null)
+                            {
+                                SelectedGame = defaultGame;
+                            }
+                        }
+                        else if (_allGames.Any())
+                        {
+                            SelectedGame = _allGames.FirstOrDefault(g => g.HasUltraPlus) ?? _allGames.First();
+                        }
+                    }
+                    catch (Exception ex)
                 {
                     System.Diagnostics.Debug.WriteLine($"Error setting default game: {ex.Message}");
                     // Fallback to first game if available
@@ -571,29 +664,18 @@ namespace UltraPlusModManager.ViewModels
                         SelectedGame = _allGames.First();
                     }
                 }
+                } // End of if (!selectionRestored)
                 
-                // Sync missing thumbnails after games are loaded
-                _ = Task.Run(async () => 
-                {
-                    try { await _thumbnailSyncService.SyncMissingThumbnails(_allGames); }
-                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Thumbnail sync error: {ex.Message}"); }
-                });
+                // Sync missing thumbnails after games are loaded (non-blocking background operation)
+                // Note: Initial thumbnail sync is handled by AppInitializer during startup
+                // This handles any new games detected after initial load
+                SyncThumbnailsInBackground();
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error during game refresh: {ex.Message}");
                 // Show error to user for critical failures
-                var _ = Task.Run(async () =>
-                {
-                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
-                    {
-                        Title = "Game Detection Error",
-                        Content = $"An error occurred while detecting games: {ex.Message}",
-                        CloseButtonText = "OK",
-                        XamlRoot = App.MainWindow.Content.XamlRoot
-                    };
-                    await dialog.ShowAsync();
-                });
+                ShowGameDetectionErrorDialog(ex.Message);
             }
             finally
             {
@@ -2098,12 +2180,53 @@ namespace UltraPlusModManager.ViewModels
                 var newVersion = await _updateService.CheckForAppUpdate();
                 if (newVersion != null)
                 {
-                    App.MainWindow.DispatcherQueue.TryEnqueue(async () => {
-                        await ShowUpdateDialog(newVersion);
+                    App.MainWindow?.DispatcherQueue?.TryEnqueue(async () => {
+                        // Wait for XamlRoot to be available using a TaskCompletionSource
+                        var xamlRoot = await WaitForXamlRootAsync();
+                        if (xamlRoot != null)
+                        {
+                            await ShowUpdateDialog(newVersion);
+                        }
                     });
                 }
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"App update check error: {ex.Message}"); }
+        }
+        
+        private Task<Microsoft.UI.Xaml.XamlRoot?> WaitForXamlRootAsync()
+        {
+            var tcs = new TaskCompletionSource<Microsoft.UI.Xaml.XamlRoot?>();
+            
+            // Check if already available
+            if (App.MainWindow?.Content?.XamlRoot != null)
+            {
+                tcs.SetResult(App.MainWindow.Content.XamlRoot);
+                return tcs.Task;
+            }
+            
+            // Wait for the content to be loaded
+            if (App.MainWindow?.Content is FrameworkElement content)
+            {
+                void OnLoaded(object sender, RoutedEventArgs e)
+                {
+                    content.Loaded -= OnLoaded;
+                    tcs.TrySetResult(content.XamlRoot);
+                }
+                content.Loaded += OnLoaded;
+                
+                // Double-check in case it loaded between our check and subscribing
+                if (content.XamlRoot != null)
+                {
+                    content.Loaded -= OnLoaded;
+                    tcs.TrySetResult(content.XamlRoot);
+                }
+            }
+            else
+            {
+                tcs.SetResult(null);
+            }
+            
+            return tcs.Task;
         }
 
         private async Task CheckAppUpdate()
@@ -2265,6 +2388,19 @@ namespace UltraPlusModManager.ViewModels
                         OnPropertyChanged(nameof(Games));
                     }
                 }
+            });
+        }
+        
+        /// <summary>
+        /// Handles manifest update events from UpdateService.
+        /// Dispatches UI updates to the UI thread.
+        /// </summary>
+        private void OnManifestUpdated(string manifestName)
+        {
+            App.MainWindow?.DispatcherQueue?.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => {
+                System.Diagnostics.Debug.WriteLine($"Manifest updated: {manifestName}");
+                // Notify that available versions may have changed
+                OnPropertyChanged(nameof(SelectedGame));
             });
         }
         
