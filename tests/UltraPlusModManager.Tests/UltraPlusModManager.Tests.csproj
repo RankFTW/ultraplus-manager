@@ -32,6 +32,11 @@
     <Compile Include="..\..\src\Services\Initialization\InitializationError.cs" Link="Initialization\InitializationError.cs" />
     <Compile Include="..\..\src\Services\Initialization\InitializationLog.cs" Link="Initialization\InitializationLog.cs" />
     <Compile Include="..\..\src\Services\Initialization\InitializationConfig.cs" Link="Initialization\InitializationConfig.cs" />
+    <Compile Include="..\..\src\Services\IPathResolutionService.cs" Link="Services\IPathResolutionService.cs" />
+    <Compile Include="..\..\src\Services\PathResolutionService.cs" Link="Services\PathResolutionService.cs" />
+    <Compile Include="..\..\src\Services\PathErrorMessages.cs" Link="Services\PathErrorMessages.cs" />
+    <Compile Include="..\..\src\Models\PathResolutionResult.cs" Link="Models\PathResolutionResult.cs" />
+    <Compile Include="..\..\src\Models\PathIssue.cs" Link="Models\PathIssue.cs" />
   </ItemGroup>
 
 </Project>
