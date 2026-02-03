@@ -102,6 +102,42 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         public ObservableCollection<string> NotDetectedGames { get; } = new();
+        
+        // Path resolution issues from game detection
+        private bool _hasPathIssues;
+        private string _pathIssuesSummary;
+        
+        /// <summary>
+        /// Whether any path resolution issues were encountered during game detection.
+        /// </summary>
+        public bool HasPathIssues
+        {
+            get => _hasPathIssues;
+            private set
+            {
+                _hasPathIssues = value;
+                OnPropertyChanged();
+            }
+        }
+        
+        /// <summary>
+        /// Summary of path resolution issues for display to the user.
+        /// </summary>
+        public string PathIssuesSummary
+        {
+            get => _pathIssuesSummary;
+            private set
+            {
+                _pathIssuesSummary = value;
+                OnPropertyChanged();
+            }
+        }
+        
+        /// <summary>
+        /// Gets the path resolution log from the game detection service.
+        /// </summary>
+        public PathResolutionLog PathLog => _gameDetectionService.PathLog;
+        
         public ObservableCollection<ConfigSetting> ConfigSettings { get; } = new();
         public ObservableCollection<ConfigSetting> StandardSettings { get; } = new();
         public ObservableCollection<ConfigSetting> AdvancedSettings { get; } = new();
@@ -539,6 +575,49 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
+        /// <summary>
+        /// Updates the path issue status properties based on the game detection service's path log.
+        /// </summary>
+        private void UpdatePathIssueStatus()
+        {
+            var pathLog = _gameDetectionService.PathLog;
+            HasPathIssues = pathLog.HasIssues;
+            PathIssuesSummary = pathLog.GetUserMessage();
+            
+            // Log path issues for debugging
+            if (HasPathIssues)
+            {
+                System.Diagnostics.Debug.WriteLine($"Path resolution issues detected: {pathLog.Count}");
+                System.Diagnostics.Debug.WriteLine(pathLog.GetSummary());
+            }
+        }
+        
+        /// <summary>
+        /// Shows a dialog with path resolution issues to the user.
+        /// </summary>
+        public async Task ShowPathIssuesDialogAsync()
+        {
+            if (!HasPathIssues || App.MainWindow?.Content?.XamlRoot == null)
+                return;
+                
+            try
+            {
+                var dialog = new ContentDialog()
+                {
+                    Title = "Path Detection Issues",
+                    Content = PathIssuesSummary + "\n\nThese games may not appear in the list or may not work correctly. " +
+                              "This can happen when game folders use symlinks or junctions that point to invalid locations.",
+                    CloseButtonText = "OK",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                await dialog.ShowAsync();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Error showing path issues dialog: {ex.Message}");
+            }
+        }
+        
         public void StartStatusTimer()
         {
             _statusTimer?.Start();
@@ -670,6 +749,9 @@ namespace UltraPlusModManager.ViewModels
                 // Note: Initial thumbnail sync is handled by AppInitializer during startup
                 // This handles any new games detected after initial load
                 SyncThumbnailsInBackground();
+                
+                // Check for path resolution issues and update UI
+                UpdatePathIssueStatus();
             }
             catch (Exception ex)
             {
@@ -2436,7 +2518,7 @@ namespace UltraPlusModManager.ViewModels
             try
             {
                 var versionService = new ModVersionService();
-                var latestMod = (await versionService.GetLast5VersionsAsync(SelectedGame.Name, SelectedGame.Platform, SelectedGame.Config?.mod_filename_prefix)).FirstOrDefault();
+                var latestMod = (await versionService.GetLast5VersionsAsync(SelectedGame.Name, SelectedGame.Platform, SelectedGame.Config?.mod_filename_prefixes?.FirstOrDefault())).FirstOrDefault();
                 if (latestMod != null)
                 {
                     SelectedGame.AvailableVersion = latestMod.Version;

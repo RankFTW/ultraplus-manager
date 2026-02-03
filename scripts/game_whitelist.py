@@ -54,5 +54,9 @@ GAME_WHITELIST = [
     "Witchfire",
     "TheSinkingCity",
     "VOIN",
-    "StarRupture"
+    "StarRupture",
+    "QuarantineZone",
+    "TheAscent",
+    "CodeVein",
+    "CodeVein2"
 ]

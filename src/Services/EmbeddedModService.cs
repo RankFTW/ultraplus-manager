@@ -11,8 +11,17 @@ namespace UltraPlusModManager.Services
 {
     public class EmbeddedModService
     {
-
+        private readonly IPathResolutionService _pathService;
         private bool _skipUE4SS = false;
+
+        public EmbeddedModService() : this(new PathResolutionService())
+        {
+        }
+
+        public EmbeddedModService(IPathResolutionService pathService)
+        {
+            _pathService = pathService ?? new PathResolutionService();
+        }
 
         public async Task<bool> InstallMod(Game game)
         {
@@ -129,7 +138,7 @@ namespace UltraPlusModManager.Services
                 await updateService.UpdateManifests();
                 
                 var versionService = new ModVersionService();
-                var availableVersions = await versionService.GetLast5VersionsAsync(game.Name, game.Platform, game.Config?.mod_filename_prefix);
+                var availableVersions = await versionService.GetLast5VersionsAsync(game.Name, game.Platform, game.Config?.mod_filename_prefixes?.FirstOrDefault());
                 
                 if (!availableVersions.Any())
                 {
@@ -174,18 +183,19 @@ namespace UltraPlusModManager.Services
                 
                 System.Diagnostics.Debug.WriteLine($"File picked: {file.Name}");
                 
-                if (!string.IsNullOrEmpty(game.Config?.mod_filename_prefix))
+                if (game.Config?.mod_filename_prefixes?.Any() == true)
                 {
-                    var hasPrefix = file.Name.Contains(game.Config.mod_filename_prefix, StringComparison.OrdinalIgnoreCase);
+                    var hasPrefix = game.Config.mod_filename_prefixes.Any(prefix => 
+                        file.Name.Contains(prefix, StringComparison.OrdinalIgnoreCase));
                     
                     if (!hasPrefix)
                     {
-                        var requiredText = $"'{game.Config.mod_filename_prefix}'";
+                        var requiredText = string.Join("' or '", game.Config.mod_filename_prefixes);
                         
                         var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                         {
                             Title = "Invalid Mod File",
-                            Content = $"Selected file must contain {requiredText} in the filename.",
+                            Content = $"Selected file must contain '{requiredText}' in the filename.",
                             CloseButtonText = "OK",
                             XamlRoot = App.MainWindow.Content.XamlRoot
                         };
@@ -341,7 +351,7 @@ namespace UltraPlusModManager.Services
             try
             {
                 var versionService = new ModVersionService();
-                var availableVersions = await versionService.GetLast5VersionsAsync(game.Name, game.Platform, game.Config?.mod_filename_prefix);
+                var availableVersions = await versionService.GetLast5VersionsAsync(game.Name, game.Platform, game.Config?.mod_filename_prefixes?.FirstOrDefault());
                 
                 if (!availableVersions.Any()) return false;
                 
@@ -416,17 +426,19 @@ namespace UltraPlusModManager.Services
                     // Delete all tracked files for root-only games
                     foreach (var filePath in metadata.InstalledFiles)
                     {
-                        if (File.Exists(filePath))
+                        // Resolve each file path before deletion
+                        var resolvedPath = _pathService.ResolvePath(filePath) ?? filePath;
+                        if (File.Exists(resolvedPath))
                         {
-                            File.Delete(filePath);
-                            System.Diagnostics.Debug.WriteLine($"Deleted file: {filePath}");
+                            File.Delete(resolvedPath);
+                            System.Diagnostics.Debug.WriteLine($"Deleted file: {resolvedPath}");
                         }
                     }
                 }
                 else if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Secondary)
                 {
                     // Delete all UE4SS
-                    var ue4ssPath = GamePathService.GetUE4SSPath(game);
+                    var ue4ssPath = GamePathService.GetUE4SSPath(game, _pathService);
                     
                     System.Diagnostics.Debug.WriteLine($"Attempting to delete UE4SS folder: {ue4ssPath}");
                     if (ue4ssPath != null && Directory.Exists(ue4ssPath))
@@ -438,20 +450,27 @@ namespace UltraPlusModManager.Services
                     // Delete all tracked files (including dwmapi.dll and PAK files)
                     foreach (var filePath in metadata.InstalledFiles)
                     {
-                        if (File.Exists(filePath))
+                        var resolvedPath = _pathService.ResolvePath(filePath) ?? filePath;
+                        if (File.Exists(resolvedPath))
                         {
-                            File.Delete(filePath);
-                            System.Diagnostics.Debug.WriteLine($"Deleted file: {filePath}");
+                            File.Delete(resolvedPath);
+                            System.Diagnostics.Debug.WriteLine($"Deleted file: {resolvedPath}");
                         }
                     }
                 }
                 else
                 {
                     // Delete only UltraPlusExtensions folder
-                    var ue4ssPath = GamePathService.GetUE4SSPath(game);
+                    var ue4ssPath = GamePathService.GetUE4SSPath(game, _pathService);
                     var ultraPlusPath = ue4ssPath != null 
                         ? Path.Combine(ue4ssPath, "Mods", "UltraPlusExtensions")
                         : null;
+                    
+                    // Resolve the UltraPlus path
+                    if (ultraPlusPath != null)
+                    {
+                        ultraPlusPath = _pathService.ResolvePath(ultraPlusPath) ?? ultraPlusPath;
+                    }
                     
                     System.Diagnostics.Debug.WriteLine($"Attempting to delete UltraPlus folder: {ultraPlusPath}");
                     if (ultraPlusPath != null && Directory.Exists(ultraPlusPath))
@@ -463,11 +482,12 @@ namespace UltraPlusModManager.Services
                     // Delete PAK files from tracked files
                     foreach (var filePath in metadata.InstalledFiles)
                     {
-                        System.Diagnostics.Debug.WriteLine($"Checking file: {filePath}, exists: {File.Exists(filePath)}");
-                        if (File.Exists(filePath) && (filePath.Contains("Content\\Paks", StringComparison.OrdinalIgnoreCase) || filePath.Contains("Content/Paks", StringComparison.OrdinalIgnoreCase)))
+                        var resolvedPath = _pathService.ResolvePath(filePath) ?? filePath;
+                        System.Diagnostics.Debug.WriteLine($"Checking file: {resolvedPath}, exists: {File.Exists(resolvedPath)}");
+                        if (File.Exists(resolvedPath) && (resolvedPath.Contains("Content\\Paks", StringComparison.OrdinalIgnoreCase) || resolvedPath.Contains("Content/Paks", StringComparison.OrdinalIgnoreCase)))
                         {
-                            File.Delete(filePath);
-                            System.Diagnostics.Debug.WriteLine($"Deleted PAK file: {filePath}");
+                            File.Delete(resolvedPath);
+                            System.Diagnostics.Debug.WriteLine($"Deleted PAK file: {resolvedPath}");
                         }
                     }
                 }
@@ -492,11 +512,22 @@ namespace UltraPlusModManager.Services
             var installedFiles = new List<string>();
             try
             {
-                var basePath = GamePathService.GetInstallPath(game);
+                var basePath = GamePathService.GetInstallPath(game, _pathService);
+                
+                if (basePath == null)
+                {
+                    throw new Exception($"Could not resolve game install path. The path may be a broken symlink.");
+                }
                 
                 if (!Directory.Exists(basePath))
                 {
                     throw new Exception($"Game directory not found: {basePath}");
+                }
+                
+                // Verify the path is writable
+                if (!_pathService.IsWritable(basePath))
+                {
+                    throw new Exception($"Cannot write to game directory: {basePath}. Check permissions or if the path is on a different drive via symlink.");
                 }
                 
                 System.Diagnostics.Debug.WriteLine($"Installing to base path: {basePath}");
@@ -767,14 +798,15 @@ namespace UltraPlusModManager.Services
                 var addonFiles = ExtractZipFiles(zipData);
                 System.Diagnostics.Debug.WriteLine($"Extracted {addonFiles.Count} addon files");
                 
-                // Check if ZIP contains PAK/UCAS/UTOC files (skip for install_root_only games)
+                // Check if ZIP contains PAK/UCAS/SIG/UTOC files (skip for install_root_only games)
                 var modFiles = addonFiles.Where(f => 
                     f.Key.EndsWith(".pak", StringComparison.OrdinalIgnoreCase) ||
                     f.Key.EndsWith(".ucas", StringComparison.OrdinalIgnoreCase) ||
+                    f.Key.EndsWith(".sig", StringComparison.OrdinalIgnoreCase) ||
                     f.Key.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase)).ToList();
                 if (!modFiles.Any() && game.Config?.install_root_only != true)
                 {
-                    throw new Exception("The selected ZIP file does not contain any PAK, UCAS, or UTOC files.");
+                    throw new Exception("The selected ZIP file does not contain any PAK, UCAS, SIG, or UTOC files.");
                 }
                 
                 if (game.Config?.install_root_only == true)
@@ -782,20 +814,36 @@ namespace UltraPlusModManager.Services
                     modFiles = addonFiles.Where(f => !f.Key.EndsWith("/")).ToList();
                 }
                 
-                // Install files
+                // Install files - resolve paths using path service
                 string targetPath;
                 if (game.Config?.install_root_only == true)
                 {
-                    targetPath = GamePathService.GetInstallPath(game);
+                    targetPath = GamePathService.GetInstallPath(game, _pathService);
                 }
                 else
                 {
-                    var gameContentPath = GamePathService.GetGameContentPath(game);
+                    var gameContentPath = GamePathService.GetGameContentPath(game, _pathService);
+                    if (gameContentPath == null)
+                    {
+                        throw new Exception($"Could not resolve game content path. The path may be a broken symlink.");
+                    }
                     if (!Directory.Exists(gameContentPath))
                     {
                         throw new Exception($"Game content directory not found: {gameContentPath}");
                     }
-                    targetPath = GamePathService.GetPakModsPath(game);
+                    targetPath = GamePathService.GetPakModsPath(game, _pathService);
+                }
+                
+                if (targetPath == null)
+                {
+                    throw new Exception($"Could not resolve target path for addon installation.");
+                }
+                
+                // Verify the path is writable
+                var parentDir = Path.GetDirectoryName(targetPath);
+                if (parentDir != null && Directory.Exists(parentDir) && !_pathService.IsWritable(parentDir))
+                {
+                    throw new Exception($"Cannot write to target directory: {targetPath}. Check permissions or if the path is on a different drive via symlink.");
                 }
                 
                 Directory.CreateDirectory(targetPath);
@@ -994,7 +1042,15 @@ namespace UltraPlusModManager.Services
         
         private string ExtractVersionFromFilename(string filename)
         {
-            var match = System.Text.RegularExpressions.Regex.Match(filename, @"v?([\d\.]+(?:_[\w-]+)?)");
+            // Look for version pattern with 'v' prefix first (e.g., v8.0.0)
+            var match = System.Text.RegularExpressions.Regex.Match(filename, @"[vV]([\d]+\.[\d]+(?:\.[\d]+)?(?:_[\w-]+)?)");
+            if (match.Success)
+            {
+                return match.Groups[1].Value.TrimEnd('.');
+            }
+            
+            // Fallback: look for version-like pattern with multiple dots (e.g., 8.0.0)
+            match = System.Text.RegularExpressions.Regex.Match(filename, @"[\s_-]([\d]+\.[\d]+(?:\.[\d]+)?(?:_[\w-]+)?)");
             return match.Success ? match.Groups[1].Value.TrimEnd('.') : "Local File";
         }
         

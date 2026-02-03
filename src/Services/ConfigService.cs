@@ -16,12 +16,18 @@ namespace UltraPlusModManager.Services
         private readonly ConfigCategoryService _categoryService;
         private readonly Dictionary<string, string> _descriptionOverrides;
         private readonly Dictionary<string, Dictionary<string, string>> _performanceCosts;
+        private readonly IPathResolutionService _pathService;
         
-        public ConfigService()
+        public ConfigService() : this(new PathResolutionService())
+        {
+        }
+
+        public ConfigService(IPathResolutionService pathService)
         {
             _categoryService = new ConfigCategoryService();
             _descriptionOverrides = LoadDescriptionOverrides();
             _performanceCosts = LoadPerformanceCosts();
+            _pathService = pathService ?? new PathResolutionService();
         }
 
         private Dictionary<string, string> LoadDescriptionOverrides()
@@ -62,24 +68,30 @@ namespace UltraPlusModManager.Services
         {
             var settings = new List<ConfigSetting>();
             
-            if (!File.Exists(configPath)) return settings;
+            // Resolve the config path in case it's a symlink
+            var resolvedConfigPath = _pathService.ResolvePath(configPath);
+            if (resolvedConfigPath == null || !File.Exists(resolvedConfigPath))
+            {
+                return settings;
+            }
 
             // Determine parser config directory - if legacy path, find UE4SS location
-            var parserConfigDir = GetParserConfigDirectory(configPath, game);
+            var parserConfigDir = GetParserConfigDirectory(resolvedConfigPath, game);
             
             // Load parser-friendly settings from UE4SS location
             var parserFriendlyPath = Path.Combine(parserConfigDir, "parser_friendly_settings.ini");
             var parserSettings = LoadParserFriendlySettings(parserFriendlyPath);
 
             // Load current values from actual config location
-            var currentValues = LoadCurrentValues(configPath);
+            var currentValues = LoadCurrentValues(resolvedConfigPath);
 
             // Load default values
-            var defaultPath = configPath.Replace(".ini", ".default");
+            var defaultPath = resolvedConfigPath.Replace(".ini", ".default");
+            var resolvedDefaultPath = _pathService.ResolvePath(defaultPath) ?? defaultPath;
             var defaultValues = new Dictionary<string, string>();
-            if (File.Exists(defaultPath))
+            if (File.Exists(resolvedDefaultPath))
             {
-                defaultValues = LoadDefaultValues(defaultPath);
+                defaultValues = LoadDefaultValues(resolvedDefaultPath);
             }
 
             // Combine parser settings with current values
@@ -344,7 +356,14 @@ namespace UltraPlusModManager.Services
         {
             try
             {
-                var lines = File.Exists(configPath) ? File.ReadAllLines(configPath).ToList() : new List<string>();
+                // Resolve the config path in case it's a symlink
+                var resolvedConfigPath = _pathService.ResolvePath(configPath);
+                if (resolvedConfigPath == null)
+                {
+                    throw new Exception($"Could not resolve config path: {configPath}");
+                }
+                
+                var lines = File.Exists(resolvedConfigPath) ? File.ReadAllLines(resolvedConfigPath).ToList() : new List<string>();
                 var settingsDict = settings.ToDictionary(s => s.Key, s => s.Value);
 
                 for (int i = 0; i < lines.Count; i++)
@@ -363,9 +382,9 @@ namespace UltraPlusModManager.Services
                     lines.Add($"{kvp.Key}={kvp.Value}");
                 }
 
-                File.WriteAllLines(configPath, lines);
+                File.WriteAllLines(resolvedConfigPath, lines);
                 
-                var modifiedPath = Path.Combine(Path.GetDirectoryName(configPath), "config_modified");
+                var modifiedPath = Path.Combine(Path.GetDirectoryName(resolvedConfigPath), "config_modified");
                 File.WriteAllText(modifiedPath, string.Empty);
                 
                 return Task.CompletedTask;
@@ -382,9 +401,16 @@ namespace UltraPlusModManager.Services
             var presets = new List<string>();
             var configDir = GetPresetDirectory(configPath, game);
             
-            if (Directory.Exists(configDir))
+            // Resolve the config directory in case it's a symlink
+            var resolvedConfigDir = _pathService.ResolvePath(configDir);
+            if (resolvedConfigDir == null)
             {
-                var presetFiles = Directory.GetFiles(configDir, "preset_*.ini");
+                return presets;
+            }
+            
+            if (Directory.Exists(resolvedConfigDir))
+            {
+                var presetFiles = Directory.GetFiles(resolvedConfigDir, "preset_*.ini");
                 foreach (var file in presetFiles)
                 {
                     var fileName = Path.GetFileNameWithoutExtension(file);
@@ -588,14 +614,18 @@ namespace UltraPlusModManager.Services
                 // Legacy path - find UE4SS location
                 if (game != null)
                 {
-                    var ue4ssPath = GamePathService.GetUE4SSPath(game);
+                    var ue4ssPath = GamePathService.GetUE4SSPath(game, _pathService);
                     if (ue4ssPath != null)
                     {
-                        return Path.Combine(ue4ssPath, "Mods", "UltraPlusExtensions", "scripts", "config");
+                        var parserDir = Path.Combine(ue4ssPath, "Mods", "UltraPlusExtensions", "scripts", "config");
+                        // Resolve the parser directory in case it's a symlink
+                        return _pathService.ResolvePath(parserDir) ?? parserDir;
                     }
                 }
             }
-            return Path.GetDirectoryName(configPath);
+            var configDir = Path.GetDirectoryName(configPath);
+            // Resolve the config directory in case it's a symlink
+            return _pathService.ResolvePath(configDir) ?? configDir;
         }
 
         private string GetPresetDirectory(string configPath, Game game)
@@ -603,13 +633,17 @@ namespace UltraPlusModManager.Services
             // Presets are always in UE4SS location, never in legacy location
             if (game != null)
             {
-                var ue4ssPath = GamePathService.GetUE4SSPath(game);
+                var ue4ssPath = GamePathService.GetUE4SSPath(game, _pathService);
                 if (ue4ssPath != null)
                 {
-                    return Path.Combine(ue4ssPath, "Mods", "UltraPlusExtensions", "scripts", "config");
+                    var presetDir = Path.Combine(ue4ssPath, "Mods", "UltraPlusExtensions", "scripts", "config");
+                    // Resolve the preset directory in case it's a symlink
+                    return _pathService.ResolvePath(presetDir) ?? presetDir;
                 }
             }
-            return Path.GetDirectoryName(configPath);
+            var configDir = Path.GetDirectoryName(configPath);
+            // Resolve the config directory in case it's a symlink
+            return _pathService.ResolvePath(configDir) ?? configDir;
         }
 
         private string GetLegacyConfigPath(Game game)
@@ -618,11 +652,13 @@ namespace UltraPlusModManager.Services
             
             try
             {
-                var winFolder = GamePathService.FindWinFolder(game);
+                var winFolder = GamePathService.FindWinFolder(game, _pathService);
                 if (winFolder != null)
                 {
                     var legacyPath = Path.Combine(winFolder, "UltraPlusConfig.ini");
-                    if (File.Exists(legacyPath)) return legacyPath;
+                    // Resolve the legacy path in case it's a symlink
+                    var resolvedPath = _pathService.ResolvePath(legacyPath);
+                    if (resolvedPath != null && File.Exists(resolvedPath)) return resolvedPath;
                 }
             }
             catch { }

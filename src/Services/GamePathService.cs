@@ -7,7 +7,16 @@ namespace UltraPlusModManager.Services
 {
     public static class GamePathService
     {
-        public static string GetGameContentPath(Game game)
+        // Default path resolution service instance for convenience
+        private static readonly IPathResolutionService _defaultPathService = new PathResolutionService();
+
+        /// <summary>
+        /// Gets the game content path, optionally resolving symlinks.
+        /// </summary>
+        /// <param name="game">The game to get the content path for.</param>
+        /// <param name="pathService">Optional path resolution service. If null, returns unresolved path.</param>
+        /// <returns>The resolved content path, or null if resolution fails.</returns>
+        public static string GetGameContentPath(Game game, IPathResolutionService pathService = null)
         {
             var basePath = game.Platform == "EA" 
                 ? Path.Combine(game.Path, "x64", "Windows", game.Config?.ue_game_path ?? "")
@@ -17,10 +26,22 @@ namespace UltraPlusModManager.Services
                         ? Path.Combine(game.Path, "Windows", game.Config?.ue_game_path ?? "")
                         : Path.Combine(game.Path, game.Config?.ue_game_path ?? "");
             
+            // Resolve the path if a path service is provided
+            if (pathService != null)
+            {
+                return pathService.ResolvePath(basePath);
+            }
+            
             return basePath;
         }
 
-        public static string GetInstallPath(Game game)
+        /// <summary>
+        /// Gets the install path for the game, optionally resolving symlinks.
+        /// </summary>
+        /// <param name="game">The game to get the install path for.</param>
+        /// <param name="pathService">Optional path resolution service. If null, returns unresolved path.</param>
+        /// <returns>The resolved install path, or null if resolution fails.</returns>
+        public static string GetInstallPath(Game game, IPathResolutionService pathService = null)
         {
             var basePath = game.Platform == "EA" 
                 ? Path.Combine(game.Path, "x64", "Windows")
@@ -30,74 +51,127 @@ namespace UltraPlusModManager.Services
                         ? Path.Combine(game.Path, "Windows")
                         : game.Path;
             
+            // Resolve the path if a path service is provided
+            if (pathService != null)
+            {
+                return pathService.ResolvePath(basePath);
+            }
+            
             return basePath;
         }
 
-        public static string GetPakModsPath(Game game)
+        public static string GetPakModsPath(Game game, IPathResolutionService pathService = null)
         {
-            var contentPath = GetGameContentPath(game);
+            var contentPath = GetGameContentPath(game, pathService);
+            if (contentPath == null) return null;
             return Path.Combine(contentPath, "Content", "Paks", "~mods");
         }
 
-        public static string GetBinariesPath(Game game)
+        public static string GetBinariesPath(Game game, IPathResolutionService pathService = null)
         {
-            var contentPath = GetGameContentPath(game);
+            var contentPath = GetGameContentPath(game, pathService);
+            if (contentPath == null) return null;
             return Path.Combine(contentPath, "Binaries");
         }
 
-        public static string FindWinFolder(Game game)
+        /// <summary>
+        /// Finds the Win folder (Win64, WinGDK, etc.) in the game's binaries directory.
+        /// </summary>
+        /// <param name="game">The game to search.</param>
+        /// <param name="pathService">Optional path resolution service for resolving symlinks.</param>
+        /// <returns>The resolved Win folder path, or null if not found.</returns>
+        public static string FindWinFolder(Game game, IPathResolutionService pathService = null)
         {
-            var binariesPath = GetBinariesPath(game);
+            var binariesPath = GetBinariesPath(game, pathService);
             
-            if (Directory.Exists(binariesPath))
+            if (binariesPath == null) return null;
+            
+            // Resolve the binaries path before searching
+            var resolvedBinariesPath = pathService?.ResolvePath(binariesPath) ?? binariesPath;
+            
+            if (Directory.Exists(resolvedBinariesPath))
             {
-                var winFolders = Directory.GetDirectories(binariesPath, "Win*");
-                return winFolders.FirstOrDefault();
+                var winFolders = Directory.GetDirectories(resolvedBinariesPath, "Win*");
+                var winFolder = winFolders.FirstOrDefault();
+                
+                // Resolve the Win folder if found
+                if (winFolder != null && pathService != null)
+                {
+                    return pathService.ResolvePath(winFolder);
+                }
+                
+                return winFolder;
             }
             return null;
         }
 
-        public static string GetUE4SSPath(Game game)
+        /// <summary>
+        /// Gets the UE4SS path for the game.
+        /// </summary>
+        /// <param name="game">The game to get the UE4SS path for.</param>
+        /// <param name="pathService">Optional path resolution service for resolving symlinks.</param>
+        /// <returns>The resolved UE4SS path, or null if not found.</returns>
+        public static string GetUE4SSPath(Game game, IPathResolutionService pathService = null)
         {
-            var winFolder = FindWinFolder(game);
-            return winFolder != null ? Path.Combine(winFolder, "ue4ss") : null;
+            var winFolder = FindWinFolder(game, pathService);
+            if (winFolder == null) return null;
+            
+            var ue4ssPath = Path.Combine(winFolder, "ue4ss");
+            
+            // Resolve the UE4SS path
+            if (pathService != null)
+            {
+                return pathService.ResolvePath(ue4ssPath);
+            }
+            
+            return ue4ssPath;
         }
 
-        public static string GetConfigPath(Game game)
+        public static string GetConfigPath(Game game, IPathResolutionService pathService = null)
         {
-            var ue4ssPath = GetUE4SSPath(game);
+            var ue4ssPath = GetUE4SSPath(game, pathService);
             if (ue4ssPath != null)
             {
                 var configPath = Path.Combine(ue4ssPath, "Mods", "UltraPlusExtensions", "scripts", "config", "UltraPlusConfig.ini");
-                if (File.Exists(configPath))
+                
+                // Resolve the config path
+                var resolvedConfigPath = pathService?.ResolvePath(configPath) ?? configPath;
+                
+                if (File.Exists(resolvedConfigPath))
                 {
-                    return configPath;
+                    return resolvedConfigPath;
                 }
                 
                 // Fallback: check next to game executable
-                var executablePath = GetExecutablePath(game);
+                var executablePath = GetExecutablePath(game, pathService);
                 if (!string.IsNullOrEmpty(executablePath))
                 {
                     var executableDir = Path.GetDirectoryName(executablePath);
                     if (!string.IsNullOrEmpty(executableDir))
                     {
                         var fallbackPath = Path.Combine(executableDir, "UltraPlusConfig.ini");
-                        if (File.Exists(fallbackPath))
+                        var resolvedFallback = pathService?.ResolvePath(fallbackPath) ?? fallbackPath;
+                        if (File.Exists(resolvedFallback))
                         {
-                            return fallbackPath;
+                            return resolvedFallback;
                         }
                     }
                 }
                 
-                return configPath; // Return original path even if it doesn't exist
+                return resolvedConfigPath; // Return original path even if it doesn't exist
             }
             return null;
         }
 
-        public static string GetExecutablePath(Game game)
+        public static string GetExecutablePath(Game game, IPathResolutionService pathService = null)
         {
             if (!string.IsNullOrEmpty(game.CachedExecutablePath))
-                return game.CachedExecutablePath;
+            {
+                // Verify cached path still exists (might be broken symlink now)
+                var resolvedCached = pathService?.ResolvePath(game.CachedExecutablePath) ?? game.CachedExecutablePath;
+                if (resolvedCached != null && File.Exists(resolvedCached))
+                    return resolvedCached;
+            }
 
             var exePath = game.Platform == "GamePass" && !string.IsNullOrEmpty(game.Config?.gamepass_exe_path)
                 ? game.Config.gamepass_exe_path
@@ -106,15 +180,17 @@ namespace UltraPlusModManager.Services
             if (!string.IsNullOrEmpty(exePath))
             {
                 var fullExePath = Path.Combine(game.Path, exePath.Replace('/', '\\'));
-                if (File.Exists(fullExePath))
+                var resolvedExePath = pathService?.ResolvePath(fullExePath) ?? fullExePath;
+                
+                if (resolvedExePath != null && File.Exists(resolvedExePath))
                 {
-                    game.CachedExecutablePath = fullExePath;
-                    return fullExePath;
+                    game.CachedExecutablePath = resolvedExePath;
+                    return resolvedExePath;
                 }
             }
             
             // Fallback: search for executable in WinFolder
-            var winFolder = FindWinFolder(game);
+            var winFolder = FindWinFolder(game, pathService);
             if (!string.IsNullOrEmpty(winFolder))
             {
                 if (!string.IsNullOrEmpty(exePath))
@@ -123,8 +199,9 @@ namespace UltraPlusModManager.Services
                     var foundExe = SearchForExecutable(winFolder, executableName);
                     if (!string.IsNullOrEmpty(foundExe))
                     {
-                        game.CachedExecutablePath = foundExe;
-                        return foundExe;
+                        var resolvedFoundExe = pathService?.ResolvePath(foundExe) ?? foundExe;
+                        game.CachedExecutablePath = resolvedFoundExe;
+                        return resolvedFoundExe;
                     }
                 }
                 
@@ -132,8 +209,9 @@ namespace UltraPlusModManager.Services
                 var firstExe = Directory.GetFiles(winFolder, "*.exe").FirstOrDefault();
                 if (!string.IsNullOrEmpty(firstExe))
                 {
-                    game.CachedExecutablePath = firstExe;
-                    return firstExe;
+                    var resolvedFirstExe = pathService?.ResolvePath(firstExe) ?? firstExe;
+                    game.CachedExecutablePath = resolvedFirstExe;
+                    return resolvedFirstExe;
                 }
             }
             
@@ -157,30 +235,38 @@ namespace UltraPlusModManager.Services
             }
         }
 
-        public static string GetLaunchPath(Game game)
+        public static string GetLaunchPath(Game game, IPathResolutionService pathService = null)
         {
             if (game.Platform == "GamePass")
             {
                 var launchHelper = Path.Combine(game.Path, "Content", "GameLaunchHelper.exe");
-                if (File.Exists(launchHelper))
-                    return launchHelper;
+                var resolvedLaunchHelper = pathService?.ResolvePath(launchHelper) ?? launchHelper;
+                if (resolvedLaunchHelper != null && File.Exists(resolvedLaunchHelper))
+                    return resolvedLaunchHelper;
             }
-            return GetExecutablePath(game);
+            return GetExecutablePath(game, pathService);
         }
         
-        public static string FindDlssDllDirectory(Game game)
+        public static string FindDlssDllDirectory(Game game, IPathResolutionService pathService = null)
         {
-            if (!string.IsNullOrEmpty(game.CachedDlssDllPath) && Directory.Exists(game.CachedDlssDllPath))
-                return game.CachedDlssDllPath;
+            if (!string.IsNullOrEmpty(game.CachedDlssDllPath))
+            {
+                var resolvedCached = pathService?.ResolvePath(game.CachedDlssDllPath) ?? game.CachedDlssDllPath;
+                if (resolvedCached != null && Directory.Exists(resolvedCached))
+                    return resolvedCached;
+            }
             
             if (!string.IsNullOrEmpty(game.Config?.dlss_dll_path))
             {
                 var configPath = Path.Combine(game.Path, game.Config.dlss_dll_path);
                 var configDir = Path.GetDirectoryName(configPath);
-                if (Directory.Exists(configDir) && File.Exists(Path.Combine(configDir, "nvngx_dlss.dll")))
+                var resolvedConfigDir = pathService?.ResolvePath(configDir) ?? configDir;
+                
+                if (resolvedConfigDir != null && Directory.Exists(resolvedConfigDir) && 
+                    File.Exists(Path.Combine(resolvedConfigDir, "nvngx_dlss.dll")))
                 {
-                    game.CachedDlssDllPath = configDir;
-                    return configDir;
+                    game.CachedDlssDllPath = resolvedConfigDir;
+                    return resolvedConfigDir;
                 }
             }
             
@@ -190,8 +276,9 @@ namespace UltraPlusModManager.Services
                 if (found != null)
                 {
                     var dir = Path.GetDirectoryName(found);
-                    game.CachedDlssDllPath = dir;
-                    return dir;
+                    var resolvedDir = pathService?.ResolvePath(dir) ?? dir;
+                    game.CachedDlssDllPath = resolvedDir;
+                    return resolvedDir;
                 }
             }
             catch { }

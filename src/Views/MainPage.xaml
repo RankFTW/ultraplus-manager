@@ -191,6 +191,21 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        
+                        <!-- Path Issues Warning -->
+                        <Button Background="#44FF6B00" 
+                                Margin="12,10,6,2" Padding="12,8" CornerRadius="4"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                Click="ShowPathIssues_Click"
+                                Visibility="{Binding HasPathIssues, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <ToolTipService.ToolTip>
+                                <ToolTip Content="Click to view path resolution issues"/>
+                            </ToolTipService.ToolTip>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="⚠" FontSize="{ThemeResource NormalFontSize}" Margin="0,0,6,0" Foreground="#FF9500"/>
+                                <TextBlock Text="Path Issues Detected" FontSize="{ThemeResource NormalFontSize}" Foreground="#FF9500"/>
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>

@@ -473,5 +473,10 @@ namespace UltraPlusModManager.Views
             dialog.Resources["ContentDialogMaxHeight"] = 900.0;
             await dialog.ShowAsync();
         }
+        
+        private async void ShowPathIssues_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        {
+            await ViewModel.ShowPathIssuesDialogAsync();
+        }
     }
 }
