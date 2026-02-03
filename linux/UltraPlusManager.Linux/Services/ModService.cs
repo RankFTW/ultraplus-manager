@@ -71,7 +71,7 @@ public class ModService : IModService, IDisposable
             var availableVersions = await _modVersionService.GetLast5VersionsAsync(
                 game.Name, 
                 game.Platform, 
-                game.Config?.mod_filename_prefix);
+                game.Config?.mod_filename_prefixes?.FirstOrDefault());
 
             if (availableVersions == null || availableVersions.Count == 0)
             {

@@ -638,7 +638,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var versions = await _modVersionService.GetLast5VersionsAsync(
                 game.Name,
                 game.Platform,
-                game.Config?.mod_filename_prefix);
+                game.Config?.mod_filename_prefixes?.FirstOrDefault());
 
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {

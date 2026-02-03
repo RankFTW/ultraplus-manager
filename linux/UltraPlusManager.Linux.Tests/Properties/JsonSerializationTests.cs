@@ -99,7 +99,7 @@ public class JsonSerializationTests
             no_pak = false,
             no_ue4ss = true,
             install_root_only = false,
-            mod_filename_prefix = "prefix_",
+            mod_filename_prefixes = new List<string> { "prefix_" },
             executable_name = "test.exe",
             exe_path = "bin/test.exe",
             install_folder = "TestFolder",
@@ -124,7 +124,7 @@ public class JsonSerializationTests
         Assert.Equal(original.no_pak, deserialized.no_pak);
         Assert.Equal(original.no_ue4ss, deserialized.no_ue4ss);
         Assert.Equal(original.install_root_only, deserialized.install_root_only);
-        Assert.Equal(original.mod_filename_prefix, deserialized.mod_filename_prefix);
+        Assert.Equal(original.mod_filename_prefixes, deserialized.mod_filename_prefixes);
         Assert.Equal(original.executable_name, deserialized.executable_name);
         Assert.Equal(original.exe_path, deserialized.exe_path);
         Assert.Equal(original.install_folder, deserialized.install_folder);
@@ -154,7 +154,7 @@ public class JsonSerializationTests
               "no_pak": false,
               "no_ue4ss": false,
               "install_root_only": false,
-              "mod_filename_prefix": "",
+              "mod_filename_prefixes": [],
               "note": "",
               "addons": [],
               "launch_options": "",

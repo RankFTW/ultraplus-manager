@@ -21,7 +21,7 @@ public class GameConfig
     public bool no_pak { get; set; }
     public bool no_ue4ss { get; set; }
     public bool install_root_only { get; set; }
-    public string? mod_filename_prefix { get; set; }
+    public List<string>? mod_filename_prefixes { get; set; }
     public string? executable_name { get; set; }
     public string? exe_path { get; set; }
     public string? gamepass_exe_path { get; set; }
