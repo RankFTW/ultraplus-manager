@@ -1428,7 +1428,7 @@ namespace UltraPlusModManager.ViewModels
                                     var installedAddon = registry[SelectedGame.Name]
                                         .Where(a => a.Version != null && 
                                                     !string.IsNullOrEmpty(addon.FileName) && 
-                                                    a.Version.Contains(addon.FileName, StringComparison.OrdinalIgnoreCase))
+                                                    ModVersionService.VersionMatchesAddon(a.Version, addon.FileName))
                                         .OrderByDescending(a => a.InstallDate)
                                         .FirstOrDefault();
                                     
@@ -1465,7 +1465,7 @@ namespace UltraPlusModManager.ViewModels
                             }
                             
                             // Match available version from batch fetch
-                            var latestAddon = allAvailableAddons.FirstOrDefault(a => a.FileName.Contains(addon.FileName, StringComparison.OrdinalIgnoreCase));
+                            var latestAddon = allAvailableAddons.FirstOrDefault(a => ModVersionService.MatchesAddonName(a.FileName, SelectedGame.Name, addon.FileName));
                             if (latestAddon != null)
                             {
                                 newAddon.AvailableVersion = "v" + latestAddon.Version.TrimEnd('.');
@@ -1474,7 +1474,7 @@ namespace UltraPlusModManager.ViewModels
                             // Use description from manifest if available, otherwise from config
                             if (string.IsNullOrEmpty(newAddon.Description))
                             {
-                                var manifestEntry = allAvailableAddons.FirstOrDefault(a => a.FileName.Contains(addon.FileName, StringComparison.OrdinalIgnoreCase));
+                                var manifestEntry = allAvailableAddons.FirstOrDefault(a => ModVersionService.MatchesAddonName(a.FileName, SelectedGame.Name, addon.FileName));
                                 if (manifestEntry != null && !string.IsNullOrEmpty(manifestEntry.Description))
                                 {
                                     newAddon.Description = manifestEntry.Description;

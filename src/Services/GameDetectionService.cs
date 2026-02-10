@@ -15,9 +15,23 @@ namespace UltraPlusModManager.Services
 {
     public class GameDetectionService
     {
-        public GameDetectionService()
+        private readonly IPathResolutionService _pathService;
+        private readonly PathResolutionLog _pathLog;
+
+        public GameDetectionService() : this(new PathResolutionService(), new PathResolutionLog())
         {
         }
+
+        public GameDetectionService(IPathResolutionService pathService, PathResolutionLog pathLog)
+        {
+            _pathService = pathService ?? new PathResolutionService();
+            _pathLog = pathLog ?? new PathResolutionLog();
+        }
+
+        /// <summary>
+        /// Gets the path resolution log containing any issues encountered during detection.
+        /// </summary>
+        public PathResolutionLog PathLog => _pathLog;
 
         public (List<Game> DetectedGames, List<string> NotDetectedGames) DetectGamesWithNotFound()
         {
@@ -69,19 +83,29 @@ namespace UltraPlusModManager.Services
                 var manualGames = dataService.LoadData<Dictionary<string, string>>("manual_games.json");
                 foreach (var entry in manualGames)
                 {
-                    if (!Directory.Exists(entry.Value) || !seenPaths.Add(entry.Value)) continue;
+                    // Resolve the manual game path in case it's a symlink
+                    var resolvedPath = _pathService.ResolvePath(entry.Value);
+                    if (resolvedPath == null)
+                    {
+                        _pathLog.AddIssue(entry.Value, PathResolutionError.BrokenSymlink,
+                            $"Manual game path could not be resolved: {entry.Key}",
+                            entry.Key);
+                        continue;
+                    }
+                    
+                    if (!Directory.Exists(resolvedPath) || !seenPaths.Add(resolvedPath)) continue;
                     if (!GameDatabase.SupportedGames.TryGetValue(entry.Key, out var config)) continue;
                     
-                    var platform = entry.Value.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) ||
-                                   entry.Value.Contains("XboxGames", StringComparison.OrdinalIgnoreCase) ||
-                                   File.Exists(Path.Combine(entry.Value, "GameLaunchHelper.exe")) ? "GamePass" : "Manual";
+                    var platform = resolvedPath.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) ||
+                                   resolvedPath.Contains("XboxGames", StringComparison.OrdinalIgnoreCase) ||
+                                   File.Exists(Path.Combine(resolvedPath, "GameLaunchHelper.exe")) ? "GamePass" : "Manual";
                     
-                    var (hasPak, hasUE4SS, winFolder) = CheckUltraPlusComponents(entry.Value, config, platform);
+                    var (hasPak, hasUE4SS, winFolder) = CheckUltraPlusComponents(resolvedPath, config, platform);
                     games.Add(new Game
                     {
                         Name = entry.Key,
                         DisplayName = !string.IsNullOrEmpty(config.full_name) ? config.full_name : config.game_name,
-                        Path = entry.Value,
+                        Path = resolvedPath,
                         Platform = platform,
                         IsInstalled = true,
                         HasUltraPlus = hasPak || hasUE4SS,
@@ -107,18 +131,44 @@ namespace UltraPlusModManager.Services
                 var steamPath = key?.GetValue("InstallPath")?.ToString();
                 if (steamPath == null) return games;
 
-                var libraryFoldersPath = Path.Combine(steamPath, "steamapps", "libraryfolders.vdf");
-                if (!File.Exists(libraryFoldersPath)) return games;
+                // Resolve Steam path in case it's a symlink
+                var resolvedSteamPath = _pathService.ResolvePath(steamPath);
+                if (resolvedSteamPath == null)
+                {
+                    _pathLog.AddIssue(steamPath, PathResolutionError.BrokenSymlink, 
+                        "Steam installation path could not be resolved");
+                    return games;
+                }
+
+                var libraryFoldersPath = Path.Combine(resolvedSteamPath, "steamapps", "libraryfolders.vdf");
+                
+                // Resolve the VDF file path
+                var resolvedVdfPath = _pathService.ResolvePath(libraryFoldersPath);
+                if (resolvedVdfPath == null || !File.Exists(resolvedVdfPath))
+                {
+                    return games;
+                }
 
                 // Parse VDF format for all library paths
-                var libraryPaths = ParseSteamLibraryPaths(libraryFoldersPath, steamPath);
+                var libraryPaths = ParseSteamLibraryPaths(resolvedVdfPath, resolvedSteamPath);
 
                 foreach (var libraryPath in libraryPaths)
                 {
-                    var commonPath = Path.Combine(libraryPath, "common");
-                    if (Directory.Exists(commonPath))
+                    // Resolve each library path before scanning
+                    var resolvedLibraryPath = _pathService.ResolvePath(libraryPath);
+                    if (resolvedLibraryPath == null)
                     {
-                        games.AddRange(ScanForSupportedGames(commonPath, "Steam", libraryPath, seenPaths));
+                        _pathLog.AddIssue(libraryPath, PathResolutionError.BrokenSymlink,
+                            $"Steam library path could not be resolved: {libraryPath}");
+                        continue;
+                    }
+
+                    var commonPath = Path.Combine(resolvedLibraryPath, "common");
+                    var resolvedCommonPath = _pathService.ResolvePath(commonPath);
+                    
+                    if (resolvedCommonPath != null && Directory.Exists(resolvedCommonPath))
+                    {
+                        games.AddRange(ScanForSupportedGames(resolvedCommonPath, "Steam", resolvedLibraryPath, seenPaths));
                     }
                 }
             }
@@ -233,11 +283,25 @@ namespace UltraPlusModManager.Services
                         }
 
                         var targetDir = stringBuilder.ToString();
-                        if (!Directory.Exists(targetDir)) continue;
-
-                        foreach (var gameDirectory in Directory.GetDirectories(targetDir))
+                        
+                        // Resolve the target directory in case it's a symlink
+                        var resolvedTargetDir = _pathService.ResolvePath(targetDir);
+                        if (resolvedTargetDir == null)
                         {
-                            var configFile = Path.Combine(gameDirectory, "Content", "MicrosoftGame.config");
+                            _pathLog.AddIssue(targetDir, PathResolutionError.BrokenSymlink,
+                                $"GamePass gaming root directory could not be resolved: {targetDir}");
+                            continue;
+                        }
+                        
+                        if (!Directory.Exists(resolvedTargetDir)) continue;
+
+                        foreach (var gameDirectory in Directory.GetDirectories(resolvedTargetDir))
+                        {
+                            // Resolve each game directory
+                            var resolvedGameDir = _pathService.ResolvePath(gameDirectory);
+                            if (resolvedGameDir == null) continue;
+                            
+                            var configFile = Path.Combine(resolvedGameDir, "Content", "MicrosoftGame.config");
                             if (!File.Exists(configFile)) continue;
 
                             try
@@ -252,7 +316,7 @@ namespace UltraPlusModManager.Services
                                 var identityNodeName = identityNode?.Attributes?["Name"]?.Value;
                                 if (string.IsNullOrEmpty(identityNodeName)) continue;
 
-                                gameNamesToFindPackages[identityNodeName] = gameDirectory;
+                                gameNamesToFindPackages[identityNodeName] = resolvedGameDir;
                             }
                             catch { }
                         }
@@ -359,9 +423,20 @@ namespace UltraPlusModManager.Services
 
                         if (manifest?.AppCategories?.Contains("games") != true) continue;
                         if (manifest.AppName != manifest.MainGameAppName) continue;
-                        if (!Directory.Exists(manifest.InstallLocation) || !seenPaths.Add(manifest.InstallLocation)) continue;
+                        
+                        // Resolve the install location in case it's a symlink
+                        var resolvedInstallLocation = _pathService.ResolvePath(manifest.InstallLocation);
+                        if (resolvedInstallLocation == null)
+                        {
+                            _pathLog.AddIssue(manifest.InstallLocation, PathResolutionError.BrokenSymlink,
+                                $"Epic game install location could not be resolved: {manifest.DisplayName}",
+                                manifest.DisplayName);
+                            continue;
+                        }
+                        
+                        if (!Directory.Exists(resolvedInstallLocation) || !seenPaths.Add(resolvedInstallLocation)) continue;
 
-                        var dirName = Path.GetFileName(manifest.InstallLocation);
+                        var dirName = Path.GetFileName(resolvedInstallLocation);
                         var matchedGame = FindMatchingGame(dirName);
                         if (matchedGame == null) continue;
 
@@ -369,13 +444,13 @@ namespace UltraPlusModManager.Services
                         var gameKey = matchedGame.Value.Key;
                         var displayName = !string.IsNullOrEmpty(config.full_name) ? config.full_name : config.game_name;
 
-                        var (hasPak, hasUE4SS, winFolder) = CheckUltraPlusComponents(manifest.InstallLocation, config, "Epic", gameKey);
+                        var (hasPak, hasUE4SS, winFolder) = CheckUltraPlusComponents(resolvedInstallLocation, config, "Epic", gameKey);
 
                         var game = new Game
                         {
                             Name = gameKey,
                             DisplayName = string.IsNullOrEmpty(displayName) ? dirName : displayName,
-                            Path = manifest.InstallLocation,
+                            Path = resolvedInstallLocation,
                             Platform = "Epic",
                             IsInstalled = true,
                             HasUltraPlus = hasPak || hasUE4SS,
@@ -439,10 +514,27 @@ namespace UltraPlusModManager.Services
                 
                 foreach (var dir in Directory.GetDirectories(basePath))
                 {
-                    var dirName = Path.GetFileName(dir);
-                    var matchedGame = FindMatchingGame(dirName);
+                    // Resolve each game directory in case it's a symlink
+                    var resolvedDir = _pathService.ResolvePath(dir);
+                    if (resolvedDir == null)
+                    {
+                        var dirName = Path.GetFileName(dir);
+                        _pathLog.AddIssue(dir, PathResolutionError.BrokenSymlink,
+                            $"Game directory could not be resolved: {dirName}",
+                            dirName);
+                        continue;
+                    }
+                    
+                    // Skip if resolved path is in user profile (symlink could point there)
+                    if (!string.IsNullOrEmpty(userProfile) && resolvedDir.StartsWith(userProfile, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    
+                    var gameDirName = Path.GetFileName(resolvedDir);
+                    var matchedGame = FindMatchingGame(gameDirName);
 
-                    if (matchedGame != null && (seenPaths?.Add(dir) ?? true))
+                    if (matchedGame != null && (seenPaths?.Add(resolvedDir) ?? true))
                     {
                         var config = matchedGame.Value.Value;
                         var gameKey = matchedGame.Value.Key;
@@ -454,27 +546,33 @@ namespace UltraPlusModManager.Services
                         string steamAppId = null;
                         if (platform == "Steam" && libraryPath != null)
                         {
-                            steamAppId = GetSteamAppId(dirName, libraryPath);
+                            steamAppId = GetSteamAppId(gameDirName, libraryPath);
                             if (string.IsNullOrEmpty(steamAppId))
                                 continue;
                                 
                             // Check if executable exists using stored data
                             if (!string.IsNullOrEmpty(config.exe_path))
                             {
-                                var exePath = Path.Combine(dir, config.exe_path);
+                                var exePath = Path.Combine(resolvedDir, config.exe_path);
                                 if (!File.Exists(exePath))
                                     continue;
                             }
                         }
                         
-                        var gamePath = dir;
-                        var (hasPak, hasUE4SS, winFolder) = CheckUltraPlusComponents(gamePath, config, platform, gameKey);
+                        var (hasPak, hasUE4SS, winFolder) = CheckUltraPlusComponents(resolvedDir, config, platform, gameKey);
+                        
+                        // Validate game structure - require Win folder for non-install_root_only games
+                        if (!config.install_root_only && winFolder == null)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"Skipping {gameKey}: no Win folder found (not a valid UE game structure)");
+                            continue;
+                        }
                                                 
                         var game = new Game
                         {
                             Name = gameKey,
-                            DisplayName = string.IsNullOrEmpty(displayName) ? dirName : displayName,
-                            Path = gamePath,
+                            DisplayName = string.IsNullOrEmpty(displayName) ? gameDirName : displayName,
+                            Path = resolvedDir,  // Store the resolved path
                             Platform = platform,
                             IsInstalled = true,
                             HasUltraPlus = hasPak || hasUE4SS,
@@ -591,7 +689,7 @@ namespace UltraPlusModManager.Services
             System.Diagnostics.Debug.WriteLine($"Trying to match directory: {dirName}");
             var normalizedDirName = NormalizeName(dirName);
             
-            // First pass: exact matches only
+            // First pass: exact matches only (install_folder or gamepass_install_folder)
             foreach (var game in GameDatabase.SupportedGames)
             {
                 if (!string.IsNullOrEmpty(game.Value.install_folder) && 
@@ -609,10 +707,35 @@ namespace UltraPlusModManager.Services
                 }
             }
             
-            // Second pass: other matching methods
+            // Second pass: exact search term matches
+            // Collect all matches first, then pick the most specific one
+            var exactSearchMatches = new List<(KeyValuePair<string, GameConfig> game, string matchedTerm)>();
             foreach (var game in GameDatabase.SupportedGames)
             {
-                // For EA games, check if the great-grandparent directory name matches (EA Games/GameName)
+                if (GameDatabase.GameSearchTerms.TryGetValue(game.Key, out var searchTerms))
+                {
+                    foreach (var term in searchTerms)
+                    {
+                        if (dirName.Equals(term, StringComparison.OrdinalIgnoreCase))
+                        {
+                            exactSearchMatches.Add((game, term));
+                            break;
+                        }
+                    }
+                }
+            }
+            
+            if (exactSearchMatches.Count > 0)
+            {
+                // Return the match with the longest term (most specific)
+                var bestMatch = exactSearchMatches.OrderByDescending(m => m.matchedTerm.Length).First();
+                System.Diagnostics.Debug.WriteLine($"Matched by exact search terms: {bestMatch.game.Key}");
+                return bestMatch.game;
+            }
+            
+            // Third pass: EA games ancestor directory check
+            foreach (var game in GameDatabase.SupportedGames)
+            {
                 var currentPath = dirName;
                 for (int i = 0; i < 4; i++)
                 {
@@ -627,33 +750,26 @@ namespace UltraPlusModManager.Services
                         return game;
                     }
                 }
-                
-                // Fallback to search terms
-                if (GameDatabase.GameSearchTerms.TryGetValue(game.Key, out var searchTerms))
-                {
-                    if (searchTerms.Any(term => dirName.Equals(term, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        System.Diagnostics.Debug.WriteLine($"Matched by exact search terms: {game.Key}");
-                        return game;
-                    }
-                }
             }
             
-            // Third pass: normalized fuzzy matches as last resort
+            // Fourth pass: normalized exact matches only as last resort
+            // Only match if normalized names are exactly equal - no partial/fuzzy matching
             foreach (var game in GameDatabase.SupportedGames)
             {
                 if (GameDatabase.GameSearchTerms.TryGetValue(game.Key, out var searchTerms))
                 {
-                    if (searchTerms.Any(term => 
+                    foreach (var term in searchTerms)
                     {
                         var normalizedTerm = NormalizeName(term);
                         // Require minimum length to avoid false positives
-                        if (normalizedTerm.Length <= 5) return false;
-                        return normalizedDirName.Contains(normalizedTerm, StringComparison.OrdinalIgnoreCase);
-                    }))
-                    {
-                        System.Diagnostics.Debug.WriteLine($"Matched by normalized search terms: {game.Key}");
-                        return game;
+                        if (normalizedTerm.Length <= 5) continue;
+                        
+                        // Only exact normalized match - no partial matching to avoid false positives
+                        if (normalizedDirName.Equals(normalizedTerm, StringComparison.OrdinalIgnoreCase))
+                        {
+                            System.Diagnostics.Debug.WriteLine($"Matched by normalized search terms: {game.Key} (term: {term})");
+                            return game;
+                        }
                     }
                 }
             }
@@ -903,6 +1019,7 @@ namespace UltraPlusModManager.Services
                     return null;
                 }
                 
+                // First: exact install_folder match
                 foreach (var game in GameDatabase.SupportedGames)
                 {
                     if (!string.IsNullOrEmpty(game.Value.install_folder) && 
@@ -910,14 +1027,28 @@ namespace UltraPlusModManager.Services
                     {
                         return game;
                     }
-                    
+                }
+                
+                // Second: collect all matches and pick the most specific (longest term)
+                var matches = new List<(KeyValuePair<string, GameConfig> game, string term)>();
+                foreach (var game in GameDatabase.SupportedGames)
+                {
                     if (GameDatabase.GameSearchTerms.TryGetValue(game.Key, out var searchTerms))
                     {
-                        if (searchTerms.Any(term => gameName.Contains(term, StringComparison.OrdinalIgnoreCase)))
+                        foreach (var term in searchTerms)
                         {
-                            return game;
+                            if (gameName.Contains(term, StringComparison.OrdinalIgnoreCase))
+                            {
+                                matches.Add((game, term));
+                            }
                         }
                     }
+                }
+                
+                if (matches.Count > 0)
+                {
+                    // Return the match with the longest term (most specific)
+                    return matches.OrderByDescending(m => m.term.Length).First().game;
                 }
             }
             catch (Exception ex)

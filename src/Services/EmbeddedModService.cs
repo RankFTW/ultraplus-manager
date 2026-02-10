@@ -919,7 +919,7 @@ namespace UltraPlusModManager.Services
                 }
                 
                 var gameAddons = registry[game.Name];
-                var addonToRemove = gameAddons.FirstOrDefault(a => a.Version.Contains(addon.FileName, StringComparison.OrdinalIgnoreCase));
+                var addonToRemove = gameAddons.FirstOrDefault(a => ModVersionService.VersionMatchesAddon(a.Version, addon.FileName));
                 
                 if (addonToRemove == null)
                 {

@@ -71,7 +71,7 @@ namespace UltraPlusModManager.Services
                 IEnumerable<ModFileEntry> query = manifest.files
                     .Where(f => f.filename.StartsWith(gameKey + " ", StringComparison.OrdinalIgnoreCase) &&
                                f.filename.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
-                               (string.IsNullOrEmpty(addonName) || f.filename.Contains(addonName, StringComparison.OrdinalIgnoreCase)))
+                               (string.IsNullOrEmpty(addonName) || MatchesAddonName(f.filename, gameKey, addonName)))
                     .OrderByDescending(f => DateTime.Parse(f.updated, CultureInfo.InvariantCulture));
                 
                 if (maxVersions > 0)
@@ -117,6 +117,60 @@ namespace UltraPlusModManager.Services
             {
                 return null;
             }
+        }
+
+        /// <summary>
+        /// Checks if a filename exactly matches an addon name (not substring).
+        /// Handles format: "GameKey AddonName Ultra Plus vX.X.zip" or "GameKey AddonName vX.X.zip"
+        /// </summary>
+        public static bool MatchesAddonName(string filename, string gameKey, string addonName)
+        {
+            // Filename format: "GameKey AddonName Ultra Plus vX.X.zip"
+            // Extract the addon name portion between gameKey and version
+            var nameWithoutExt = Path.GetFileNameWithoutExtension(filename);
+            var prefix = gameKey + " ";
+            
+            if (!nameWithoutExt.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return false;
+            
+            var afterGameKey = nameWithoutExt.Substring(prefix.Length);
+            
+            // Find version marker " v" to isolate addon name
+            var vIndex = afterGameKey.LastIndexOf(" v", StringComparison.OrdinalIgnoreCase);
+            var extractedAddonName = vIndex >= 0 ? afterGameKey.Substring(0, vIndex) : afterGameKey;
+            
+            // Remove "Ultra Plus" suffix if present
+            if (extractedAddonName.EndsWith(" Ultra Plus", StringComparison.OrdinalIgnoreCase))
+                extractedAddonName = extractedAddonName.Substring(0, extractedAddonName.Length - " Ultra Plus".Length);
+            
+            // Exact match on addon name
+            return extractedAddonName.Equals(addonName, StringComparison.OrdinalIgnoreCase);
+        }
+        
+        /// <summary>
+        /// Checks if a version string (from registry) matches an addon filename exactly.
+        /// Registry format: "GameKey AddonName Ultra Plus vX.X.X.zip" or "GameKey AddonName vX.X.zip"
+        /// addonFileName is just the identifier like "NoEnvRimLight"
+        /// </summary>
+        public static bool VersionMatchesAddon(string version, string addonFileName)
+        {
+            if (string.IsNullOrEmpty(version) || string.IsNullOrEmpty(addonFileName))
+                return false;
+            
+            var nameWithoutExt = Path.GetFileNameWithoutExtension(version);
+            
+            // Find version marker " v" to isolate the part before version
+            var vIndex = nameWithoutExt.LastIndexOf(" v", StringComparison.OrdinalIgnoreCase);
+            var beforeVersion = vIndex >= 0 ? nameWithoutExt.Substring(0, vIndex) : nameWithoutExt;
+            
+            // Remove "Ultra Plus" suffix if present
+            if (beforeVersion.EndsWith(" Ultra Plus", StringComparison.OrdinalIgnoreCase))
+                beforeVersion = beforeVersion.Substring(0, beforeVersion.Length - " Ultra Plus".Length);
+            
+            // Now beforeVersion is "GameKey AddonName"
+            // Check if it ends with the exact addon name (with space before it)
+            return beforeVersion.EndsWith(" " + addonFileName, StringComparison.OrdinalIgnoreCase) ||
+                   beforeVersion.Equals(addonFileName, StringComparison.OrdinalIgnoreCase);
         }
 
         private string ExtractVersionFromFileName(string fileName)
