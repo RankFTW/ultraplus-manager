@@ -58,5 +58,8 @@ GAME_WHITELIST = [
     "QuarantineZone",
     "TheAscent",
     "CodeVein",
-    "CodeVein2"
+    "CodeVein2",
+    "Bellwright",
+    "RomeoIsADeadMan",
+    "HighOnLife2"
 ]

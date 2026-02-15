@@ -18,6 +18,8 @@ namespace UltraPlusModManager.Services
         private readonly string _gameDataUrl = "https://d25cpafae92g0h.cloudfront.net/gamedata.json";
         private readonly string _gamesTableUrl = "https://d25cpafae92g0h.cloudfront.net/GAMES_TABLE.html";
         private readonly string _versionUrl = "https://d25cpafae92g0h.cloudfront.net/version.json";
+        private readonly string _descriptionOverridesUrl = "https://d25cpafae92g0h.cloudfront.net/description_overrides.json";
+        private readonly string _uiCategoriesUrl = "https://d25cpafae92g0h.cloudfront.net/ui_categories.json";
         private readonly string _modsManifestFile = "mods_manifest.json";
         private readonly string _addonsManifestFile = "addons_manifest.json";
         
@@ -85,6 +87,78 @@ namespace UltraPlusModManager.Services
             }
         }
 
+        /// <summary>
+        /// Checks if a newer version of description_overrides.json is available on CloudFront.
+        /// Uses HEAD request to check Last-Modified header and compares with local file timestamp.
+        /// </summary>
+        /// <param name="cancellationToken">Token to cancel the operation.</param>
+        /// <returns>True if an update is available, false otherwise.</returns>
+        public async Task<bool> CheckForDescriptionOverridesUpdate(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(RequestTimeout);
+                
+                var url = $"{_descriptionOverridesUrl}?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+                var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token);
+                if (!response.IsSuccessStatusCode) return false;
+                
+                var lastModified = response.Content.Headers.LastModified?.DateTime;
+                if (!lastModified.HasValue) return false;
+                
+                var localPath = GetLocalDescriptionOverridesPath();
+                if (!File.Exists(localPath)) return true;
+                
+                var localLastWrite = File.GetLastWriteTimeUtc(localPath);
+                return lastModified.Value > localLastWrite;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Checks if a newer version of ui_categories.json is available on CloudFront.
+        /// Uses GET request to check Last-Modified header and compares with local file timestamp.
+        /// </summary>
+        /// <param name="cancellationToken">Token to cancel the operation.</param>
+        /// <returns>True if an update is available, false otherwise.</returns>
+        public async Task<bool> CheckForUiCategoriesUpdate(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(RequestTimeout);
+                
+                var url = $"{_uiCategoriesUrl}?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+                var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token);
+                if (!response.IsSuccessStatusCode) return false;
+                
+                var lastModified = response.Content.Headers.LastModified?.DateTime;
+                if (!lastModified.HasValue) return false;
+                
+                var localPath = GetLocalUiCategoriesPath();
+                if (!File.Exists(localPath)) return true;
+                
+                var localLastWrite = File.GetLastWriteTimeUtc(localPath);
+                return lastModified.Value > localLastWrite;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public async Task<bool> UpdateGameData(CancellationToken cancellationToken = default)
         {
             try
@@ -97,6 +171,76 @@ namespace UltraPlusModManager.Services
                 var gameDataPath = GetLocalGameDataPath();
                 Directory.CreateDirectory(Path.GetDirectoryName(gameDataPath)!);
                 await File.WriteAllTextAsync(gameDataPath, gameDataContent, timeoutCts.Token);
+                return true;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Downloads the latest description_overrides.json from CloudFront and saves it to the local cache.
+        /// Validates the JSON content before saving to ensure it's a valid dictionary format.
+        /// </summary>
+        /// <param name="cancellationToken">Token to cancel the operation.</param>
+        /// <returns>True if the update was successful, false otherwise.</returns>
+        public async Task<bool> UpdateDescriptionOverrides(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(RequestTimeout);
+                
+                var url = $"{_descriptionOverridesUrl}?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+                var content = await _httpClient.GetStringAsync(url, timeoutCts.Token);
+                
+                // Validate JSON before saving - must be a valid Dictionary<string, string>
+                var options = new JsonSerializerOptions { AllowTrailingCommas = true };
+                JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, string>>(content, options);
+                
+                var path = GetLocalDescriptionOverridesPath();
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                await File.WriteAllTextAsync(path, content, timeoutCts.Token);
+                return true;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Downloads the latest ui_categories.json from CloudFront and saves it to the local cache.
+        /// Validates the JSON content before saving to ensure it's a valid dictionary of string to list of strings.
+        /// </summary>
+        /// <param name="cancellationToken">Token to cancel the operation.</param>
+        /// <returns>True if the update was successful, false otherwise.</returns>
+        public async Task<bool> UpdateUiCategories(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(RequestTimeout);
+                
+                var url = $"{_uiCategoriesUrl}?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+                var content = await _httpClient.GetStringAsync(url, timeoutCts.Token);
+                
+                // Validate JSON before saving - must be a valid Dictionary<string, List<string>>
+                var options = new JsonSerializerOptions { AllowTrailingCommas = true };
+                JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<string>>>(content, options);
+                
+                var path = GetLocalUiCategoriesPath();
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                await File.WriteAllTextAsync(path, content, timeoutCts.Token);
                 return true;
             }
             catch (OperationCanceledException)
@@ -262,6 +406,24 @@ namespace UltraPlusModManager.Services
         private string GetLocalGameDataPath()
         {
             return Path.Combine(PathService.GetDataPath(), "gamedata.json");
+        }
+
+        /// <summary>
+        /// Gets the local file path for the cached description_overrides.json file.
+        /// </summary>
+        /// <returns>The full path to the local description overrides cache file.</returns>
+        private string GetLocalDescriptionOverridesPath()
+        {
+            return Path.Combine(PathService.GetDataPath(), "description_overrides.json");
+        }
+
+        /// <summary>
+        /// Gets the local file path for the cached ui_categories.json file.
+        /// </summary>
+        /// <returns>The full path to the local UI categories cache file.</returns>
+        private string GetLocalUiCategoriesPath()
+        {
+            return Path.Combine(PathService.GetDataPath(), "ui_categories.json");
         }
 
         public static string GetLocalGamesTablePath()

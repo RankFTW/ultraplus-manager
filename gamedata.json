@@ -20,6 +20,24 @@
       "gamepass_install_folder": "Avowed",
       "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
+    "Bellwright": {
+      "game_name": "Bellwright",
+      "full_name": "Bellwright",
+      "ue_game_path": "Bellwright",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/bellwright",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "exe_path": "Bellwright/Binaries/Win64/BellwrightGame-Win64-Shipping.exe",
+      "install_folder": "Bellwright",
+      "dlss_dll_path": "Bellwright/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
     "Bloodlines2": {
       "game_name": "Bloodlines2",
       "full_name": "Bloodlines 2",
@@ -120,8 +138,23 @@
           "Description": ""
         },
         {
+          "Name": "NoEnvRimLight",
+          "FileName": "NoEnvRimLight",
+          "Description": ""
+        },
+        {
+          "Name": "NoEnvRimLight_NoCharacterLight",
+          "FileName": "NoEnvRimLight_NoCharacterLight",
+          "Description": ""
+        },
+        {
           "Name": "Optimizations",
           "FileName": "Optimizations",
+          "Description": ""
+        },
+        {
+          "Name": "SkipIntro",
+          "FileName": "SkipIntro",
           "Description": ""
         },
         {
@@ -384,6 +417,24 @@
       "exe_path": "HellIsUs/Binaries/Win64/HellIsUs-Win64-Shipping.exe",
       "install_folder": "Hell Is Us",
       "dlss_dll_path": "HellIsUs/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "HighOnLife2": {
+      "game_name": "HighOnLife2",
+      "full_name": "High On Life 2",
+      "ue_game_path": "HighOnLife2",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/highonlife2",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "exe_path": "HighOnLife2/Binaries/Win64/HighOnLife2-Win64-Shipping.exe",
+      "install_folder": "HighOnLife2",
+      "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "Hogwarts": {
       "game_name": "Hogwarts",
@@ -752,6 +803,30 @@
       "install_folder": "RoboCop Rogue City - Unfinished Business",
       "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
+    "RomeoIsADeadMan": {
+      "game_name": "RomeoIsADeadMan",
+      "full_name": "ROMEO IS A DEAD MAN",
+      "ue_game_path": "SevGame",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/romeoisadeadman",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "note": "",
+      "addons": [
+        {
+          "Name": "NoLetterBox",
+          "FileName": "NoLetterBox",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "exe_path": "SevGame/Binaries/Win64/SevGame-Win64-Shipping.exe",
+      "install_folder": "ROMEO IS A DEAD MAN",
+      "dlss_dll_path": "SevGame/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
     "Runescape": {
       "game_name": "Runescape",
       "full_name": "RuneScape",
@@ -782,7 +857,18 @@
       "install_root_only": false,
       "mod_filename_prefixes": [],
       "note": "",
-      "addons": [],
+      "addons": [
+        {
+          "Name": "NoCharacterLight",
+          "FileName": "NoCharacterLight",
+          "Description": ""
+        },
+        {
+          "Name": "RTShadows",
+          "FileName": "RTShadows",
+          "Description": ""
+        }
+      ],
       "launch_options": "",
       "exe_path": "SHProto/Binaries/Win64/SHProto-Win64-Shipping.exe",
       "install_folder": "SILENT HILL 2",
@@ -1252,7 +1338,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
-      "note": "Requires mod enabler: [Download from Nexus](https://www.nexusmods.com/blackmythwukong/mods/133)",
+      "note": "Requires mod enabler: [Download from Nexus](https://www.nexusmods.com/blackmythwukong/mods/133) - majority of lighting settings are for non RT - reflection quality, RayReconstruction, RayTracingCullingRadius and RTGI_Bounces are for RT",
       "addons": [],
       "launch_options": "",
       "exe_path": "b1/Binaries/Win64/b1-Win64-Shipping.exe",
@@ -1263,6 +1349,9 @@
   "GameSearchTerms": {
     "Avowed": [
       "Avowed"
+    ],
+    "Bellwright": [
+      "Bellwright"
     ],
     "Bloodlines2": [
       "Bloodlines 2",
@@ -1337,6 +1426,10 @@
     "HellIsUs": [
       "Hell Is Us",
       "HellIsUs"
+    ],
+    "HighOnLife2": [
+      "High On Life 2",
+      "HighOnLife2"
     ],
     "Hogwarts": [
       "Hogwarts",
@@ -1424,6 +1517,10 @@
       "RoboCop: Rogue City - Unfinished Business",
       "RoboCop:RogueCity-UnfinishedBusiness",
       "RobocopUnfinishedBusiness"
+    ],
+    "RomeoIsADeadMan": [
+      "ROMEO IS A DEAD MAN",
+      "ROMEOISADEADMAN"
     ],
     "Runescape": [
       "RSDragonwilds",

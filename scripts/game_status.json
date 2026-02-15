@@ -147,7 +147,7 @@
     "status": "green",
     "nexus": "green",
     "wiki": "green",
-    "notes": "Presets do not work with UPM"
+    "notes": ""
   },
   "OfAshAndSteel": {
     "status": "green",
@@ -199,9 +199,9 @@
   },
   "SilentHill2": {
     "status": "green",
-    "nexus": "yellow",
+    "nexus": "green",
     "wiki": "green",
-    "notes": "Nexus needs to be updated"
+    "notes": ""
   },
   "SilentHillF": {
     "status": "green",
@@ -237,7 +237,7 @@
     "status": "green",
     "nexus": "red",
     "wiki": "green",
-    "notes": ""
+    "notes": "Recently refactored to U+ 2.0"
   },
   "Survivor": {
     "status": "green",
@@ -309,7 +309,7 @@
     "status": "green",
     "nexus": "red",
     "wiki": "green",
-    "notes": ""
+    "notes": "Recently refactored to U+ 2.0"
   },
   "Witchfire": {
     "status": "green",
@@ -330,6 +330,48 @@
     "notes": ""
   },
   "StarRupture": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "QuarantineZone": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "TheAscent": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "green",
+    "notes": ""
+  },
+  "CodeVein": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "green",
+    "notes": ""
+  },
+  "CodeVein2": {
+    "status": "green",
+    "nexus": "green",
+    "wiki": "green",
+    "notes": ""
+  },
+  "Bellwright": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "RomeoIsADeadMan": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "HighOnLife2": {
     "status": "green",
     "nexus": "red",
     "wiki": "green",

@@ -14,7 +14,9 @@
     "VSync",
     "FOV",
     "HDR",
-    "DynamicFPS"
+    "DynamicFPS",
+    "DebugLogging",
+    "ScreenPercentage"
   ],
   "U+ Custom": [
     "FGCutscenes",
@@ -44,7 +46,8 @@
     "TuneContactShadows",
     "ReduceFleshyReflectionCost",
     "DisableFakeLights",
-    "FakeRectangleLights"
+    "FakeRectangleLights",
+    "FixFlickeringFoliage"
   ],
   "Lighting": [
     "DynamicLighting",
@@ -77,7 +80,10 @@
     "RoughSpecularMode",
     "LightingMaxIntensity",
     "LightingMinimizeLeakage",
-    "SkinSubsurfaceScattering"
+    "SkinSubsurfaceScattering",
+    "MegaLightsQuality",
+    "MegaLightsVolume",
+    "MegaLights"
   ],
   "Reflections": [
     "BetterReflectionSDFs",
@@ -86,7 +92,9 @@
     "ReflectionSmoothness",
     "ReflectionBounces",
     "ScreenSpaceReflections",
-    "FixSkylightInReflections"
+    "FixSkylightInReflections",
+    "AlternateReflections",
+    "TranslucentReflections"
   ],
   "Postprocessing": [
     "Bloom",
@@ -104,7 +112,8 @@
     "SharpeningFilter",
     "FilmGrain",
     "LightShaftBlur",
-    "LightShaftIntensity"
+    "LightShaftIntensity",
+    "TemporalAAQuality"
   ],
   "Shadows": [
     "ExtendedShadowQuality",
@@ -124,7 +133,11 @@
     "RayTracingCullingRadius",
     "HardwareLumen",
     "RTAllOfTheLights",
-    "RaytracingMode"
+    "RaytracingMode",
+    "RTShadowQuality",
+    "Denoising",
+    "RayTracedAmbientOcclusion",
+    "RayTracedReflections"
   ],
   "Draw Distance": [
     "GrassDensity",

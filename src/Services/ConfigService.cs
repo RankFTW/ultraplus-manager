@@ -14,37 +14,24 @@ namespace UltraPlusModManager.Services
     public class ConfigService
     {
         private readonly ConfigCategoryService _categoryService;
-        private readonly Dictionary<string, string> _descriptionOverrides;
+        private readonly IDescriptionOverrideService _descriptionOverrideService;
         private readonly Dictionary<string, Dictionary<string, string>> _performanceCosts;
         private readonly IPathResolutionService _pathService;
         
-        public ConfigService() : this(new PathResolutionService())
+        public ConfigService() : this(new PathResolutionService(), new DescriptionOverrideService())
         {
         }
 
-        public ConfigService(IPathResolutionService pathService)
+        public ConfigService(IPathResolutionService pathService) : this(pathService, new DescriptionOverrideService())
+        {
+        }
+
+        public ConfigService(IPathResolutionService pathService, IDescriptionOverrideService descriptionOverrideService)
         {
             _categoryService = new ConfigCategoryService();
-            _descriptionOverrides = LoadDescriptionOverrides();
+            _descriptionOverrideService = descriptionOverrideService ?? new DescriptionOverrideService();
             _performanceCosts = LoadPerformanceCosts();
             _pathService = pathService ?? new PathResolutionService();
-        }
-
-        private Dictionary<string, string> LoadDescriptionOverrides()
-        {
-            try
-            {
-                var assembly = Assembly.GetExecutingAssembly();
-                var resourceName = "UltraPlusModManager.src.Data.UltraPlusSettings_description_overrides.json";
-                using var stream = assembly.GetManifestResourceStream(resourceName);
-                if (stream != null)
-                {
-                    var options = new JsonSerializerOptions { AllowTrailingCommas = true };
-                    return JsonSerializer.Deserialize<Dictionary<string, string>>(stream, options) ?? new Dictionary<string, string>();
-                }
-            }
-            catch { }
-            return new Dictionary<string, string>();
         }
 
         private Dictionary<string, Dictionary<string, string>> LoadPerformanceCosts()
@@ -109,9 +96,9 @@ namespace UltraPlusModManager.Services
                     Key = parserSetting.Key,
                     Value = currentValues.GetValueOrDefault(parserSetting.Key, parserSetting.DefaultValue ?? ""),
                     Options = parserSetting.Options,
-                    Description = _descriptionOverrides.TryGetValue(parserSetting.Key, out var overrideDesc) && !string.IsNullOrEmpty(overrideDesc) 
-                        ? overrideDesc 
-                        : parserSetting.Description,
+                    Description = parserSetting.UseModDescription
+                        ? parserSetting.Description
+                        : _descriptionOverrideService.GetOverride(parserSetting.Key) ?? parserSetting.Description,
                     Keybind = parserSetting.Keybind,
                     DefaultValue = parserSetting.DefaultValue ?? defaultValues.GetValueOrDefault(parserSetting.Key, ""),
                     PerformanceCost = performanceCost,
@@ -264,6 +251,9 @@ namespace UltraPlusModManager.Services
                         case "Comment":
                             var semicolonIndex = value.IndexOf(';');
                             currentSetting.Description = semicolonIndex >= 0 ? value.Substring(semicolonIndex + 1).Trim() : value;
+                            // '!' prefix on options means this mod provides its own description — skip overrides
+                            if (value.StartsWith("!"))
+                                currentSetting.UseModDescription = true;
                             break;
                         case "Type":
                             currentSetting.Type = value;
@@ -678,6 +668,34 @@ namespace UltraPlusModManager.Services
         public Dictionary<string, Dictionary<string, string>> GetPerformanceCosts()
         {
             return _performanceCosts;
+        }
+
+        /// <summary>
+        /// Reloads description overrides from the local cache or embedded resource.
+        /// Call this after downloading updated description overrides to apply the new values.
+        /// </summary>
+        public void ReloadDescriptionOverrides()
+        {
+            _descriptionOverrideService.Reload();
+        }
+
+        /// <summary>
+        /// Reloads UI categories from the local cache or embedded resource.
+        /// Call this after downloading updated UI categories to apply the new values.
+        /// </summary>
+        public void ReloadCategories()
+        {
+            _categoryService.Reload();
+        }
+
+        /// <summary>
+        /// Categorizes settings using the internal ConfigCategoryService instance.
+        /// Use this instead of creating a new ConfigCategoryService to ensure
+        /// reloaded/cached categories are used consistently.
+        /// </summary>
+        public List<ConfigCategory> CategorizeSettings(List<ConfigSetting> settings)
+        {
+            return _categoryService.CategorizeSettings(settings);
         }
 
     }

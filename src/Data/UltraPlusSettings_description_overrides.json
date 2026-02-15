@@ -27,5 +27,6 @@
   "LODBias": "Forces textures to be higher resolution, -0.5 is the safest, more can cause frequency patterns to appear, some games benefit from more than others",
   "LODDistanceScale": "Draw static meshes and foliage at higher quality further away",
   "Fog": "Turns fog on or off, if on_with_lumen is provided then it allows enabling fog in lumen space (GI and reflections)",
-  "VolumetricFog": "Turns volumetric fog on or off, if on_disable_emissive is provided - it disables the emissive component of fog which can cause fog to be overly intense and washed out"
+  "VolumetricFog": "Turns volumetric fog on or off, if on_disable_emissive is provided - it disables the emissive component of fog which can cause fog to be overly intense and washed out",
+  "Vignette": "allows toggling screen edge darkening effect"
 }

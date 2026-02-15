@@ -64,6 +64,7 @@ namespace UltraPlusModManager.Models
         public double? Min { get; set; }
         public double? Max { get; set; }
         public double? Step { get; set; }
+        public bool UseModDescription { get; set; }
         
         public bool ShowDefaults 
         { 

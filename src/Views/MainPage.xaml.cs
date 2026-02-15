@@ -15,7 +15,7 @@ namespace UltraPlusModManager.Views
         public MainPage()
         {
             this.InitializeComponent();
-            this.DataContext = new MainViewModel();
+            this.DataContext = App.SharedViewModel ?? new MainViewModel();
             
             ViewModel.PropertyChanged += (s, e) => {
                 if (e.PropertyName == nameof(ViewModel.AppFontSize))

@@ -519,6 +519,20 @@ namespace UltraPlusModManager.ViewModels
                     try { await CheckGameDataUpdateSilently(); }
                     catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Game data update check error: {ex.Message}"); }
                 });
+                
+                // Check for description overrides update (Requirements 1.2, 1.3)
+                await Task.Run(async () =>
+                {
+                    try { await CheckDescriptionOverridesUpdateSilently(); }
+                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Description overrides update check error: {ex.Message}"); }
+                });
+                
+                // Check for UI categories update (Requirements 1.2, 1.3)
+                await Task.Run(async () =>
+                {
+                    try { await CheckForUiCategoriesUpdateAsync(); }
+                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"UI categories update check error: {ex.Message}"); }
+                });
             }
             finally
             {
@@ -946,7 +960,7 @@ namespace UltraPlusModManager.ViewModels
                         Converters.IsAdvancedToVisibilityConverter.Reset();
                         
                         var settings = _configService.LoadConfig(configPath, SelectedGame);
-                        var categories = new ConfigCategoryService().CategorizeSettings(settings);
+                        var categories = _configService.CategorizeSettings(settings);
                         var categoryOrder = categories.Select((c, i) => new { c.Name, Index = i })
                             .GroupBy(x => x.Name)
                             .ToDictionary(g => g.Key, g => g.First().Index);
@@ -2253,6 +2267,63 @@ namespace UltraPlusModManager.ViewModels
                 }
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Silent update check error: {ex.Message}"); }
+        }
+
+        /// <summary>
+        /// Checks for description overrides update and downloads if available.
+        /// After downloading, reloads the DescriptionOverrideService to apply new values.
+        /// Requirements 1.2, 1.3
+        /// </summary>
+        private async Task CheckDescriptionOverridesUpdateSilently()
+        {
+            try
+            {
+                var hasUpdate = await _updateService.CheckForDescriptionOverridesUpdate();
+                if (hasUpdate)
+                {
+                    System.Diagnostics.Debug.WriteLine("Description overrides update available, downloading automatically...");
+                    var success = await _updateService.UpdateDescriptionOverrides();
+                    if (success)
+                    {
+                        System.Diagnostics.Debug.WriteLine("Description overrides updated successfully, reloading service...");
+                        
+                        // Reload the DescriptionOverrideService to apply new values
+                        _configService.ReloadDescriptionOverrides();
+                        
+                        System.Diagnostics.Debug.WriteLine("Description overrides reloaded successfully.");
+                    }
+                }
+            }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Description overrides update check error: {ex.Message}"); }
+        }
+
+        /// <summary>
+        /// Checks for UI categories update and downloads if available.
+        /// Requirements 1.2, 1.3
+        /// </summary>
+        private async Task CheckForUiCategoriesUpdateAsync()
+        {
+            try
+            {
+                var hasUpdate = await _updateService.CheckForUiCategoriesUpdate();
+                if (hasUpdate)
+                {
+                    System.Diagnostics.Debug.WriteLine("UI categories update available, downloading...");
+                    var success = await _updateService.UpdateUiCategories();
+                    if (success)
+                    {
+                        System.Diagnostics.Debug.WriteLine("UI categories updated successfully, reloading...");
+                        _configService.ReloadCategories();
+                        
+                        // Force a config reload on the UI thread so the new categories are displayed immediately
+                        App.MainWindow?.DispatcherQueue?.TryEnqueue(() => ForceLoadConfig());
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"UI categories update check failed: {ex.Message}");
+            }
         }
 
         private async Task CheckAppUpdateSilently()
