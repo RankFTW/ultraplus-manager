@@ -227,23 +227,10 @@ namespace UltraPlusModManager.Services
                     }
                 }
                 
-                System.Diagnostics.Debug.WriteLine("Reading file buffer...");
-                var buffer = await Windows.Storage.FileIO.ReadBufferAsync(file);
-                System.Diagnostics.Debug.WriteLine($"Buffer size: {buffer.Length}");
-                
-                var zipData = await Task.Run(() => {
-                    var data = new byte[buffer.Length];
-                    using (var dataReader = Windows.Storage.Streams.DataReader.FromBuffer(buffer))
-                    {
-                        dataReader.ReadBytes(data);
-                    }
-                    return data;
-                });
-                
-                System.Diagnostics.Debug.WriteLine("Calling InstallModFromData...");
+                System.Diagnostics.Debug.WriteLine("Calling InstallModFromFile...");
                 
                 var version = ExtractVersionFromFilename(file.Name);
-                return await InstallModFromData(game, zipData, version);
+                return await InstallModFromFile(game, file.Path, version);
             }
             catch (Exception ex)
             {
@@ -263,17 +250,17 @@ namespace UltraPlusModManager.Services
             }
         }
         
-        private async Task<bool> InstallModFromData(Game game, byte[] zipData, string version)
+        /// <summary>
+        /// Installs a mod by streaming directly from a local zip file path.
+        /// Avoids loading the entire zip into memory.
+        /// </summary>
+        private async Task<bool> InstallModFromFile(Game game, string zipFilePath, string version)
         {
             try
             {
-                System.Diagnostics.Debug.WriteLine("Starting InstallModFromData...");
+                System.Diagnostics.Debug.WriteLine($"Starting InstallModFromFile from {zipFilePath}...");
                 
                 var result = await Task.Run(() => {
-                    System.Diagnostics.Debug.WriteLine("Extracting ZIP...");
-                    var modFiles = ExtractZipFiles(zipData);
-                    System.Diagnostics.Debug.WriteLine($"Extracted {modFiles.Count} files");
-                    
                     var configPath = game.GetConfigPath();
                     var hasExistingConfig = configPath != null && File.Exists(configPath);
                     string backupContent = null;
@@ -290,7 +277,84 @@ namespace UltraPlusModManager.Services
                     }
                     
                     System.Diagnostics.Debug.WriteLine("Installing files...");
-                    var success = InstallModFiles(game, modFiles, version);
+                    var success = InstallModFiles(game, zipFilePath, version);
+                    System.Diagnostics.Debug.WriteLine($"Install result: {success}");
+                    
+                    if (success)
+                    {
+                        var newConfigPath = game.GetConfigPath();
+                        if (newConfigPath != null && File.Exists(newConfigPath))
+                        {
+                            var defaultPath = newConfigPath.Replace(".ini", ".default");
+                            File.Copy(newConfigPath, defaultPath, true);
+                            
+                            if (hasExistingConfig)
+                            {
+                                var tempBackupPath = newConfigPath + ".temp";
+                                File.WriteAllText(tempBackupPath, backupContent);
+                                MergeConfigs(tempBackupPath, newConfigPath);
+                                File.Delete(tempBackupPath);
+                                
+                                if (backupKeybinds != null)
+                                {
+                                    var keybindsPath = Path.Combine(Path.GetDirectoryName(newConfigPath), "keybinds.ini");
+                                    File.WriteAllText(keybindsPath, backupKeybinds);
+                                }
+                            }
+                        }
+                    }
+                    
+                    return success;
+                });
+                
+                System.Diagnostics.Debug.WriteLine("InstallModFromFile complete");
+                return result;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"InstallModFromFile error: {ex.Message}\n{ex.StackTrace}");
+                App.MainWindow.DispatcherQueue.TryEnqueue(async () =>
+                {
+                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                    {
+                        Title = "Installation Failed",
+                        Content = ex.Message,
+                        CloseButtonText = "OK",
+                        XamlRoot = App.MainWindow.Content.XamlRoot
+                    };
+                    await dialog.ShowAsync();
+                });
+                return false;
+            }
+        }
+
+        private async Task<bool> InstallModFromData(Game game, byte[] zipData, string version)
+        {
+            // Save to temp file and use streaming extraction to avoid MemoryStream size limits
+            var tempFile = Path.Combine(Path.GetTempPath(), $"umm_mod_{Guid.NewGuid()}.zip");
+            try
+            {
+                System.Diagnostics.Debug.WriteLine("Starting InstallModFromData...");
+                await File.WriteAllBytesAsync(tempFile, zipData);
+                
+                var result = await Task.Run(() => {
+                    var configPath = game.GetConfigPath();
+                    var hasExistingConfig = configPath != null && File.Exists(configPath);
+                    string backupContent = null;
+                    string backupKeybinds = null;
+                    
+                    if (hasExistingConfig)
+                    {
+                        backupContent = File.ReadAllText(configPath);
+                        var keybindsPath = Path.Combine(Path.GetDirectoryName(configPath), "keybinds.ini");
+                        if (File.Exists(keybindsPath))
+                        {
+                            backupKeybinds = File.ReadAllText(keybindsPath);
+                        }
+                    }
+                    
+                    System.Diagnostics.Debug.WriteLine("Installing files...");
+                    var success = InstallModFiles(game, tempFile, version);
                     System.Diagnostics.Debug.WriteLine($"Install result: {success}");
                     
                     if (success)
@@ -338,6 +402,10 @@ namespace UltraPlusModManager.Services
                     await dialog.ShowAsync();
                 });
                 return false;
+            }
+            finally
+            {
+                try { if (File.Exists(tempFile)) File.Delete(tempFile); } catch { }
             }
         }
 
@@ -507,7 +575,7 @@ namespace UltraPlusModManager.Services
 
 
 
-        private bool InstallModFiles(Game game, Dictionary<string, byte[]> modFiles, string version = "1.0")
+        private bool InstallModFiles(Game game, string zipFilePath, string version = "1.0")
         {
             var installedFiles = new List<string>();
             try
@@ -532,16 +600,11 @@ namespace UltraPlusModManager.Services
                 
                 System.Diagnostics.Debug.WriteLine($"Installing to base path: {basePath}");
                 
-                if (!modFiles.Any())
+                installedFiles = ExtractZipFileToDisk(zipFilePath, basePath, entry =>
                 {
-                    throw new Exception("No files found in the mod archive.");
-                }
-                
-                foreach (var file in modFiles)
-                {
-                    if (file.Key.EndsWith("/")) continue;
+                    if (entry.FullName.EndsWith("/")) return null;
                     
-                    var relativePath = file.Key;
+                    var relativePath = entry.FullName;
                     // Strip Windows/ prefix for Steam games with Windows folder structure
                     if (game.Platform == "Steam" &&
                         game.Config?.exe_path?.StartsWith("Windows/", StringComparison.OrdinalIgnoreCase) == true &&
@@ -559,23 +622,11 @@ namespace UltraPlusModManager.Services
                                        (relativePath.EndsWith(".pak") || relativePath.EndsWith(".ucas") || relativePath.EndsWith(".utoc"));
                         
                         if (!isUltraPlusExtensions && !isPakFile)
-                            continue;
+                            return null;
                     }
                     
-                    var targetPath = Path.Combine(basePath, relativePath);
-                    System.Diagnostics.Debug.WriteLine($"Installing file: {targetPath}");
-                    
-                    try
-                    {
-                        Directory.CreateDirectory(Path.GetDirectoryName(targetPath));
-                        File.WriteAllBytes(targetPath, file.Value);
-                        installedFiles.Add(targetPath);
-                    }
-                    catch (Exception ex)
-                    {
-                        throw new Exception($"Failed to install file '{Path.GetFileName(targetPath)}': {ex.Message}");
-                    }
-                }
+                    return Path.Combine(basePath, relativePath);
+                });
                 
                 if (!installedFiles.Any())
                 {
@@ -645,6 +696,110 @@ namespace UltraPlusModManager.Services
             }
             
             return files;
+        }
+
+        /// <summary>
+        /// Streams zip entries directly to disk instead of buffering in memory.
+        /// Handles large files (>2GB decompressed) that would overflow MemoryStream.
+        /// </summary>
+        private List<string> ExtractZipToDisk(byte[] zipData, string targetPath, Func<ZipArchiveEntry, string> resolveDestPath)
+        {
+            var installedFiles = new List<string>();
+            try
+            {
+                System.Diagnostics.Debug.WriteLine($"Streaming ZIP extraction, size: {zipData.Length} bytes");
+                using var stream = new MemoryStream(zipData);
+                using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+
+                System.Diagnostics.Debug.WriteLine($"ZIP entries count: {archive.Entries.Count}");
+                if (archive.Entries.Count == 0)
+                {
+                    throw new Exception("The ZIP file appears to be empty or corrupted.");
+                }
+
+                foreach (var entry in archive.Entries)
+                {
+                    if (entry.FullName.EndsWith("/")) continue;
+
+                    var destPath = resolveDestPath(entry);
+                    if (destPath == null) continue;
+
+                    try
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Extracting: {entry.FullName} ({entry.Length} bytes) -> {destPath}");
+                        Directory.CreateDirectory(Path.GetDirectoryName(destPath));
+                        using var entryStream = entry.Open();
+                        using var fileStream = new FileStream(destPath, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 81920);
+                        entryStream.CopyTo(fileStream);
+                        installedFiles.Add(destPath);
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Failed to extract {entry.FullName}: {ex.Message}");
+                        throw new Exception($"Failed to extract '{entry.FullName}' from ZIP: {ex.Message}");
+                    }
+                }
+                System.Diagnostics.Debug.WriteLine($"Successfully extracted {installedFiles.Count} files to disk");
+            }
+            catch (Exception ex) when (!(ex.Message.Contains("Failed to extract") || ex.Message.Contains("ZIP file appears")))
+            {
+                System.Diagnostics.Debug.WriteLine($"ZIP extraction failed: {ex.Message}");
+                throw new Exception($"Invalid or corrupted ZIP file: {ex.Message}");
+            }
+
+            return installedFiles;
+        }
+
+        /// <summary>
+        /// Streams zip entries directly from a file on disk to the target directory.
+        /// Avoids loading the entire zip into memory — handles arbitrarily large files.
+        /// </summary>
+        private List<string> ExtractZipFileToDisk(string zipFilePath, string targetPath, Func<ZipArchiveEntry, string> resolveDestPath)
+        {
+            var installedFiles = new List<string>();
+            try
+            {
+                System.Diagnostics.Debug.WriteLine($"Streaming ZIP file extraction from: {zipFilePath}");
+                using var fileStream = new FileStream(zipFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 81920);
+                using var archive = new ZipArchive(fileStream, ZipArchiveMode.Read);
+
+                System.Diagnostics.Debug.WriteLine($"ZIP entries count: {archive.Entries.Count}");
+                if (archive.Entries.Count == 0)
+                {
+                    throw new Exception("The ZIP file appears to be empty or corrupted.");
+                }
+
+                foreach (var entry in archive.Entries)
+                {
+                    if (entry.FullName.EndsWith("/")) continue;
+
+                    var destPath = resolveDestPath(entry);
+                    if (destPath == null) continue;
+
+                    try
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Extracting: {entry.FullName} ({entry.Length} bytes) -> {destPath}");
+                        Directory.CreateDirectory(Path.GetDirectoryName(destPath));
+                        using var entryStream = entry.Open();
+                        using var outStream = new FileStream(destPath, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 81920);
+                        entryStream.CopyTo(outStream);
+                        installedFiles.Add(destPath);
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Failed to extract {entry.FullName}: {ex.Message}");
+                        throw new Exception($"Failed to extract '{entry.FullName}' from ZIP: {ex.Message}");
+                    }
+                }
+                System.Diagnostics.Debug.WriteLine($"Successfully extracted {installedFiles.Count} files to disk");
+            }
+            catch (Exception ex) when (!(ex.Message.Contains("Failed to extract") || ex.Message.Contains("ZIP file appears")))
+            {
+                System.Diagnostics.Debug.WriteLine($"ZIP extraction failed: {ex.Message}");
+                throw new Exception($"Invalid or corrupted ZIP file: {ex.Message}");
+            }
+
+            return installedFiles;
         }
 
         private void BackupConfig(Game game)
@@ -764,59 +919,40 @@ namespace UltraPlusModManager.Services
             {
                 return await InstallAddonFromS3(game);
             }
-            
-            try
-            {
-                var buffer = await Windows.Storage.FileIO.ReadBufferAsync(file);
-                var zipData = new byte[buffer.Length];
-                using (var dataReader = Windows.Storage.Streams.DataReader.FromBuffer(buffer))
-                {
-                    dataReader.ReadBytes(zipData);
-                }
-                return await InstallAddonFromZipData(game, zipData, file.Name);
-            }
-            catch (Exception ex)
-            {
-                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
-                {
-                    Title = "Add-on Installation Failed",
-                    Content = ex.Message,
-                    CloseButtonText = "OK",
-                    XamlRoot = App.MainWindow.Content.XamlRoot
-                };
-                await dialog.ShowAsync();
-                return false;
-            }
+
+            // Stream directly from the file path — no need to load into memory.
+            // Any error propagates to the caller (ViewModel), which owns the single
+            // error dialog. Handling it here as well would open two dialogs and crash WinUI.
+            return await InstallAddonFromZipFile(game, file.Path, file.Name);
         }
         
         private async Task<bool> InstallAddonFromZipData(Game game, byte[] zipData, string fileName)
+        {
+            // Save to temp file and use streaming extraction to avoid MemoryStream size limits
+            var tempFile = Path.Combine(Path.GetTempPath(), $"umm_addon_{Guid.NewGuid()}.zip");
+            try
+            {
+                await File.WriteAllBytesAsync(tempFile, zipData);
+                return await InstallAddonFromZipFile(game, tempFile, fileName);
+            }
+            finally
+            {
+                try { if (File.Exists(tempFile)) File.Delete(tempFile); } catch { }
+            }
+        }
+
+        private async Task<bool> InstallAddonFromZipFile(Game game, string zipFilePath, string fileName)
         {
             var installedFiles = new List<string>();
             try
             {
                 System.Diagnostics.Debug.WriteLine($"Installing addon from {fileName}...");
-                var addonFiles = ExtractZipFiles(zipData);
-                System.Diagnostics.Debug.WriteLine($"Extracted {addonFiles.Count} addon files");
                 
-                // Check if ZIP contains PAK/UCAS/SIG/UTOC files (skip for install_root_only games)
-                var modFiles = addonFiles.Where(f => 
-                    f.Key.EndsWith(".pak", StringComparison.OrdinalIgnoreCase) ||
-                    f.Key.EndsWith(".ucas", StringComparison.OrdinalIgnoreCase) ||
-                    f.Key.EndsWith(".sig", StringComparison.OrdinalIgnoreCase) ||
-                    f.Key.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase)).ToList();
-                if (!modFiles.Any() && game.Config?.install_root_only != true)
-                {
-                    throw new Exception("The selected ZIP file does not contain any PAK, UCAS, SIG, or UTOC files.");
-                }
-                
-                if (game.Config?.install_root_only == true)
-                {
-                    modFiles = addonFiles.Where(f => !f.Key.EndsWith("/")).ToList();
-                }
-                
-                // Install files - resolve paths using path service
+                // Resolve target path
                 string targetPath;
-                if (game.Config?.install_root_only == true)
+                bool installRootOnly = game.Config?.install_root_only == true;
+                
+                if (installRootOnly)
                 {
                     targetPath = GamePathService.GetInstallPath(game, _pathService);
                 }
@@ -848,23 +984,69 @@ namespace UltraPlusModManager.Services
                 
                 Directory.CreateDirectory(targetPath);
                 
-                foreach (var addonFile in modFiles)
+                // First pass: validate the zip contains expected file types
+                bool hasModFiles = false;
+                await Task.Run(() =>
                 {
-                    string destPath;
-                    if (game.Config?.install_root_only == true)
+                    using var fs = new FileStream(zipFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 81920);
+                    using var archive = new ZipArchive(fs, ZipArchiveMode.Read);
+                    
+                    if (archive.Entries.Count == 0)
                     {
-                        var relativePath = addonFile.Key;
-                        destPath = Path.Combine(targetPath, relativePath);
-                        Directory.CreateDirectory(Path.GetDirectoryName(destPath));
+                        throw new Exception("The ZIP file appears to be empty or corrupted.");
                     }
-                    else
+                    
+                    foreach (var entry in archive.Entries)
                     {
-                        var destFileName = Path.GetFileName(addonFile.Key);
-                        destPath = Path.Combine(targetPath, destFileName);
+                        if (entry.FullName.EndsWith("/")) continue;
+                        
+                        if (installRootOnly)
+                        {
+                            hasModFiles = true;
+                            break;
+                        }
+                        
+                        if (entry.FullName.EndsWith(".pak", StringComparison.OrdinalIgnoreCase) ||
+                            entry.FullName.EndsWith(".ucas", StringComparison.OrdinalIgnoreCase) ||
+                            entry.FullName.EndsWith(".sig", StringComparison.OrdinalIgnoreCase) ||
+                            entry.FullName.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase))
+                        {
+                            hasModFiles = true;
+                            break;
+                        }
                     }
-                    File.WriteAllBytes(destPath, addonFile.Value);
-                    installedFiles.Add(destPath);
+                });
+                
+                if (!hasModFiles)
+                {
+                    throw new Exception("The selected ZIP file does not contain any PAK, UCAS, SIG, or UTOC files.");
                 }
+                
+                // Second pass: stream extract directly to disk
+                installedFiles = await Task.Run(() =>
+                {
+                    return ExtractZipFileToDisk(zipFilePath, targetPath, entry =>
+                    {
+                        if (entry.FullName.EndsWith("/")) return null;
+                        
+                        if (installRootOnly)
+                        {
+                            return Path.Combine(targetPath, entry.FullName);
+                        }
+                        
+                        // Only extract mod files for non-root-only games
+                        if (!entry.FullName.EndsWith(".pak", StringComparison.OrdinalIgnoreCase) &&
+                            !entry.FullName.EndsWith(".ucas", StringComparison.OrdinalIgnoreCase) &&
+                            !entry.FullName.EndsWith(".sig", StringComparison.OrdinalIgnoreCase) &&
+                            !entry.FullName.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase))
+                        {
+                            return null;
+                        }
+                        
+                        var destFileName = Path.GetFileName(entry.FullName);
+                        return Path.Combine(targetPath, destFileName);
+                    });
+                });
                 
                 if (!installedFiles.Any())
                 {
@@ -891,18 +1073,10 @@ namespace UltraPlusModManager.Services
                     catch { }
                 }
                 
-                App.MainWindow.DispatcherQueue.TryEnqueue(async () =>
-                {
-                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
-                    {
-                        Title = "Add-on Installation Failed",
-                        Content = ex.Message,
-                        CloseButtonText = "OK",
-                        XamlRoot = App.MainWindow.Content.XamlRoot
-                    };
-                    await dialog.ShowAsync();
-                });
-                return false;
+                // Propagate the error to the caller so a single error dialog is shown by
+                // the UI layer. Showing a dialog here while the caller also reacts to a
+                // false return value opens two ContentDialogs at once, which crashes WinUI.
+                throw;
             }
         }
         
@@ -1021,10 +1195,117 @@ namespace UltraPlusModManager.Services
                 var selectedAddon = await ShowVersionSelectionDialog(game, availableAddons, "Add-on");
                 if (selectedAddon == null) return false;
                 
-                var s3Service = new S3ModService();
-                var zipData = await s3Service.DownloadModAsync(selectedAddon);
+                // Show progress dialog during download
+                var cts = new System.Threading.CancellationTokenSource();
+                var progressBar = new Microsoft.UI.Xaml.Controls.ProgressBar
+                {
+                    Minimum = 0,
+                    Maximum = 100,
+                    Value = 0,
+                    Width = 300,
+                    IsIndeterminate = false
+                };
+                var statusText = new Microsoft.UI.Xaml.Controls.TextBlock
+                {
+                    Text = "Starting download...",
+                    Margin = new Microsoft.UI.Xaml.Thickness(0, 8, 0, 0),
+                    HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Center
+                };
+                var panel = new Microsoft.UI.Xaml.Controls.StackPanel();
+                panel.Children.Add(progressBar);
+                panel.Children.Add(statusText);
                 
-                return await InstallAddonFromZipData(game, zipData, selectedAddon.FileName);
+                var progressDialog = new Microsoft.UI.Xaml.Controls.ContentDialog
+                {
+                    Title = $"Downloading {selectedAddon.FileName}",
+                    Content = panel,
+                    CloseButtonText = "Cancel",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                
+                bool cancelled = false;
+                progressDialog.CloseButtonClick += (s, e) =>
+                {
+                    cancelled = true;
+                    cts.Cancel();
+                };
+                
+                // Throttled progress callback — update UI at most every 250ms
+                var lastUIUpdate = DateTime.MinValue;
+                var throttledProgress = new Progress<(long bytesDownloaded, long totalBytes)>(p =>
+                {
+                    var now = DateTime.UtcNow;
+                    if ((now - lastUIUpdate).TotalMilliseconds < 250) return;
+                    lastUIUpdate = now;
+                    
+                    if (p.totalBytes > 0)
+                    {
+                        var pct = (double)p.bytesDownloaded / p.totalBytes * 100;
+                        progressBar.Value = pct;
+                        var downloadedMB = p.bytesDownloaded / (1024.0 * 1024.0);
+                        var totalMB = p.totalBytes / (1024.0 * 1024.0);
+                        statusText.Text = $"{downloadedMB:F1} MB / {totalMB:F1} MB ({pct:F0}%)";
+                    }
+                    else
+                    {
+                        progressBar.IsIndeterminate = true;
+                        var downloadedMB = p.bytesDownloaded / (1024.0 * 1024.0);
+                        statusText.Text = $"{downloadedMB:F1} MB downloaded...";
+                    }
+                });
+                
+                string tempFile = null;
+                
+                // Start download as a fire-and-forget task using ConfigureAwait(false)
+                // to keep I/O off the UI thread while Progress<T> marshals updates back
+                var s3Service = new S3ModService();
+                var downloadTask = Task.Run(() => 
+                    s3Service.DownloadModToFileAsync(selectedAddon, throttledProgress, cts.Token));
+                
+                // Show dialog (non-blocking, returns when dialog closes)
+                _ = progressDialog.ShowAsync();
+                
+                try
+                {
+                    tempFile = await downloadTask;
+                    // Download complete — update dialog to show install phase
+                    statusText.Text = "Installing...";
+                    progressBar.IsIndeterminate = true;
+                    progressBar.Value = 0;
+                }
+                catch (OperationCanceledException)
+                {
+                    progressDialog.Hide();
+                    return false;
+                }
+                catch
+                {
+                    progressDialog.Hide();
+                    throw;
+                }
+                
+                if (cancelled)
+                {
+                    progressDialog.Hide();
+                    return false;
+                }
+                
+                // Install from the downloaded temp file
+                try
+                {
+                    var result = await InstallAddonFromZipFile(game, tempFile, selectedAddon.FileName);
+                    progressDialog.Hide();
+                    return result;
+                }
+                catch
+                {
+                    progressDialog.Hide();
+                    throw;
+                }
+                finally
+                {
+                    try { if (tempFile != null && File.Exists(tempFile)) File.Delete(tempFile); } catch { }
+                }
             }
             catch (Exception ex)
             {

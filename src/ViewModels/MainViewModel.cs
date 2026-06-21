@@ -533,6 +533,19 @@ namespace UltraPlusModManager.ViewModels
                     try { await CheckForUiCategoriesUpdateAsync(); }
                     catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"UI categories update check error: {ex.Message}"); }
                 });
+                
+                // Check all games for available mod/addon updates so green dots appear in the game list
+                await Task.Run(async () =>
+                {
+                    try
+                    {
+                        App.MainWindow?.DispatcherQueue?.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                        {
+                            _ = CheckAllGameVersionsAsync();
+                        });
+                    }
+                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"All game version check error: {ex.Message}"); }
+                });
             }
             finally
             {
@@ -766,6 +779,9 @@ namespace UltraPlusModManager.ViewModels
                 
                 // Check for path resolution issues and update UI
                 UpdatePathIssueStatus();
+                
+                // Check all games for available updates in the background
+                _ = CheckAllGameVersionsAsync();
             }
             catch (Exception ex)
             {
@@ -1411,6 +1427,12 @@ namespace UltraPlusModManager.ViewModels
             {
                 Addons.Clear();
                 
+                // Reset addon update state on game selection change
+                if (SelectedGame != null)
+                {
+                    SelectedGame.HasAddonUpdateAvailable = false;
+                }
+                
                 if (SelectedGame?.Config?.addons != null)
                 {
                     System.Diagnostics.Debug.WriteLine($"Found {SelectedGame.Config.addons.Count} addons for {SelectedGame.Name}");
@@ -1498,6 +1520,12 @@ namespace UltraPlusModManager.ViewModels
                             if (currentVersion != _addonLoadVersion) return;
                             Addons.Add(newAddon);
                         }
+                    }
+                    
+                    // Update addon update availability on the game model
+                    if (SelectedGame != null)
+                    {
+                        SelectedGame.HasAddonUpdateAvailable = Addons.Any(a => a.HasVersionMismatch);
                     }
                 }
             }
@@ -2554,6 +2582,8 @@ namespace UltraPlusModManager.ViewModels
                 System.Diagnostics.Debug.WriteLine($"Manifest updated: {manifestName}");
                 // Notify that available versions may have changed
                 OnPropertyChanged(nameof(SelectedGame));
+                // Check all games for available updates so green dots appear without selecting each game
+                _ = CheckAllGameVersionsAsync();
             });
         }
         
@@ -2599,6 +2629,87 @@ namespace UltraPlusModManager.ViewModels
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Failed to load available versions: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Checks available mod and addon versions for all detected games in the background,
+        /// so the green update dot appears in the game list without requiring each game to be selected.
+        /// </summary>
+        private async Task CheckAllGameVersionsAsync()
+        {
+            try
+            {
+                var versionService = new ModVersionService();
+                
+                foreach (var game in _allGames)
+                {
+                    try
+                    {
+                        // Check mod version
+                        var latestMod = (await versionService.GetLast5VersionsAsync(game.Name, game.Platform, game.Config?.mod_filename_prefixes?.FirstOrDefault())).FirstOrDefault();
+                        if (latestMod != null)
+                        {
+                            game.AvailableVersion = latestMod.Version;
+                        }
+                        
+                        // Check addon versions
+                        if (game.Config?.addons != null && game.Config.addons.Count > 0)
+                        {
+                            var allAvailableAddons = await versionService.GetAvailableAddonsAsync(game.Name, null, 0);
+                            var dataService = new DataPersistenceService();
+                            Dictionary<string, List<InstallMetadata>> addonRegistry = null;
+                            try { addonRegistry = dataService.LoadData<Dictionary<string, List<InstallMetadata>>>("addon_registry.json"); }
+                            catch { }
+                            
+                            bool anyAddonMismatch = false;
+                            foreach (var addon in game.Config.addons)
+                            {
+                                if (addon?.FileName == null) continue;
+                                
+                                // Check if installed
+                                string installedVersion = null;
+                                if (addonRegistry != null && addonRegistry.ContainsKey(game.Name))
+                                {
+                                    var installed = addonRegistry[game.Name]
+                                        .Where(a => a.Version != null && ModVersionService.VersionMatchesAddon(a.Version, addon.FileName))
+                                        .OrderByDescending(a => a.InstallDate)
+                                        .FirstOrDefault();
+                                    if (installed != null)
+                                    {
+                                        var match = System.Text.RegularExpressions.Regex.Match(installed.Version, @"v([\d\.]+(?:[-_][\w\d]+)?)");
+                                        installedVersion = match.Success ? "v" + match.Groups[1].Value.TrimEnd('.') : null;
+                                    }
+                                }
+                                
+                                if (installedVersion == null) continue;
+                                
+                                // Check available version
+                                var latestAddon = allAvailableAddons.FirstOrDefault(a => ModVersionService.MatchesAddonName(a.FileName, game.Name, addon.FileName));
+                                if (latestAddon != null)
+                                {
+                                    var availableVersion = "v" + latestAddon.Version.TrimEnd('.');
+                                    var tempAddon = new GameAddon { IsInstalled = true, InstalledVersion = installedVersion, AvailableVersion = availableVersion };
+                                    if (tempAddon.HasVersionMismatch)
+                                    {
+                                        anyAddonMismatch = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            
+                            game.HasAddonUpdateAvailable = anyAddonMismatch;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Version check error for {game.Name}: {ex.Message}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"CheckAllGameVersionsAsync error: {ex.Message}");
             }
         }
 

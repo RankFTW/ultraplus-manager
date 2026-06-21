@@ -20,27 +20,42 @@ namespace UltraPlusModManager.Models
             get => _value; 
             set 
             { 
-                if (Type == "numeric" && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var numValue) && Step.HasValue)
-                {
-                    var decimalPlaces = Math.Max(0, -(int)Math.Floor(Math.Log10(Step.Value))) + 1;
-                    var rounded = Math.Round(numValue, decimalPlaces);
-                    var str = rounded.ToString(CultureInfo.InvariantCulture);
-                    if (str.Contains(".")) str = str.TrimEnd('0').TrimEnd('.');
-                    _value = str;
-                }
-                else if (Type == "numeric" && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out numValue))
-                {
-                    var rounded = Math.Round(numValue, 6);
-                    var str = rounded.ToString(CultureInfo.InvariantCulture);
-                    if (str.Contains(".")) str = str.TrimEnd('0').TrimEnd('.');
-                    _value = str;
-                }
-                else
-                {
-                    _value = value;
-                }
+                _value = NormalizeNumericValue(value);
                 OnPropertyChanged(); 
             } 
+        }
+        
+        /// <summary>
+        /// Normalizes a numeric string value by rounding and trimming trailing zeros.
+        /// Used by both the Value setter and for comparison purposes.
+        /// </summary>
+        public static string NormalizeNumericString(string value, double? step = null)
+        {
+            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var numValue))
+                return value;
+            
+            if (step.HasValue)
+            {
+                var decimalPlaces = Math.Max(0, -(int)Math.Floor(Math.Log10(step.Value))) + 1;
+                var rounded = Math.Round(numValue, decimalPlaces);
+                var str = rounded.ToString(CultureInfo.InvariantCulture);
+                if (str.Contains(".")) str = str.TrimEnd('0').TrimEnd('.');
+                return str;
+            }
+            else
+            {
+                var rounded = Math.Round(numValue, 6);
+                var str = rounded.ToString(CultureInfo.InvariantCulture);
+                if (str.Contains(".")) str = str.TrimEnd('0').TrimEnd('.');
+                return str;
+            }
+        }
+        
+        private string NormalizeNumericValue(string value)
+        {
+            if (Type == "numeric" && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+                return NormalizeNumericString(value, Step);
+            return value;
         }
         public string[] Options { get; set; }
         public string Description { get; set; }

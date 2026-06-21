@@ -57,6 +57,12 @@ namespace UltraPlusModManager
                     var themeService = new ThemeService(dataService);
                     themeService.ApplyTheme();
 
+                    // Make the initializer's MainViewModel available to MainPage
+                    if (_initializer.MainViewModel != null)
+                    {
+                        SharedViewModel = _initializer.MainViewModel;
+                    }
+
                     // Create and show main window
                     MainWindow = new MainWindow();
                     MainWindow.Activate();
@@ -119,6 +125,12 @@ namespace UltraPlusModManager
                     var themeService = new ThemeService(dataService);
                     themeService.ApplyTheme();
 
+                    // Make the initializer's MainViewModel available to MainPage
+                    if (_initializer.MainViewModel != null)
+                    {
+                        SharedViewModel = _initializer.MainViewModel;
+                    }
+
                     // Create and show main window
                     MainWindow = new MainWindow();
                     MainWindow.Activate();
@@ -180,5 +192,6 @@ namespace UltraPlusModManager
         }
 
         public static Window? MainWindow { get; private set; }
+        public static MainViewModel? SharedViewModel { get; set; }
     }
 }

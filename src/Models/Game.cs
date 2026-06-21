@@ -88,10 +88,44 @@ namespace UltraPlusModManager.Models
         }
         
         public string UltraPlusVersion => HasUltraPlus ? GetUltraPlusVersion() : "Not Installed";
-        public string AvailableVersion { get; set; }
+        
+        private string _availableVersion;
+        public string AvailableVersion 
+        { 
+            get => _availableVersion; 
+            set 
+            { 
+                if (_availableVersion != value)
+                {
+                    _availableVersion = value; 
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(ShowAvailableVersion));
+                    OnPropertyChanged(nameof(HasVersionMismatch));
+                    OnPropertyChanged(nameof(HasUpdateAvailable));
+                }
+            } 
+        }
         public bool HasVersionMismatch => HasUltraPlus && !string.IsNullOrEmpty(AvailableVersion) && IsNewerVersion(AvailableVersion, UltraPlusVersion);
         public Visibility HasNoUltraPlus => !HasUltraPlus ? Visibility.Visible : Visibility.Collapsed;
         public bool ShowAvailableVersion => !string.IsNullOrEmpty(AvailableVersion) && (!HasUltraPlus || HasVersionMismatch);
+        
+        private bool _hasAddonUpdateAvailable;
+        public bool HasAddonUpdateAvailable
+        {
+            get => _hasAddonUpdateAvailable;
+            set
+            {
+                if (_hasAddonUpdateAvailable != value)
+                {
+                    _hasAddonUpdateAvailable = value;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(HasUpdateAvailable));
+                }
+            }
+        }
+        
+        public bool HasUpdateAvailable => ShowAvailableVersion || HasAddonUpdateAvailable;
+        
         public bool IsRootOnlyMod => Config?.install_root_only == true;
         
         public bool ShowPakBadge => !IsRootOnlyMod && HasUltraPlus;

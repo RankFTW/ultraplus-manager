@@ -47,7 +47,12 @@
     "ReduceFleshyReflectionCost",
     "DisableFakeLights",
     "FakeRectangleLights",
-    "FixFlickeringFoliage"
+    "FixFlickeringFoliage",
+    "RemoveBlackBars",
+    "TuneSunMoonShadows",
+    "GlobalContrastScale",
+    "ExteriorFogIntensity",
+    "LocalExposure_Intensity"
   ],
   "Lighting": [
     "DynamicLighting",
@@ -62,6 +67,7 @@
     "LightingResolution",
     "LightingNoiseQuality",
     "LightDrawDistance",
+    "LightingMaxRadianceCache",
     "LumenTraceDistance",
     "LumenDiffuseColorBoost",
     "SSGI",
@@ -94,7 +100,9 @@
     "ScreenSpaceReflections",
     "FixSkylightInReflections",
     "AlternateReflections",
-    "TranslucentReflections"
+    "TranslucentReflections",
+    "FixDistantShadowFlicker",
+    "FixFakeCloudFlicker"
   ],
   "Postprocessing": [
     "Bloom",
@@ -113,7 +121,8 @@
     "FilmGrain",
     "LightShaftBlur",
     "LightShaftIntensity",
-    "TemporalAAQuality"
+    "TemporalAAQuality",
+    "VignetteIntensity"
   ],
   "Shadows": [
     "ExtendedShadowQuality",

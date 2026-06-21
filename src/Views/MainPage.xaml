@@ -149,6 +149,7 @@
                                                     <ColumnDefinition Width="40"/>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="13"/>
                                                 </Grid.ColumnDefinitions>
                                                 <Border Grid.Column="0" Width="32" Height="32" CornerRadius="4" 
                                                         Background="{ThemeResource LayerFillColorDefaultBrush}" Margin="0,0,8,0">
@@ -163,6 +164,11 @@
                                                         Visibility="{Binding HasUltraPlus}">
                                                     <TextBlock Text="U+" FontSize="{ThemeResource TinyFontSize}" FontWeight="Bold" Foreground="White"/>
                                                 </Border>
+                                                <!-- Green update notification dot -->
+                                                <Ellipse Grid.Column="3" Width="7" Height="7"
+                                                         Fill="#FF66FF66"
+                                                         VerticalAlignment="Center" Margin="6,0,0,0"
+                                                         Visibility="{Binding HasUpdateAvailable, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                             </Grid>
                                         </Grid>
                                     </Border>
@@ -393,6 +399,7 @@
                                                                 Visibility="{Binding IsInstalled, Converter={StaticResource InverseBoolToVisibilityConverter}}"
                                                                 Click="InstallAddon_Click" Tag="{Binding}"/>
                                                         <Button Content="Update" MinWidth="100" MinHeight="28" Padding="12,4" Margin="0,0,8,0"
+                                                                Background="{Binding HasVersionMismatch, Converter={StaticResource BoolToBrushConverter}}"
                                                                 Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisibilityConverter}}"
                                                                 Tag="{Binding}">
                                                             <Button.Flyout>

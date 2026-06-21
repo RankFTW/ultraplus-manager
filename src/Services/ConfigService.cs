@@ -18,6 +18,22 @@ namespace UltraPlusModManager.Services
         private readonly Dictionary<string, Dictionary<string, string>> _performanceCosts;
         private readonly IPathResolutionService _pathService;
         
+        /// <summary>
+        /// Strips inline comments from an INI value.
+        /// Handles the format: value; comment text
+        /// Preserves values that are purely semicolons or start with semicolons as part of the value.
+        /// </summary>
+        private static string StripInlineComment(string value)
+        {
+            // Look for "; " (semicolon followed by space) which indicates an inline comment
+            // Plain ";" at position 0 is a comment line (handled elsewhere), but mid-value 
+            // semicolons like "0.2; description" need the comment stripped
+            var idx = value.IndexOf("; ", StringComparison.Ordinal);
+            if (idx > 0)
+                return value.Substring(0, idx).TrimEnd();
+            return value;
+        }
+
         public ConfigService() : this(new PathResolutionService(), new DescriptionOverrideService())
         {
         }
@@ -94,6 +110,11 @@ namespace UltraPlusModManager.Services
                 var setting = new ConfigSetting
                 {
                     Key = parserSetting.Key,
+                    // Set Type, Min, Max, Step BEFORE Value so numeric normalization works
+                    Type = parserSetting.Type,
+                    Min = parserSetting.Min,
+                    Max = parserSetting.Max,
+                    Step = parserSetting.Step,
                     Value = currentValues.GetValueOrDefault(parserSetting.Key, parserSetting.DefaultValue ?? ""),
                     Options = parserSetting.Options,
                     Description = parserSetting.UseModDescription
@@ -102,13 +123,9 @@ namespace UltraPlusModManager.Services
                     Keybind = parserSetting.Keybind,
                     DefaultValue = parserSetting.DefaultValue ?? defaultValues.GetValueOrDefault(parserSetting.Key, ""),
                     PerformanceCost = performanceCost,
-                    Type = parserSetting.Type,
                     Category = parserSetting.Category,
                     IsAdvanced = parserSetting.IsAdvanced,
-                    ValueType = parserSetting.ValueType,
-                    Min = parserSetting.Min,
-                    Max = parserSetting.Max,
-                    Step = parserSetting.Step
+                    ValueType = parserSetting.ValueType
                 };
                 settings.Add(setting);
             }
@@ -172,14 +189,22 @@ namespace UltraPlusModManager.Services
             
             foreach (var setting in existingSettings)
             {
-                if (currentValues.TryGetValue(setting.Key, out var newValue) && setting.Value != newValue)
+                if (currentValues.TryGetValue(setting.Key, out var newValue))
                 {
-                    setting.Value = newValue;
+                    // Normalize numeric values before comparison
+                    var normalizedNew = setting.Type == "numeric" 
+                        ? ConfigSetting.NormalizeNumericString(newValue, setting.Step) 
+                        : newValue;
                     
-                    // Update performance cost
-                    if (_performanceCosts.TryGetValue(setting.Key, out var costs))
+                    if (setting.Value != normalizedNew)
                     {
-                        setting.PerformanceCost = costs.GetValueOrDefault(newValue, "none");
+                        setting.Value = normalizedNew;
+                    
+                        // Update performance cost using normalized value
+                        if (_performanceCosts.TryGetValue(setting.Key, out var costs))
+                        {
+                            setting.PerformanceCost = costs.GetValueOrDefault(normalizedNew, "none");
+                        }
                     }
                 }
             }
@@ -311,7 +336,7 @@ namespace UltraPlusModManager.Services
                     var match = Regex.Match(trimmed, @"^(\w+)=(.+)$");
                     if (match.Success)
                     {
-                        values[match.Groups[1].Value] = match.Groups[2].Value;
+                        values[match.Groups[1].Value] = StripInlineComment(match.Groups[2].Value);
                     }
                 }
             }
@@ -362,8 +387,13 @@ namespace UltraPlusModManager.Services
                     var match = Regex.Match(line, @"^(\w+)=(.+)$");
                     if (match.Success && settingsDict.ContainsKey(match.Groups[1].Value))
                     {
-                        lines[i] = $"{match.Groups[1].Value}={settingsDict[match.Groups[1].Value]}";
-                        settingsDict.Remove(match.Groups[1].Value);
+                        var key = match.Groups[1].Value;
+                        var rawValue = match.Groups[2].Value;
+                        // Preserve inline comment if present
+                        var commentIdx = rawValue.IndexOf("; ", StringComparison.Ordinal);
+                        var comment = commentIdx > 0 ? rawValue.Substring(commentIdx) : "";
+                        lines[i] = $"{key}={settingsDict[key]}{comment}";
+                        settingsDict.Remove(key);
                     }
                 }
 
@@ -428,14 +458,22 @@ namespace UltraPlusModManager.Services
                 
                 var match = Regex.Match(trimmed, @"^(\w+)=(.+)$");
                 if (match.Success)
-                    presetValues[match.Groups[1].Value] = match.Groups[2].Value;
+                    presetValues[match.Groups[1].Value] = StripInlineComment(match.Groups[2].Value);
             }
             
             foreach (var kvp in presetValues)
             {
                 var setting = currentSettings.FirstOrDefault(s => s.Key == kvp.Key);
-                if (setting != null && (setting.Options == null || setting.Options.Length == 0 || setting.Options.Contains(kvp.Value)))
-                    setting.Value = kvp.Value;
+                if (setting == null) continue;
+                
+                var presetValue = kvp.Value;
+                
+                // Normalize numeric values so "2.0" matches option "2", etc.
+                if (setting.Type == "numeric")
+                    presetValue = ConfigSetting.NormalizeNumericString(presetValue, setting.Step);
+                
+                if (setting.Options == null || setting.Options.Length == 0 || setting.Options.Contains(presetValue))
+                    setting.Value = presetValue;
             }
             
             return true;

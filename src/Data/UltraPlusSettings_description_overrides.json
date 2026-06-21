@@ -15,7 +15,7 @@
   "SunMoonIndirectIntensity": "Indirect or bounce lighting intensity for the sun or moon",
   "BetterReflectionSDFs": "Increases the resolution of meshes in global software lumen space, most noticeable in reflections",
   "ReflectionBias": "Adds smoothing to reflections to make them more mirror like, a small amount is usually beneficial",
-  "ReflectionQuality": "Allows more surfaces to be included in reflections, in some games increasing this can cause some noise",
+  "ReflectionQuality": "Allows more surfaces to be included in reflections, in some games increasing this can cause some noise - don't typically recommend above veryhigh",
   "ScreenSpaceReflections": "Allows disabling the Lumen reflection screen space component, usually safest with hardware lumen to reduce screen space artifacts",
   "ChromaticAberration": "Recommend disabling in most games as it often just blurs the image for no benefit",
   "LensFlare": "Allows disabling lens flare",

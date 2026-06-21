@@ -92,7 +92,18 @@ namespace UltraPlusModManager.Services
             if (Directory.Exists(resolvedBinariesPath))
             {
                 var winFolders = Directory.GetDirectories(resolvedBinariesPath, "Win*");
-                var winFolder = winFolders.FirstOrDefault();
+                
+                // For GamePass games, prefer WinGDK over Win64 since mods install there
+                string winFolder;
+                if (game.Platform == "GamePass" && winFolders.Length > 1)
+                {
+                    winFolder = winFolders.FirstOrDefault(f => Path.GetFileName(f).Equals("WinGDK", StringComparison.OrdinalIgnoreCase))
+                                ?? winFolders.FirstOrDefault();
+                }
+                else
+                {
+                    winFolder = winFolders.FirstOrDefault();
+                }
                 
                 // Resolve the Win folder if found
                 if (winFolder != null && pathService != null)
