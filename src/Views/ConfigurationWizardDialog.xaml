@@ -1,0 +1,46 @@
+<ContentDialog x:Class="UltraPlusModManager.Views.ConfigurationWizardDialog"
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               Title="Configuration Wizard"
+               PrimaryButtonText="Apply"
+               CloseButtonText="Cancel"
+               DefaultButton="Primary">
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">720</x:Double>
+    </ContentDialog.Resources>
+    <ScrollViewer MaxHeight="760" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="16" Width="620">
+
+            <TextBlock TextWrapping="Wrap" Opacity="0.85"
+                       Text="This wizard sets up your configuration by applying the Ultra+ defaults and, optionally, a quality preset on top. The defaults are applied first to establish a clean baseline, then the quality preset adjusts the heavier visual settings."/>
+
+            <!-- Step 1: Baseline defaults -->
+            <StackPanel x:Name="DefaultsSection" Spacing="6">
+                <TextBlock Text="1. Baseline" FontWeight="SemiBold"/>
+                <CheckBox x:Name="ApplyDefaultsCheckBox" Content="Apply Ultra+ defaults (recommended)" IsChecked="True"/>
+                <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                           Text="Applies Ultra+ recommended defaults before applying a quality preset."/>
+            </StackPanel>
+
+            <!-- Step 2: Quality preset -->
+            <StackPanel x:Name="QualitySection" Spacing="6">
+                <TextBlock Text="2. Quality preset (optional)" FontWeight="SemiBold"/>
+                <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                           Text="Choose a quality preset to apply after the defaults, or leave it on None to keep just the baseline."/>
+                <StackPanel x:Name="QualityPresetOptions" Spacing="2"/>
+            </StackPanel>
+
+            <!-- Info: selecting a preset -->
+            <Border Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="6" Padding="12">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Selecting a preset?" FontWeight="SemiBold"/>
+                    <TextBlock TextWrapping="Wrap" Opacity="0.8" FontSize="12"
+                               Text="Higher presets look better but cost more performance. Very High and Epic are usually much more demanding than the vanilla game and can significantly reduce your frame rate, especially with ray tracing variants enabled."/>
+                    <TextBlock TextWrapping="Wrap" Opacity="0.8" FontSize="12"
+                               Text="If you are unsure, start with Medium or High, then move up only if you have performance to spare. You can always re-run this wizard or fine-tune individual settings afterwards."/>
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

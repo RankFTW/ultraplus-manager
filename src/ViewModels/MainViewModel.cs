@@ -138,6 +138,12 @@ namespace UltraPlusModManager.ViewModels
         /// </summary>
         public PathResolutionLog PathLog => _gameDetectionService.PathLog;
         
+        /// <summary>
+        /// Raised after a preset is applied, with the first changed setting that is currently visible.
+        /// The View handles bringing that setting into view.
+        /// </summary>
+        public event Action<ConfigSetting> ScrollToSettingRequested;
+
         public ObservableCollection<ConfigSetting> ConfigSettings { get; } = new();
         public ObservableCollection<ConfigSetting> StandardSettings { get; } = new();
         public ObservableCollection<ConfigSetting> AdvancedSettings { get; } = new();
@@ -287,8 +293,14 @@ namespace UltraPlusModManager.ViewModels
             get => _isAddonsCollapsed;
             set
             {
+                if (_isAddonsCollapsed == value) return;
                 _isAddonsCollapsed = value;
                 OnPropertyChanged();
+
+                // Persist the expanded/collapsed state across sessions
+                var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+                preferences.AddonsExpanded = !value;
+                _dataService.SaveData("preferences.json", preferences);
             }
         }
 
@@ -443,6 +455,7 @@ namespace UltraPlusModManager.ViewModels
             _showPerformanceCost = preferences.ShowPerformanceCost;
             _showCategories = preferences.ShowCategories;
             _showAdvancedSeparately = preferences.ShowAdvancedSeparately;
+            _isAddonsCollapsed = !preferences.AddonsExpanded;
             _hideDescriptions = preferences.HideDescriptions;
             AppFontSize = preferences.FontSize > 0 ? preferences.FontSize : 14;
             
@@ -532,6 +545,13 @@ namespace UltraPlusModManager.ViewModels
                 {
                     try { await CheckForUiCategoriesUpdateAsync(); }
                     catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"UI categories update check error: {ex.Message}"); }
+                });
+                
+                // Check for FAQ update
+                await Task.Run(async () =>
+                {
+                    try { await CheckForFaqUpdateSilently(); }
+                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"FAQ update check error: {ex.Message}"); }
                 });
                 
                 // Check all games for available mod/addon updates so green dots appear in the game list
@@ -1063,6 +1083,13 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
+        // Display/apply order for the built-in quality presets. Shared by the preset list and the wizard.
+        private static readonly string[] QualityPresetOrder =
+        {
+            "low", "low_raytracing", "medium", "medium_raytracing", "high", "high_raytracing",
+            "veryhigh", "veryhigh_raytracing", "epic", "epic_raytracing"
+        };
+
         private void LoadPresets(string configPath)
         {
             AvailablePresets.Clear();
@@ -1070,8 +1097,7 @@ namespace UltraPlusModManager.ViewModels
             AvailablePresets.Add("📤 Share Current...");
             AvailablePresets.Add("📥 Import Code...");
             var presets = _configService.GetAvailablePresets(configPath, SelectedGame);
-            var order = new[] { "low", "low_raytracing", "medium", "medium_raytracing", "high", "high_raytracing", "veryhigh", "veryhigh_raytracing", "epic", "epic_raytracing" };
-            foreach (var preset in presets.OrderBy(p => p.StartsWith("uplus_", StringComparison.OrdinalIgnoreCase) ? -1 : Array.IndexOf(order, p.ToLower())))
+            foreach (var preset in presets.OrderBy(p => p.StartsWith("uplus_", StringComparison.OrdinalIgnoreCase) ? -1 : Array.IndexOf(QualityPresetOrder, p.ToLower())))
             {
                 AvailablePresets.Add(preset);
             }
@@ -1095,24 +1121,7 @@ namespace UltraPlusModManager.ViewModels
                         if (success)
                         {
                             await _configService.SaveConfig(configPath, ConfigSettings.ToList());
-                            
-                            foreach (var setting in ConfigSettings)
-                            {
-                                if (oldValues.TryGetValue(setting.Key, out var oldValue) && oldValue != setting.Value)
-                                {
-                                    setting.IsHighlighted = true;
-                                    _configService.UpdatePerformanceCost(setting);
-                                }
-                            }
-                            
-                            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
-                            timer.Tick += (s, e) =>
-                            {
-                                foreach (var setting in ConfigSettings)
-                                    setting.IsHighlighted = false;
-                                timer.Stop();
-                            };
-                            timer.Start();
+                            HighlightAndScrollChanges(oldValues);
                         }
                         else
                         {
@@ -1136,6 +1145,122 @@ namespace UltraPlusModManager.ViewModels
                             setting.PropertyChanged += Setting_PropertyChanged;
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// Returns the first setting whose value changed and that is currently visible on screen,
+        /// following display order: standard settings first, then advanced settings (only if expanded).
+        /// Returns null when no visible setting changed.
+        /// </summary>
+        private ConfigSetting GetFirstVisibleChangedSetting(IDictionary<string, string> oldValues)
+        {
+            bool HasChanged(ConfigSetting setting) =>
+                oldValues.TryGetValue(setting.Key, out var oldValue) && oldValue != setting.Value;
+
+            var firstStandard = StandardSettings.FirstOrDefault(HasChanged);
+            if (firstStandard != null) return firstStandard;
+
+            if (!IsAdvancedCollapsed)
+                return AdvancedSettings.FirstOrDefault(HasChanged);
+
+            return null;
+        }
+
+        /// <summary>
+        /// Highlights every setting whose value differs from the supplied baseline, scrolls to the
+        /// first visible change, and clears the highlight after a short delay. Shared by single-preset
+        /// and wizard (multi-preset) application so the post-apply feedback behaves identically.
+        /// </summary>
+        private void HighlightAndScrollChanges(IDictionary<string, string> oldValues)
+        {
+            foreach (var setting in ConfigSettings)
+            {
+                if (oldValues.TryGetValue(setting.Key, out var oldValue) && oldValue != setting.Value)
+                {
+                    setting.IsHighlighted = true;
+                    _configService.UpdatePerformanceCost(setting);
+                }
+            }
+
+            var firstChanged = GetFirstVisibleChangedSetting(oldValues);
+            if (firstChanged != null)
+                ScrollToSettingRequested?.Invoke(firstChanged);
+
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+            timer.Tick += (s, e) =>
+            {
+                foreach (var setting in ConfigSettings)
+                    setting.IsHighlighted = false;
+                timer.Stop();
+            };
+            timer.Start();
+        }
+
+        /// <summary>
+        /// Returns the presets the configuration wizard can offer for the selected game:
+        /// whether an "uplus_defaults" baseline exists, and the ordered list of built-in quality presets.
+        /// </summary>
+        public (bool HasDefaults, List<string> QualityPresets) GetWizardPresets()
+        {
+            var configPath = SelectedGame?.GetConfigPath();
+            if (SelectedGame?.HasUltraPlus != true || configPath == null)
+                return (false, new List<string>());
+
+            var presets = _configService.GetAvailablePresets(configPath, SelectedGame);
+            var hasDefaults = presets.Any(p => p.Equals("uplus_defaults", StringComparison.OrdinalIgnoreCase));
+            var qualityPresets = presets
+                .Where(p => QualityPresetOrder.Contains(p.ToLower()))
+                .OrderBy(p => Array.IndexOf(QualityPresetOrder, p.ToLower()))
+                .ToList();
+
+            return (hasDefaults, qualityPresets);
+        }
+
+        /// <summary>
+        /// Applies a sequence of presets in order against the current settings, saves once, and shows
+        /// the post-apply highlight/scroll feedback relative to the values before the first preset.
+        /// Used by the configuration wizard to apply "uplus_defaults" followed by an optional quality preset.
+        /// </summary>
+        public async void ApplyPresetSequence(IReadOnlyList<string> presetNames)
+        {
+            if (SelectedGame?.HasUltraPlus != true || presetNames == null || presetNames.Count == 0)
+                return;
+
+            var configPath = SelectedGame.GetConfigPath();
+            if (configPath == null) return;
+
+            try
+            {
+                foreach (var setting in ConfigSettings)
+                    setting.PropertyChanged -= Setting_PropertyChanged;
+
+                var oldValues = ConfigSettings.ToDictionary(s => s.Key, s => s.Value);
+
+                var appliedAny = false;
+                foreach (var presetName in presetNames)
+                {
+                    if (string.IsNullOrEmpty(presetName)) continue;
+                    if (_configService.ApplyPreset(configPath, presetName, ConfigSettings.ToList(), SelectedGame))
+                        appliedAny = true;
+                    else
+                        System.Diagnostics.Debug.WriteLine($"Wizard: failed to apply preset '{presetName}'");
+                }
+
+                if (appliedAny)
+                {
+                    await _configService.SaveConfig(configPath, ConfigSettings.ToList());
+                    HighlightAndScrollChanges(oldValues);
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Exception during wizard preset application: {ex.Message}");
+            }
+            finally
+            {
+                foreach (var setting in ConfigSettings)
+                    setting.PropertyChanged += Setting_PropertyChanged;
             }
         }
 
@@ -2351,6 +2476,29 @@ namespace UltraPlusModManager.ViewModels
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"UI categories update check failed: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Checks for a FAQ content update and downloads it if available. The FAQ dialog reads the
+        /// cached file fresh each time it opens, so no in-memory reload is needed here.
+        /// </summary>
+        private async Task CheckForFaqUpdateSilently()
+        {
+            try
+            {
+                var hasUpdate = await _updateService.CheckForFaqUpdate();
+                if (hasUpdate)
+                {
+                    System.Diagnostics.Debug.WriteLine("FAQ update available, downloading...");
+                    var success = await _updateService.UpdateFaq();
+                    if (success)
+                        System.Diagnostics.Debug.WriteLine("FAQ updated successfully.");
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"FAQ update check failed: {ex.Message}");
             }
         }
 

@@ -20,6 +20,7 @@ namespace UltraPlusModManager.Services
         private readonly string _versionUrl = "https://d25cpafae92g0h.cloudfront.net/version.json";
         private readonly string _descriptionOverridesUrl = "https://d25cpafae92g0h.cloudfront.net/description_overrides.json";
         private readonly string _uiCategoriesUrl = "https://d25cpafae92g0h.cloudfront.net/ui_categories.json";
+        private readonly string _faqUrl = "https://d25cpafae92g0h.cloudfront.net/faq.json";
         private readonly string _modsManifestFile = "mods_manifest.json";
         private readonly string _addonsManifestFile = "addons_manifest.json";
         
@@ -253,6 +254,77 @@ namespace UltraPlusModManager.Services
             }
         }
 
+        /// <summary>
+        /// Checks if a newer version of faq.json is available on CloudFront.
+        /// Uses GET request to check Last-Modified header and compares with local file timestamp.
+        /// </summary>
+        /// <param name="cancellationToken">Token to cancel the operation.</param>
+        /// <returns>True if an update is available, false otherwise.</returns>
+        public async Task<bool> CheckForFaqUpdate(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(RequestTimeout);
+
+                var url = $"{_faqUrl}?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+                var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token);
+                if (!response.IsSuccessStatusCode) return false;
+
+                var lastModified = response.Content.Headers.LastModified?.DateTime;
+                if (!lastModified.HasValue) return false;
+
+                var localPath = GetLocalFaqPath();
+                if (!File.Exists(localPath)) return true;
+
+                var localLastWrite = File.GetLastWriteTimeUtc(localPath);
+                return lastModified.Value > localLastWrite;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Downloads the latest faq.json from CloudFront and saves it to the local cache.
+        /// Validates the JSON content before saving to ensure it's a valid list of FAQ entries.
+        /// </summary>
+        /// <param name="cancellationToken">Token to cancel the operation.</param>
+        /// <returns>True if the update was successful, false otherwise.</returns>
+        public async Task<bool> UpdateFaq(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(RequestTimeout);
+
+                var url = $"{_faqUrl}?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+                var content = await _httpClient.GetStringAsync(url, timeoutCts.Token);
+
+                // Validate JSON before saving - must be a valid list of FAQ entries
+                var options = new JsonSerializerOptions { AllowTrailingCommas = true, PropertyNameCaseInsensitive = true };
+                JsonSerializer.Deserialize<System.Collections.Generic.List<Models.FaqEntry>>(content, options);
+
+                var path = GetLocalFaqPath();
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                await File.WriteAllTextAsync(path, content, timeoutCts.Token);
+                return true;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public async Task<bool> UpdateGamesTable(CancellationToken cancellationToken = default)
         {
             try
@@ -424,6 +496,15 @@ namespace UltraPlusModManager.Services
         private string GetLocalUiCategoriesPath()
         {
             return Path.Combine(PathService.GetDataPath(), "ui_categories.json");
+        }
+
+        /// <summary>
+        /// Gets the local file path for the cached faq.json file.
+        /// </summary>
+        /// <returns>The full path to the local FAQ cache file.</returns>
+        private string GetLocalFaqPath()
+        {
+            return Path.Combine(PathService.GetDataPath(), "faq.json");
         }
 
         public static string GetLocalGamesTablePath()

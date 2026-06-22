@@ -434,19 +434,14 @@
                                                 <ctk:WrapPanel HorizontalAlignment="Right"/>
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
-                                        <Button Content="Configure Keybinds" Click="ConfigureKeybinds_Click" 
+                                        <Button Content="Setup Wizard" Click="SetupWizard_Click"
                                                 MinHeight="32" Margin="0,0,8,4" Padding="12,4"
-                                                Visibility="{Binding ShowKeybindsButton}"/>
-                                        <Button Content="Show..." MinHeight="32" Margin="0,0,8,4" Padding="12,4">
-                                            <Button.Flyout>
-                                                <MenuFlyout>
-                                                    <ToggleMenuFlyoutItem Text="Show Defaults" IsChecked="{Binding ShowDefaults, Mode=TwoWay}"/>
-                                                    <ToggleMenuFlyoutItem Text="Show Performance Costs" IsChecked="{Binding ShowPerformanceCost, Mode=TwoWay}"/>
-                                                    <ToggleMenuFlyoutItem Text="Show Advanced Separately" IsChecked="{Binding ShowAdvancedSeparately, Mode=TwoWay}"/>
-                                                    <ToggleMenuFlyoutItem Text="Show Categories" IsChecked="{Binding ShowCategories, Mode=TwoWay}"/>
-                                                </MenuFlyout>
-                                            </Button.Flyout>
-                                        </Button>
+                                                Background="{StaticResource AccentBrushPurple}"
+                                                Foreground="White"/>
+                                        <Button Content="FAQ" Click="Faq_Click"
+                                                MinHeight="32" Margin="0,0,8,4" Padding="12,4"
+                                                Background="{StaticResource AccentBrushPurple}"
+                                                Foreground="White"/>
                                         <ComboBox x:Name="PresetComboBox" PlaceholderText="Presets" 
                                                   MinHeight="32" Margin="0,0,8,4"
                                                   SelectionChanged="PresetComboBox_SelectionChanged">
@@ -472,6 +467,19 @@
                                                 <Binding Path="AvailablePresets"/>
                                             </ComboBox.ItemsSource>
                                         </ComboBox>
+                                        <Button Content="Configure Keybinds" Click="ConfigureKeybinds_Click" 
+                                                MinHeight="32" Margin="0,0,8,4" Padding="12,4"
+                                                Visibility="{Binding ShowKeybindsButton}"/>
+                                        <Button Content="Show..." MinHeight="32" Margin="0,0,8,4" Padding="12,4">
+                                            <Button.Flyout>
+                                                <MenuFlyout>
+                                                    <ToggleMenuFlyoutItem Text="Show Defaults" IsChecked="{Binding ShowDefaults, Mode=TwoWay}"/>
+                                                    <ToggleMenuFlyoutItem Text="Show Performance Costs" IsChecked="{Binding ShowPerformanceCost, Mode=TwoWay}"/>
+                                                    <ToggleMenuFlyoutItem Text="Show Advanced Separately" IsChecked="{Binding ShowAdvancedSeparately, Mode=TwoWay}"/>
+                                                    <ToggleMenuFlyoutItem Text="Show Categories" IsChecked="{Binding ShowCategories, Mode=TwoWay}"/>
+                                                </MenuFlyout>
+                                            </Button.Flyout>
+                                        </Button>
                                         <Button Content="📷" Command="{Binding CaptureConfigScreenshotCommand}" 
                                                 CommandParameter="{Binding ElementName=ConfigSection}"
                                                 VerticalAlignment="Center"
@@ -482,7 +490,7 @@
                                 </Grid>
                                 
                                 <!-- Standard Settings -->
-                                <ItemsControl ItemsSource="{Binding StandardSettings}">
+                                <ItemsControl x:Name="StandardSettingsItems" ItemsSource="{Binding StandardSettings}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <StackPanel>
@@ -575,7 +583,7 @@
                                 </StackPanel>
                                 
                                 <!-- Advanced Settings -->
-                                <ItemsControl ItemsSource="{Binding AdvancedSettings}" 
+                                <ItemsControl x:Name="AdvancedSettingsItems" ItemsSource="{Binding AdvancedSettings}" 
                                               Visibility="{Binding IsAdvancedCollapsed, Converter={StaticResource InverseBoolToVisibilityConverter}}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>

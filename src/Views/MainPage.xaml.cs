@@ -1,3 +1,4 @@
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using UltraPlusModManager.ViewModels;
 using UltraPlusModManager.Models;
@@ -27,7 +28,26 @@ namespace UltraPlusModManager.Views
                     RefreshGameCardHighlights();
                 }
             };
+            ViewModel.ScrollToSettingRequested += OnScrollToSettingRequested;
             UpdateFontScale();
+        }
+        
+        private void OnScrollToSettingRequested(ConfigSetting setting)
+        {
+            if (setting == null) return;
+            
+            // Defer until the layout pass completes so the item container exists and is positioned
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                var container = StandardSettingsItems.ContainerFromItem(setting) as FrameworkElement
+                                ?? AdvancedSettingsItems.ContainerFromItem(setting) as FrameworkElement;
+                
+                container?.StartBringIntoView(new BringIntoViewOptions
+                {
+                    AnimationDesired = true,
+                    VerticalAlignmentRatio = 0.0
+                });
+            });
         }
         
         private void UpdateFontScale()
@@ -216,6 +236,42 @@ namespace UltraPlusModManager.Views
         private async void ConfigureKeybinds_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
             await ViewModel.OpenKeybindsDialog(this.XamlRoot);
+        }
+
+        private async void SetupWizard_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        {
+            var (hasDefaults, qualityPresets) = ViewModel.GetWizardPresets();
+
+            if (!hasDefaults && qualityPresets.Count == 0)
+            {
+                var info = new ContentDialog
+                {
+                    Title = "Configuration Wizard",
+                    Content = "No presets are available for this game, so there is nothing for the wizard to apply.",
+                    CloseButtonText = "OK",
+                    XamlRoot = this.XamlRoot
+                };
+                await info.ShowAsync();
+                return;
+            }
+
+            var wizard = new ConfigurationWizardDialog(hasDefaults, qualityPresets)
+            {
+                XamlRoot = this.XamlRoot
+            };
+
+            if (await wizard.ShowAsync() == ContentDialogResult.Primary)
+            {
+                var presets = wizard.GetSelectedPresets();
+                if (presets.Count > 0)
+                    ViewModel.ApplyPresetSequence(presets);
+            }
+        }
+
+        private async void Faq_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        {
+            var faq = new FaqDialog { XamlRoot = this.XamlRoot };
+            await faq.ShowAsync();
         }
 
         private void SidebarToggle_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)

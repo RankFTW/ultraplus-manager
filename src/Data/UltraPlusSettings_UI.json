@@ -52,7 +52,9 @@
     "TuneSunMoonShadows",
     "GlobalContrastScale",
     "ExteriorFogIntensity",
-    "LocalExposure_Intensity"
+    "LocalExposure_Intensity",
+    "FixDistantShadowFlicker",
+    "FixFakeCloudFlicker"
   ],
   "Lighting": [
     "DynamicLighting",
@@ -100,13 +102,13 @@
     "ScreenSpaceReflections",
     "FixSkylightInReflections",
     "AlternateReflections",
-    "TranslucentReflections",
-    "FixDistantShadowFlicker",
-    "FixFakeCloudFlicker"
+    "TranslucentReflections"
   ],
   "Postprocessing": [
     "Bloom",
     "ChromaticAberration",
+    "ChromaticAberrationIntensity",
+    "ChromaticAberrationStartOffset",
     "ColorGrading",
     "CustomAutoExposure",
     "DepthOfField",

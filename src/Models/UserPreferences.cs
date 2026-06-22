@@ -11,6 +11,7 @@ namespace UltraPlusModManager.Models
         public bool ShowDefaults { get; set; } = false; // Show default values as subtext
         public bool ShowPerformanceCost { get; set; } = false; // Show performance cost as subtext
         public bool ShowAdvancedSeparately { get; set; } = false; // Show Advanced section separately
+        public bool AddonsExpanded { get; set; } = true; // Expand add-ons section by default when add-ons are available
         public bool ShowCategories { get; set; } = true; // Show category headers
         public bool HideDescriptions { get; set; } = false; // Hide descriptions, show on mouseover
         public double FontSize { get; set; } = 14; // Base font size
