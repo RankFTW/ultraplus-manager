@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using UltraPlusModManager.Models;
@@ -49,6 +50,20 @@ namespace UltraPlusModManager.Services
         /// Reloads entries from cache or embedded resource. Call after downloading an updated faq.json.
         /// </summary>
         public void Reload() => LoadEntries();
+
+        /// <summary>
+        /// Returns the first FAQ entry whose question contains the given keyword (case-insensitive),
+        /// or null when none match. Used to surface a specific FAQ answer in context elsewhere.
+        /// </summary>
+        public FaqEntry FindByQuestionContains(string keyword)
+        {
+            if (string.IsNullOrWhiteSpace(keyword))
+                return null;
+
+            return _entries.FirstOrDefault(e =>
+                e.Question != null &&
+                e.Question.Contains(keyword, StringComparison.OrdinalIgnoreCase));
+        }
 
         private void LoadEntries()
         {

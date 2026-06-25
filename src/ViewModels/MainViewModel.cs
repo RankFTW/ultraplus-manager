@@ -1218,50 +1218,168 @@ namespace UltraPlusModManager.ViewModels
         }
 
         /// <summary>
-        /// Applies a sequence of presets in order against the current settings, saves once, and shows
-        /// the post-apply highlight/scroll feedback relative to the values before the first preset.
-        /// Used by the configuration wizard to apply "uplus_defaults" followed by an optional quality preset.
+        /// Returns staged clones of the live settings in the given category (e.g. "U+ Custom" or
+        /// "Postprocessing"), in display order. Editing the clones does not affect the live config
+        /// until the changed values are applied via <see cref="ApplyWizardConfiguration"/>.
         /// </summary>
-        public async void ApplyPresetSequence(IReadOnlyList<string> presetNames)
+        public List<ConfigSetting> GetWizardCategorySettings(string category)
         {
-            if (SelectedGame?.HasUltraPlus != true || presetNames == null || presetNames.Count == 0)
+            if (string.IsNullOrEmpty(category))
+                return new List<ConfigSetting>();
+
+            return ConfigSettings
+                .Where(s => string.Equals(s.Category, category, StringComparison.OrdinalIgnoreCase))
+                .Select(s => s.Clone())
+                .ToList();
+        }
+
+        /// <summary>
+        /// Returns true when the selected game's config exposes a setting with the given key,
+        /// e.g. "HDR" or "Denoiser".
+        /// </summary>
+        public bool HasSetting(string key)
+        {
+            if (string.IsNullOrEmpty(key))
+                return false;
+
+            return ConfigSettings.Any(s => string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Returns true when the selected game has a saved default config file that the wizard can
+        /// restore, i.e. a full "reset all settings" is possible.
+        /// </summary>
+        public bool CanResetToDefaults()
+        {
+            var configPath = SelectedGame?.GetConfigPath();
+            if (SelectedGame?.HasUltraPlus != true || configPath == null)
+                return false;
+
+            var defaultPath = configPath.Replace(".ini", ".default");
+            return System.IO.File.Exists(defaultPath);
+        }
+
+        /// <summary>
+        /// Applies the configuration wizard's selections. When requested, all settings are first reset
+        /// to their saved defaults, then the chosen presets are applied (defaults, then an optional
+        /// quality preset), and finally any individual setting overrides the user changed in the wizard
+        /// tabs. Saves once and shows the post-apply highlight/scroll feedback.
+        /// </summary>
+        public async void ApplyWizardConfiguration(bool resetFirst, IReadOnlyList<string> presetNames, IReadOnlyDictionary<string, string> overrides)
+        {
+            if (SelectedGame?.HasUltraPlus != true)
                 return;
 
             var configPath = SelectedGame.GetConfigPath();
             if (configPath == null) return;
+
+            var hasPresets = presetNames != null && presetNames.Count > 0;
+            var hasOverrides = overrides != null && overrides.Count > 0;
+            if (!resetFirst && !hasPresets && !hasOverrides) return;
+
+            // Snapshot the pre-wizard values so the highlight reflects everything the wizard changed,
+            // including the reset, regardless of how many steps run.
+            var oldValues = ConfigSettings.ToDictionary(s => s.Key, s => s.Value);
+
+            // Reset to defaults first. This rewrites the config file and reloads the settings, so it
+            // runs before the subscribe/apply block below operates on the (reloaded) collection.
+            var didReset = false;
+            if (resetFirst)
+            {
+                try
+                {
+                    if (await _modService.RestoreDefaults(SelectedGame))
+                    {
+                        ForceLoadConfig();
+                        didReset = true;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Wizard: reset to defaults failed: {ex.Message}");
+                }
+            }
 
             try
             {
                 foreach (var setting in ConfigSettings)
                     setting.PropertyChanged -= Setting_PropertyChanged;
 
-                var oldValues = ConfigSettings.ToDictionary(s => s.Key, s => s.Value);
+                var changed = false;
 
-                var appliedAny = false;
-                foreach (var presetName in presetNames)
+                if (hasPresets)
                 {
-                    if (string.IsNullOrEmpty(presetName)) continue;
-                    if (_configService.ApplyPreset(configPath, presetName, ConfigSettings.ToList(), SelectedGame))
-                        appliedAny = true;
-                    else
-                        System.Diagnostics.Debug.WriteLine($"Wizard: failed to apply preset '{presetName}'");
+                    foreach (var presetName in presetNames)
+                    {
+                        if (string.IsNullOrEmpty(presetName)) continue;
+                        if (_configService.ApplyPreset(configPath, presetName, ConfigSettings.ToList(), SelectedGame))
+                            changed = true;
+                        else
+                            System.Diagnostics.Debug.WriteLine($"Wizard: failed to apply preset '{presetName}'");
+                    }
                 }
 
-                if (appliedAny)
-                {
+                // Overrides are applied after presets so the user's individual tweaks take precedence.
+                if (hasOverrides && ApplyOverrideValues(overrides))
+                    changed = true;
+
+                // Presets/overrides change the in-memory settings and need a save. The reset already
+                // wrote the file itself, but we still surface its changes via the highlight.
+                if (changed)
                     await _configService.SaveConfig(configPath, ConfigSettings.ToList());
+
+                if (changed || didReset)
                     HighlightAndScrollChanges(oldValues);
-                }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Exception during wizard preset application: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"Exception during wizard configuration application: {ex.Message}");
             }
             finally
             {
                 foreach (var setting in ConfigSettings)
                     setting.PropertyChanged += Setting_PropertyChanged;
             }
+        }
+
+        /// <summary>
+        /// Applies a set of key/value overrides to the live settings, validating each value against
+        /// the setting's options and numeric range. Returns true if at least one value was applied.
+        /// </summary>
+        private bool ApplyOverrideValues(IReadOnlyDictionary<string, string> overrides)
+        {
+            var anyApplied = false;
+
+            foreach (var kvp in overrides)
+            {
+                var setting = ConfigSettings.FirstOrDefault(s => s.Key == kvp.Key);
+                if (setting == null) continue;
+
+                var value = kvp.Value;
+
+                // Never apply an empty/blank override over a preset value.
+                if (string.IsNullOrWhiteSpace(value)) continue;
+
+                if (setting.Type == "numeric")
+                {
+                    value = ConfigSetting.NormalizeNumericString(value, setting.Step);
+
+                    if (double.TryParse(value, System.Globalization.NumberStyles.Float,
+                            System.Globalization.CultureInfo.InvariantCulture, out var numericValue))
+                    {
+                        if (setting.Min.HasValue && numericValue < setting.Min.Value) continue;
+                        if (setting.Max.HasValue && numericValue > setting.Max.Value) continue;
+                    }
+                }
+
+                if (setting.Options != null && setting.Options.Length > 0 && !setting.Options.Contains(value))
+                    continue;
+
+                setting.Value = value;
+                anyApplied = true;
+            }
+
+            return anyApplied;
         }
 
         private async Task SavePreset()

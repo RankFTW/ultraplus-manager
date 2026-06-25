@@ -241,13 +241,20 @@ namespace UltraPlusModManager.Views
         private async void SetupWizard_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
             var (hasDefaults, qualityPresets) = ViewModel.GetWizardPresets();
+            var canReset = ViewModel.CanResetToDefaults();
+            var hasHdr = ViewModel.HasSetting("HDR");
+            var hasDenoiser = ViewModel.HasSetting("Denoiser");
+            var denoiserFaq = hasDenoiser ? new Services.FaqService().FindByQuestionContains("denoiser") : null;
+            var systemSettings = ViewModel.GetWizardCategorySettings("System");
+            var customSettings = ViewModel.GetWizardCategorySettings("U+ Custom");
+            var postProcessingSettings = ViewModel.GetWizardCategorySettings("Postprocessing");
 
-            if (!hasDefaults && qualityPresets.Count == 0)
+            if (!hasDefaults && qualityPresets.Count == 0 && customSettings.Count == 0 && postProcessingSettings.Count == 0)
             {
                 var info = new ContentDialog
                 {
                     Title = "Configuration Wizard",
-                    Content = "No presets are available for this game, so there is nothing for the wizard to apply.",
+                    Content = "No presets or configurable settings are available for this game, so there is nothing for the wizard to apply.",
                     CloseButtonText = "OK",
                     XamlRoot = this.XamlRoot
                 };
@@ -255,16 +262,18 @@ namespace UltraPlusModManager.Views
                 return;
             }
 
-            var wizard = new ConfigurationWizardDialog(hasDefaults, qualityPresets)
+            var wizard = new ConfigurationWizardDialog(hasDefaults, canReset, qualityPresets, hasHdr, hasDenoiser, denoiserFaq, systemSettings, customSettings, postProcessingSettings)
             {
                 XamlRoot = this.XamlRoot
             };
 
             if (await wizard.ShowAsync() == ContentDialogResult.Primary)
             {
+                var resetFirst = wizard.GetResetRequested();
                 var presets = wizard.GetSelectedPresets();
-                if (presets.Count > 0)
-                    ViewModel.ApplyPresetSequence(presets);
+                var overrides = wizard.GetChangedSettings();
+                if (resetFirst || presets.Count > 0 || overrides.Count > 0)
+                    ViewModel.ApplyWizardConfiguration(resetFirst, presets, overrides);
             }
         }
 

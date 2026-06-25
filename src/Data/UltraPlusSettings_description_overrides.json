@@ -28,5 +28,7 @@
   "LODDistanceScale": "Draw static meshes and foliage at higher quality further away",
   "Fog": "Turns fog on or off, if on_with_lumen is provided then it allows enabling fog in lumen space (GI and reflections)",
   "VolumetricFog": "Turns volumetric fog on or off, if on_disable_emissive is provided - it disables the emissive component of fog which can cause fog to be overly intense and washed out",
-  "Vignette": "allows toggling screen edge darkening effect"
+  "Vignette": "allows toggling screen edge darkening effect",
+  "HDR": "Turn HDR on in games that do not natively support it or have problems with the in-game setting. Recommend RenoDX alongside this setting.",
+  "ReduceInputLatency": "Reduces input latency by one frame - WARNING in some games this can cause major CPU bottlenecks and performance loss, it is safe in most games"
 }

@@ -1,46 +1,194 @@
 <ContentDialog x:Class="UltraPlusModManager.Views.ConfigurationWizardDialog"
                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:controls="using:UltraPlusModManager.Controls"
                Title="Configuration Wizard"
-               PrimaryButtonText="Apply"
+               PrimaryButtonText="Save All"
                CloseButtonText="Cancel"
                DefaultButton="Primary">
     <ContentDialog.Resources>
-        <x:Double x:Key="ContentDialogMaxWidth">720</x:Double>
+        <x:Double x:Key="ContentDialogMaxWidth">920</x:Double>
+        <x:Double x:Key="ContentDialogMaxHeight">1060</x:Double>
+        <Style x:Key="WizardTabHeaderStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="4,2"/>
+        </Style>
     </ContentDialog.Resources>
-    <ScrollViewer MaxHeight="760" VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="16" Width="620">
 
-            <TextBlock TextWrapping="Wrap" Opacity="0.85"
-                       Text="This wizard sets up your configuration by applying the Ultra+ defaults and, optionally, a quality preset on top. The defaults are applied first to establish a clean baseline, then the quality preset adjusts the heavier visual settings."/>
+    <Grid x:Name="ContentRoot" Width="820" Height="820">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
 
-            <!-- Step 1: Baseline defaults -->
-            <StackPanel x:Name="DefaultsSection" Spacing="6">
-                <TextBlock Text="1. Baseline" FontWeight="SemiBold"/>
-                <CheckBox x:Name="ApplyDefaultsCheckBox" Content="Apply Ultra+ defaults (recommended)" IsChecked="True"/>
-                <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
-                           Text="Applies Ultra+ recommended defaults before applying a quality preset."/>
-            </StackPanel>
+        <TabView x:Name="WizardTabs" Grid.Row="0"
+                 IsAddTabButtonVisible="False"
+                 CanReorderTabs="False"
+                 CanDragTabs="False"
+                 TabWidthMode="SizeToContent"
+                 SelectionChanged="WizardTabs_SelectionChanged">
 
-            <!-- Step 2: Quality preset -->
-            <StackPanel x:Name="QualitySection" Spacing="6">
-                <TextBlock Text="2. Quality preset (optional)" FontWeight="SemiBold"/>
-                <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
-                           Text="Choose a quality preset to apply after the defaults, or leave it on None to keep just the baseline."/>
-                <StackPanel x:Name="QualityPresetOptions" Spacing="2"/>
-            </StackPanel>
+        <!-- Tab 1: Presets -->
+        <TabViewItem IsClosable="False">
+            <TabViewItem.Header>
+                <TextBlock Text="Presets" Style="{StaticResource WizardTabHeaderStyle}"/>
+            </TabViewItem.Header>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="16" Margin="12,12,12,20">
 
-            <!-- Info: selecting a preset -->
-            <Border Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="6" Padding="12">
-                <StackPanel Spacing="6">
-                    <TextBlock Text="Selecting a preset?" FontWeight="SemiBold"/>
-                    <TextBlock TextWrapping="Wrap" Opacity="0.8" FontSize="12"
-                               Text="Higher presets look better but cost more performance. Very High and Epic are usually much more demanding than the vanilla game and can significantly reduce your frame rate, especially with ray tracing variants enabled."/>
-                    <TextBlock TextWrapping="Wrap" Opacity="0.8" FontSize="12"
-                               Text="If you are unsure, start with Medium or High, then move up only if you have performance to spare. You can always re-run this wizard or fine-tune individual settings afterwards."/>
+                    <TextBlock TextWrapping="Wrap" Opacity="0.85"
+                               Text="This wizard sets up your configuration by applying the Ultra+ defaults and, optionally, a quality preset on top. The defaults are applied first to establish a clean baseline, then the quality preset adjusts the heavier visual settings."/>
+
+                    <!-- Step 0: Reset all settings -->
+                    <StackPanel x:Name="ResetSection" Spacing="6">
+                        <TextBlock Text="Reset" FontWeight="SemiBold"/>
+                        <CheckBox x:Name="ResetSettingsCheckBox" Content="Reset all settings first"/>
+                        <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                                   Text="Restores every setting to the original installed values before anything else is applied. Use this for a clean start."/>
+                    </StackPanel>
+
+                    <!-- Step 1: Baseline defaults -->
+                    <StackPanel x:Name="DefaultsSection" Spacing="6">
+                        <TextBlock Text="1. Baseline" FontWeight="SemiBold"/>
+                        <CheckBox x:Name="ApplyDefaultsCheckBox" Content="Apply Ultra+ defaults (recommended)" IsChecked="True"/>
+                        <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                                   Text="Resets all Ultra+ settings to their default values before applying a quality preset."/>
+                    </StackPanel>
+
+                    <!-- Step 2: Quality preset -->
+                    <StackPanel x:Name="QualitySection" Spacing="6">
+                        <TextBlock Text="2. Quality preset (optional)" FontWeight="SemiBold"/>
+                        <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                                   Text="Choose a quality preset to apply after the defaults, or leave it on None to keep just the baseline."/>
+                        <StackPanel x:Name="QualityPresetOptions" Spacing="2"/>
+                    </StackPanel>
+
+                    <!-- Info: selecting a preset -->
+                    <Border Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="6" Padding="12">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Selecting a preset?" FontWeight="SemiBold"/>
+                            <TextBlock TextWrapping="Wrap" Opacity="0.8" FontSize="12"
+                                       Text="Higher presets look better but cost more performance. Very High and Epic are usually much more demanding than the vanilla game and can significantly reduce your frame rate, especially with ray tracing variants enabled."/>
+                            <TextBlock TextWrapping="Wrap" Opacity="0.8" FontSize="12"
+                                       Text="If you are unsure, start with Medium or High, then move up only if you have performance to spare. You can always re-run this wizard or fine-tune individual settings afterwards."/>
+                        </StackPanel>
+                    </Border>
+
                 </StackPanel>
-            </Border>
+            </ScrollViewer>
+        </TabViewItem>
 
+        <!-- Tab 2: System -->
+        <TabViewItem IsClosable="False">
+            <TabViewItem.Header>
+                <TextBlock Text="System" Style="{StaticResource WizardTabHeaderStyle}"/>
+            </TabViewItem.Header>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="16" Margin="12,12,12,20">
+
+                    <!-- HDR -->
+                    <Border Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="6" Padding="12">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="HDR" FontWeight="SemiBold" FontSize="16"/>
+                            <TextBlock TextWrapping="Wrap" Opacity="0.85"
+                                       Text="For the best HDR results we recommend RenoDX rather than the game's built-in HDR. RenoDX also enables HDR in games that do not support it natively. Install via the U+ tool Reshade HDR Installer or manually:"/>
+                            <HyperlinkButton Content="theultraplace.com/tools/rhi"
+                                             NavigateUri="https://theultraplace.com/tools/rhi/"
+                                             Padding="0" Margin="0,-2,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- HDR option present recommendation -->
+                    <Border x:Name="HdrOptionRecommendation" Background="{ThemeResource LayerFillColorDefaultBrush}"
+                            CornerRadius="6" Padding="12" Visibility="Collapsed">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="This game has an HDR option" FontWeight="SemiBold"/>
+                            <TextBlock TextWrapping="Wrap" Opacity="0.85"
+                                       Text="Turn the HDR option on, and pair it with UE Extended RenoDX with Upgrade Path off for best results."/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Denoiser FAQ (shown when the game exposes a Denoiser option) -->
+                    <Border x:Name="DenoiserSection" Background="{ThemeResource LayerFillColorDefaultBrush}"
+                            CornerRadius="6" Padding="12" Visibility="Collapsed">
+                        <StackPanel Spacing="6">
+                            <TextBlock x:Name="DenoiserQuestion" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="DenoiserAnswer" TextWrapping="Wrap" Opacity="0.85"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- System settings editors -->
+                    <StackPanel x:Name="SystemSettingsSection" Spacing="10">
+                        <TextBlock Text="System settings" FontWeight="SemiBold" FontSize="16"/>
+                        <TextBlock TextWrapping="Wrap" Opacity="0.75" FontSize="12"
+                                   Text="These system settings are applied after the preset on the Presets tab. Only the ones you change here will override the preset."/>
+                        <ItemsControl x:Name="SystemSettingsItems">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <controls:SettingEditorRow/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                </StackPanel>
+            </ScrollViewer>
+        </TabViewItem>
+
+        <!-- Tab 3: U+ Custom -->
+        <TabViewItem x:Name="CustomTab" IsClosable="False">
+            <TabViewItem.Header>
+                <TextBlock Text="U+ Custom" Style="{StaticResource WizardTabHeaderStyle}"/>
+            </TabViewItem.Header>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="10" Margin="12,12,12,20">
+                    <TextBlock TextWrapping="Wrap" Opacity="0.75" FontSize="12"
+                               Text="These Ultra+ custom settings are applied after the preset on the Presets tab. Only the ones you change here will override the preset."/>
+                    <ItemsControl x:Name="CustomSettingsItems">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <controls:SettingEditorRow/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </TabViewItem>
+
+        <!-- Tab 4: Postprocessing -->
+        <TabViewItem x:Name="PostProcessingTab" IsClosable="False">
+            <TabViewItem.Header>
+                <TextBlock Text="Postprocessing" Style="{StaticResource WizardTabHeaderStyle}"/>
+            </TabViewItem.Header>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="10" Margin="12,12,12,20">
+                    <TextBlock TextWrapping="Wrap" Opacity="0.75" FontSize="12"
+                               Text="These post-processing settings are applied after the preset on the Presets tab. Only the ones you change here will override the preset."/>
+                    <ItemsControl x:Name="PostProcessingSettingsItems">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <controls:SettingEditorRow/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </TabViewItem>
+
+        </TabView>
+
+        <!-- Tab navigation: indicates and moves between wizard pages -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right"
+                    Spacing="8" Margin="0,8,12,0">
+            <Button x:Name="PrevTabButton" Content="&#xE76B;" FontFamily="Segoe MDL2 Assets"
+                    MinWidth="44" MinHeight="36" Click="PrevTab_Click"
+                    ToolTipService.ToolTip="Previous page"/>
+            <Button x:Name="NextTabButton" Content="&#xE76C;" FontFamily="Segoe MDL2 Assets"
+                    MinWidth="44" MinHeight="36" Click="NextTab_Click"
+                    ToolTipService.ToolTip="Next page"/>
         </StackPanel>
-    </ScrollViewer>
+    </Grid>
 </ContentDialog>
+
+

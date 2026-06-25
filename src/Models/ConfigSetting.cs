@@ -125,6 +125,32 @@ namespace UltraPlusModManager.Models
             }
         }
 
+        /// <summary>
+        /// Creates a detached copy carrying the data needed to edit this setting (no display state
+        /// such as highlight, and no change subscribers). Used to stage edits in the configuration
+        /// wizard without mutating the live setting until the user applies.
+        /// </summary>
+        public ConfigSetting Clone()
+        {
+            return new ConfigSetting
+            {
+                Key = Key,
+                Options = Options,
+                Description = Description,
+                Keybind = Keybind,
+                DefaultValue = DefaultValue,
+                Type = Type,
+                Category = Category,
+                IsAdvanced = IsAdvanced,
+                ValueType = ValueType,
+                Min = Min,
+                Max = Max,
+                Step = Step,
+                UseModDescription = UseModDescription,
+                Value = Value
+            };
+        }
+
         public event PropertyChangedEventHandler PropertyChanged;
         
         public virtual void OnPropertyChanged([CallerMemberName] string propertyName = null)
