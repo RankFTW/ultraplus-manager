@@ -21,6 +21,7 @@ namespace UltraPlusModManager.Views
         {
             var entries = new FaqService().GetEntries();
             var isFirst = true;
+            var scale = (App.SharedViewModel?.AppFontSize ?? 14) / 14.0;
 
             foreach (var entry in entries)
             {
@@ -28,7 +29,7 @@ namespace UltraPlusModManager.Views
                 {
                     Text = entry.Question,
                     FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                    FontSize = 16,
+                    FontSize = 16 * scale,
                     TextWrapping = TextWrapping.Wrap
                 };
 
@@ -36,8 +37,8 @@ namespace UltraPlusModManager.Views
                 {
                     Text = entry.Answer,
                     TextWrapping = TextWrapping.Wrap,
-                    FontSize = 15,
-                    LineHeight = 22,
+                    FontSize = 15 * scale,
+                    LineHeight = 22 * scale,
                     Opacity = 0.85
                 };
 

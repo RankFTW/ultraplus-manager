@@ -1,7 +1,7 @@
 [Setup]
 AppName=UltraPlus Manager
-AppVersion=1.7.9
-VersionInfoVersion=1.7.9.0
+AppVersion=1.9.1
+VersionInfoVersion=1.9.1.0
 DefaultDirName={autopf}\UltraPlus Manager
 DefaultGroupName=UltraPlus Manager
 OutputDir=installer

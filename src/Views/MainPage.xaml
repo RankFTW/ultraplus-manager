@@ -1,10 +1,30 @@
 <Page x:Class="UltraPlusModManager.Views.MainPage"
       x:Name="MainPageRoot"
+        FontSize="{Binding AppFontSize}"
+    Loaded="MainPage_Loaded"
+    Unloaded="MainPage_Unloaded"
+    SizeChanged="MainPage_SizeChanged"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:converters="using:UltraPlusModManager.Converters"
       xmlns:ctk="using:CommunityToolkit.WinUI.Controls">
     <Page.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="OpaqueConfigHeaderBrush" Color="#FFFBFBFB"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="OpaqueConfigHeaderBrush" Color="#FF292929"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="OpaqueConfigHeaderBrush" Color="#FF292929"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="OpaqueConfigHeaderBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
         <SolidColorBrush x:Key="AccentBrushPurple" Color="#8C55F4"/>
         <SolidColorBrush x:Key="AccentBrushBlue" Color="#3C64E8"/>
         <SolidColorBrush x:Key="AccentBrushGreen" Color="#419947"/>
@@ -19,11 +39,7 @@
         <converters:HighlightToThicknessConverter x:Key="HighlightToThicknessConverter"/>
 
         <converters:NumericRangeConverter x:Key="NumericRangeConverter"/>
-        <converters:IsAdvancedToVisibilityConverter x:Key="IsAdvancedToVisibilityConverter"/>
-        <converters:BoolToRotationConverter x:Key="BoolToRotationConverter"/>
-        <converters:BoolToThicknessConverter x:Key="BoolToThicknessConverter"/>
         <converters:BoolToBrushConverter x:Key="BoolToBrushConverter"/>
-        <converters:AdvancedSettingVisibilityConverter x:Key="AdvancedSettingVisibilityConverter"/>
         
         <x:Double x:Key="TextControlFontSize">14</x:Double>
         <x:Double x:Key="ControlContentThemeFontSize">14</x:Double>
@@ -41,6 +57,77 @@
         <x:Double x:Key="TinyFontSize">10</x:Double>
         <x:Double x:Key="NormalFontSize">12</x:Double>
 
+        <DataTemplate x:Key="ConfigSettingRowTemplate">
+            <Border Background="{ThemeResource LayerFillColorDefaultBrush}"
+                    Margin="{Binding DataContext.ConfigSettingMargin, ElementName=MainPageRoot}"
+                    Padding="{Binding DataContext.ConfigSettingPadding, ElementName=MainPageRoot}"
+                    CornerRadius="4">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="{Binding Key}" FontWeight="SemiBold" FontSize="{ThemeResource MediumFontSize}"/>
+                        <TextBlock Text="{Binding Description}" Opacity="0.7" TextWrapping="Wrap"
+                                   MaxLines="{Binding DataContext.ConfigDescriptionMaxLines, ElementName=MainPageRoot}"
+                                   TextTrimming="{Binding DataContext.ConfigDescriptionTextTrimming, ElementName=MainPageRoot}"
+                                   FontSize="{ThemeResource SmallFontSize}">
+                            <TextBlock.Visibility>
+                                <Binding Path="DataContext.HideConfigDescriptions" ElementName="MainPageRoot">
+                                    <Binding.Converter>
+                                        <StaticResource ResourceKey="InverseBoolToVisibilityConverter"/>
+                                    </Binding.Converter>
+                                </Binding>
+                            </TextBlock.Visibility>
+                        </TextBlock>
+                        <ToolTipService.ToolTip>
+                            <ToolTip Content="{Binding Description}"
+                                     Visibility="{Binding DataContext.ShowConfigDescriptionTooltips, ElementName=MainPageRoot, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                        </ToolTipService.ToolTip>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <TextBlock Text="{Binding Keybind}" FontFamily="Consolas" Opacity="0.5"
+                                       Visibility="{Binding ShowKeybindIndicator, Converter={StaticResource BoolToVisibilityConverter}}"
+                                       VerticalAlignment="Center" FontSize="{ThemeResource SmallFontSize}" Margin="0,0,8,0"/>
+                            <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Value, Mode=TwoWay}"
+                                      Width="160" MinHeight="{Binding DataContext.ConfigControlMinHeight, ElementName=MainPageRoot}"
+                                      BorderBrush="{Binding IsHighlighted, Converter={StaticResource HighlightToBrushConverter}}"
+                                      BorderThickness="{Binding IsHighlighted, Converter={StaticResource HighlightToThicknessConverter}}"
+                                      Visibility="{Binding Type, Converter={StaticResource TypeToVisibilityConverter}, ConverterParameter=enum}"/>
+                            <ComboBox ItemsSource="{Binding Converter={StaticResource NumericRangeConverter}}"
+                                      SelectedItem="{Binding Value, Mode=TwoWay}"
+                                      Width="160" MinHeight="{Binding DataContext.ConfigControlMinHeight, ElementName=MainPageRoot}"
+                                      BorderBrush="{Binding IsHighlighted, Converter={StaticResource HighlightToBrushConverter}}"
+                                      BorderThickness="{Binding IsHighlighted, Converter={StaticResource HighlightToThicknessConverter}}"
+                                      Visibility="{Binding Type, Converter={StaticResource TypeToVisibilityConverter}, ConverterParameter=numeric}"/>
+                        </StackPanel>
+                        <Grid HorizontalAlignment="Right" Margin="0,2,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="default:" FontSize="{ThemeResource SmallFontSize}"
+                                       Opacity="0.5" Margin="0,0,4,0" Visibility="{Binding DefaultValueVisibility}"/>
+                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding DefaultValue}"
+                                       FontSize="{ThemeResource SmallFontSize}" Opacity="0.5" Visibility="{Binding DefaultValueVisibility}"/>
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="performance:" FontSize="{ThemeResource SmallFontSize}"
+                                       Opacity="0.5" Margin="0,0,4,0" Visibility="{Binding PerformanceCostVisibility}"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding PerformanceCost}"
+                                       FontSize="{ThemeResource SmallFontSize}" Opacity="0.5" Visibility="{Binding PerformanceCostVisibility}"/>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+        </ResourceDictionary>
     </Page.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
@@ -157,7 +244,7 @@
                                                 </Border>
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="{ThemeResource MediumFontSize}"/>
-                                                    <TextBlock Text="{Binding Platform}" FontSize="{StaticResource SmallFontSize}" Opacity="0.8"/>
+                                                    <TextBlock Text="{Binding Platform}" FontSize="{ThemeResource SmallFontSize}" Opacity="0.8"/>
                                                 </StackPanel>
                                                 <Border Grid.Column="2" Background="{StaticResource AccentBrushPurple}" CornerRadius="8" Padding="6,1,6,2" 
                                                         VerticalAlignment="Center" Margin="4,0,0,0"
@@ -218,26 +305,39 @@
         </Border>
         
         <!-- Game Details -->
-        <Border x:Name="GameDetailsBorder" Grid.Column="1" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Padding="20,20,20,20">
+        <Border x:Name="GameDetailsBorder" Grid.Column="1" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+            Padding="20,20,20,20" SizeChanged="GameDetailsBorder_SizeChanged">
                 
-                <ScrollViewer Padding="0,0,16,0">
+                <ScrollViewer x:Name="GameDetailsScrollViewer" Padding="0,0,16,0"
+                              ViewChanged="GameDetailsScrollViewer_ViewChanged">
                     <StackPanel>
-                        <Button x:Name="SidebarToggle" Content="◀" 
-                                HorizontalAlignment="Left" 
-                                MinWidth="24" MinHeight="24" Padding="4" FontSize="{ThemeResource NormalFontSize}" Margin="0,0,0,5"
-                                Click="SidebarToggle_Click"/>
-                        
                         <!-- Game Information Card -->
                         <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" 
-                                CornerRadius="8" Padding="16" Margin="0,0,0,20">
+                                CornerRadius="8" Padding="12" Margin="0,0,0,14">
                             <StackPanel>
-                                <Grid Margin="0,0,0,0">
-                                    <TextBlock FontSize="{ThemeResource TitleTextBlockFontSize}" Margin="0,2" FontWeight="Bold">
+                                <Grid Margin="0,0,0,4" ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" FontSize="{ThemeResource SubtitleTextBlockFontSize}"
+                                               Margin="0,1" FontWeight="Bold" TextTrimming="CharacterEllipsis">
                                         <Run Text="{Binding SelectedGame.DisplayName}"/>
                                     </TextBlock>
-                                    <Button Content="?" HorizontalAlignment="Right" MinWidth="24" MinHeight="24" 
-                                            FontSize="{ThemeResource NormalFontSize}" Padding="0" CornerRadius="12"
-                                            Click="GameInfoHelp_Click"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="2">
+                                        <HyperlinkButton Content="Nexus Mods" NavigateUri="{Binding SelectedGame.NexusUrl}"
+                                                         Foreground="#19A7FF" Padding="6,2"
+                                                         FontSize="{ThemeResource NormalFontSize}"
+                                                         Visibility="{Binding SelectedGame.HasNexusUrl, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                        <HyperlinkButton Content="Wiki" NavigateUri="{Binding SelectedGame.WikiUrl}"
+                                                         Foreground="#19A7FF" Padding="6,2"
+                                                         FontSize="{ThemeResource NormalFontSize}"
+                                                         Visibility="{Binding SelectedGame.HasWikiUrl, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                        <Button Content="?" MinWidth="24" MinHeight="24"
+                                                FontSize="{ThemeResource NormalFontSize}" Padding="0" CornerRadius="12"
+                                                ToolTipService.ToolTip="Game information help"
+                                                Click="GameInfoHelp_Click"/>
+                                    </StackPanel>
                                 </Grid>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -249,23 +349,17 @@
                                             <Run Text="Platform: "/>
                                             <Run Text="{Binding SelectedGame.Platform}"/>
                                         </TextBlock>
-                                        <TextBlock FontSize="{ThemeResource BaseTextBlockFontSize}" Margin="0,2" TextWrapping="Wrap">
+                                        <TextBlock FontSize="{ThemeResource BaseTextBlockFontSize}" Margin="0,2"
+                                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
                                             <Run Text="Path: "/>
                                             <Run Text="{Binding SelectedGame.Path}"/>
+                                            <ToolTipService.ToolTip>
+                                                <ToolTip Content="{Binding SelectedGame.Path}"/>
+                                            </ToolTipService.ToolTip>
                                         </TextBlock>
                                         <ctk:MarkdownTextBlock Text="{Binding SelectedGame.Config.note}" FontSize="{ThemeResource BaseTextBlockFontSize}" FontWeight="SemiBold"
                                             Background="Transparent" Visibility="{Binding SelectedGame.HasNote, Converter={StaticResource BoolToVisibilityConverter}}"
                                             Margin="0,2"/>
-                                        <StackPanel Orientation="Horizontal" Margin="0,2">
-                                            <HyperlinkButton Content="Nexus Mods" NavigateUri="{Binding SelectedGame.NexusUrl}" 
-                                                             Foreground="#19A7FF"
-                                                             Margin="-12,0,0,0" Padding="12,4" FontSize="{ThemeResource BaseTextBlockFontSize}"
-                                                             Visibility="{Binding SelectedGame.HasNexusUrl, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                            <HyperlinkButton Content="Wiki" NavigateUri="{Binding SelectedGame.WikiUrl}" 
-                                                             Foreground="#19A7FF"
-                                                             Margin="-12,0,0,0" Padding="12,4" FontSize="{ThemeResource BaseTextBlockFontSize}"
-                                                             Visibility="{Binding SelectedGame.HasWikiUrl, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                        </StackPanel>
                                     </StackPanel>
                                     <Grid Grid.Column="1" Margin="12,0,0,0">
                                         <Grid.ColumnDefinitions>
@@ -311,45 +405,103 @@
                                 </Grid>
                 
                                 <!-- Action Buttons -->
-                                <ItemsControl Margin="0,15,0,0">
+                                <ItemsControl Margin="0,8,0,0">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
                                             <ctk:WrapPanel HorizontalAlignment="Right"/>
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
-                                    <Button Content="📁" VerticalAlignment="Center" Margin="0,0,8,4" Padding="0" MinWidth="36" MinHeight="32" >
+                                    <Button VerticalAlignment="Center" Margin="0,0,8,4" Padding="12,4" MinHeight="32">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8B7;" FontSize="14"/>
+                                            <TextBlock Text="Open"/>
+                                        </StackPanel>
                                         <Button.Flyout>
                                             <MenuFlyout>
-                                                <MenuFlyoutItem Text="Open Game Folder" Click="OpenGameFolder_Click"/>
-                                                <MenuFlyoutItem Text="Open UE4SS Folder" Click="OpenUE4SSFolder_Click" 
-                                                                Visibility="{Binding SelectedGame.HasUltraPlusUE4SS, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                                <MenuFlyoutItem Text="Copy UE4SS.log to Clipboard" Click="CopyUE4SSLog_Click" 
-                                                                Visibility="{Binding SelectedGame.HasUltraPlusUE4SS, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                <MenuFlyoutItem Text="Game Folder" Click="OpenGameFolder_Click">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8B7;"/>
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutItem Text="UE4SS Folder" Click="OpenUE4SSFolder_Click"
+                                                                Visibility="{Binding SelectedGame.HasUltraPlusUE4SS, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8B7;"/>
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutSeparator Visibility="{Binding SelectedGame.HasUltraPlusUE4SS, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                <MenuFlyoutItem Text="Copy UE4SS Log" Click="CopyUE4SSLog_Click"
+                                                                Visibility="{Binding SelectedGame.HasUltraPlusUE4SS, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8C8;"/>
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
                                             </MenuFlyout>
                                         </Button.Flyout>
                                     </Button>
-                                    <Button Content="📊 Performance" Command="{Binding ExportConfigTableCommand}" 
-                                            MinHeight="32" MinWidth="36" Margin="0,0,8,4" Padding="16,4"
-                                            Visibility="{Binding SelectedGame.HasUltraPlusUE4SS, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                    <Button Content="📋 Changelog" Command="{Binding ViewChangelogCommand}" 
-                                            MinHeight="32" Margin="0,0,8,4" Padding="16,4"
-                                            Visibility="{Binding CanUpdate}"/>
-                                    <Button Content="Install Ray Reconstruction" Command="{Binding InstallRayReconstructionCommand}" 
-                                            MinHeight="32" Margin="0,0,8,4" Padding="16,4"
-                                            Visibility="{Binding ShowRayReconstructionButton}"/>
-                                    <Button Content="▶ Launch" Command="{Binding LaunchGameCommand}" 
-                                            MinHeight="32" Margin="0,0,8,4" Padding="16,4"/>
-                                    <Button Content="Install Ultra+" Command="{Binding InstallModCommand}" 
-                                            MinHeight="32" Margin="0,0,8,4" Padding="16,4"
+                                    <Button Command="{Binding LaunchGameCommand}"
+                                            MinHeight="32" Margin="0,0,8,4" Padding="12,4">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE768;" FontSize="13"/>
+                                            <TextBlock Text="Launch"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding InstallModCommand}"
+                                            MinHeight="32" Margin="0,0,8,4" Padding="12,4"
                                             Background="{StaticResource AccentBrushPurple}"
-                                            Visibility="{Binding CanInstall}"/>
-                                    <Button Content="Update" Command="{Binding UpdateModCommand}" 
-                                            MinHeight="32" Margin="0,0,8,4" Padding="16,4"
+                                            Visibility="{Binding CanInstall}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE896;" FontSize="13"/>
+                                            <TextBlock Text="Install Ultra+"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding UpdateModCommand}"
+                                            MinHeight="32" Margin="0,0,8,4" Padding="12,4"
                                             Background="{Binding SelectedGame.ShowAvailableVersion, Converter={StaticResource BoolToBrushConverter}}"
-                                            Visibility="{Binding CanUpdate}"/>
-                                    <Button Content="Uninstall" Command="{Binding UninstallModCommand}" 
-                                            MinHeight="32" Margin="0,0,0,4" Padding="16,4"
-                                            Visibility="{Binding CanUpdate}"/>
+                                            Visibility="{Binding CanUpdate}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE895;" FontSize="13"/>
+                                            <TextBlock Text="Update"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button MinHeight="32" Margin="0,0,0,4" Padding="12,4">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <TextBlock Text="More"/>
+                                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE70D;" FontSize="11"/>
+                                        </StackPanel>
+                                        <Button.Flyout>
+                                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                <MenuFlyoutItem Text="Performance Table" Command="{Binding ExportConfigTableCommand}"
+                                                                Visibility="{Binding SelectedGame.HasUltraPlusUE4SS, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9D2;"/>
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutItem Text="Update UE4SS" Command="{Binding UpdateUE4SSCommand}"
+                                                                ToolTipService.ToolTip="Replace UE4SS.dll with the latest experimental build"
+                                                                Visibility="{Binding SelectedGame.HasUltraPlusUE4SS, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE895;"/>
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutItem Text="View Changelog" Command="{Binding ViewChangelogCommand}"
+                                                                Visibility="{Binding CanUpdate}">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8A5;"/>
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutItem Text="Install Ray Reconstruction" Command="{Binding InstallRayReconstructionCommand}"
+                                                                Visibility="{Binding ShowRayReconstructionButton}"/>
+                                                <MenuFlyoutSeparator Visibility="{Binding CanUpdate}"/>
+                                                <MenuFlyoutItem Text="Uninstall Ultra+" Command="{Binding UninstallModCommand}"
+                                                                Foreground="#FFFF6B6B" Visibility="{Binding CanUpdate}">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE74D;"/>
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                            </MenuFlyout>
+                                        </Button.Flyout>
+                                    </Button>
                                 </ItemsControl>
                             </StackPanel>
                         </Border>
@@ -359,14 +511,13 @@
                                 CornerRadius="8" Padding="16" Margin="0,0,0,20"
                                 Visibility="{Binding Addons.Count, Converter={StaticResource CountToVisibilityConverter}}">
                             <StackPanel>
-                                <Button Background="Transparent" BorderThickness="0" 
-                                        Padding="{Binding IsAddonsCollapsed, Converter={StaticResource BoolToThicknessConverter}}"
-                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                <Button Background="Transparent" BorderThickness="0"
+                                        Margin="{Binding ConfigCategoryMargin}"
+                                        Padding="0,2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                         Command="{Binding ToggleAddonsCommand}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="▶" FontSize="{ThemeResource NormalFontSize}" Margin="0,0,8,0" 
-                                                   RenderTransform="{Binding IsAddonsCollapsed, Converter={StaticResource BoolToRotationConverter}}"/>
-                                        <TextBlock Text="Add-ons" FontSize="{ThemeResource LargeFontSize}" FontWeight="SemiBold"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="{Binding AddonsChevronGlyph}" FontSize="11"/>
+                                        <TextBlock Text="Add-ons" FontWeight="Bold" FontSize="{ThemeResource LargeFontSize}"/>
                                     </StackPanel>
                                 </Button>
                                 <ItemsControl ItemsSource="{Binding Addons}" 
@@ -382,14 +533,14 @@
                                                     </Grid.ColumnDefinitions>
                                                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="0">
                                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                                        <TextBlock FontSize="{StaticResource SmallFontSize}" Opacity="0.6" Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                        <TextBlock FontSize="{ThemeResource SmallFontSize}" Opacity="0.6" Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisibilityConverter}}">
                                                             <Run Text="Installed: "/><Run Text="{Binding InstalledVersion}"/>
                                                         </TextBlock>
-                                                        <TextBlock Text="Not Installed" FontSize="{StaticResource SmallFontSize}" Opacity="0.6" Visibility="{Binding IsInstalled, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
-                                                        <TextBlock FontSize="{StaticResource SmallFontSize}" Opacity="0.6" Visibility="{Binding HasVersionMismatch, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                        <TextBlock Text="Not Installed" FontSize="{ThemeResource SmallFontSize}" Opacity="0.6" Visibility="{Binding IsInstalled, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                                        <TextBlock FontSize="{ThemeResource SmallFontSize}" Opacity="0.6" Visibility="{Binding HasVersionMismatch, Converter={StaticResource BoolToVisibilityConverter}}">
                                                             <Run Text="Available: "/><Run Text="{Binding AvailableVersion}"/>
                                                         </TextBlock>
-                                                        <TextBlock Text="{Binding Description}" FontSize="{StaticResource SmallFontSize}" Opacity="0.7" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                                        <TextBlock Text="{Binding Description}" FontSize="{ThemeResource SmallFontSize}" Opacity="0.7" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                                     </StackPanel>
                                                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                                         <Button Content="Download" MinWidth="100" MinHeight="28" Padding="12,4" Margin="0,0,8,0"
@@ -422,23 +573,39 @@
                         </Border>
                         
                         <!-- Config Section -->
-                        <Border x:Name="ConfigSection" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" 
-                                CornerRadius="8" Padding="16" Margin="0,0,0,20"
+                        <Border x:Name="ConfigSection" Background="{ThemeResource OpaqueConfigHeaderBrush}" 
+                                CornerRadius="8" Padding="{Binding ConfigSectionPadding}" Margin="0,0,0,20"
                                 Visibility="{Binding ShowConfig}">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,15" SizeChanged="ConfigToolbar_SizeChanged">
-                                    <TextBlock x:Name="ConfigTitle" Text="Ultra+ Configuration" FontSize="{StaticResource SubtitleTextBlockFontSize}" FontWeight="Bold" VerticalAlignment="Top"/>
-                                    <ItemsControl x:Name="ConfigButtons" HorizontalAlignment="Right">
+                            <Grid>
+                            <StackPanel Visibility="{Binding SelectedGame.HasUltraPlusUE4SS, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <Border x:Name="ConfigStickyHeader" Canvas.ZIndex="10"
+                                    Background="{ThemeResource OpaqueConfigHeaderBrush}"
+                                    CornerRadius="8,8,0,0"
+                                    Padding="0,8,0,8"
+                                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                    BorderThickness="0,0,0,1"
+                                    UseLayoutRounding="True"
+                                    SizeChanged="ConfigStickyHeader_SizeChanged">
+                                    <StackPanel>
+                                <Grid Margin="{Binding ConfigToolbarMargin}" SizeChanged="ConfigToolbar_SizeChanged">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="ConfigTitle" Grid.Column="0" Text="Ultra+ Configuration"
+                                               FontSize="{ThemeResource SubtitleTextBlockFontSize}" FontWeight="Bold"
+                                               VerticalAlignment="Top" TextTrimming="Clip"/>
+                                    <ItemsControl x:Name="ConfigButtons" Grid.Column="1" HorizontalAlignment="Right">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
-                                                <ctk:WrapPanel HorizontalAlignment="Right"/>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"/>
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
-                                        <Button Content="Setup Wizard" Click="SetupWizard_Click"
+                                        <Button x:Name="SetupWizardButton" Content="Setup Wizard" Click="SetupWizard_Click"
                                                 MinHeight="32" Margin="0,0,8,4" Padding="12,4"
                                                 Background="{StaticResource AccentBrushPurple}"
                                                 Foreground="White"/>
-                                        <Button Content="FAQ" Click="Faq_Click"
+                                        <Button x:Name="ConfigFaqButton" Content="FAQ" Click="Faq_Click"
                                                 MinHeight="32" Margin="0,0,8,4" Padding="12,4"
                                                 Background="{StaticResource AccentBrushPurple}"
                                                 Foreground="White"/>
@@ -467,191 +634,196 @@
                                                 <Binding Path="AvailablePresets"/>
                                             </ComboBox.ItemsSource>
                                         </ComboBox>
-                                        <Button Content="Configure Keybinds" Click="ConfigureKeybinds_Click" 
+                                        <Button x:Name="ConfigureKeybindsButton" Content="Configure Keybinds" Click="ConfigureKeybinds_Click" 
                                                 MinHeight="32" Margin="0,0,8,4" Padding="12,4"
                                                 Visibility="{Binding ShowKeybindsButton}"/>
-                                        <Button Content="Show..." MinHeight="32" Margin="0,0,8,4" Padding="12,4">
+                                        <Button x:Name="ConfigShowButton" Content="Show..." MinHeight="32" Margin="0,0,8,4" Padding="12,4">
                                             <Button.Flyout>
                                                 <MenuFlyout>
                                                     <ToggleMenuFlyoutItem Text="Show Defaults" IsChecked="{Binding ShowDefaults, Mode=TwoWay}"/>
                                                     <ToggleMenuFlyoutItem Text="Show Performance Costs" IsChecked="{Binding ShowPerformanceCost, Mode=TwoWay}"/>
-                                                    <ToggleMenuFlyoutItem Text="Show Advanced Separately" IsChecked="{Binding ShowAdvancedSeparately, Mode=TwoWay}"/>
                                                     <ToggleMenuFlyoutItem Text="Show Categories" IsChecked="{Binding ShowCategories, Mode=TwoWay}"/>
+                                                    <ToggleMenuFlyoutItem Text="Sticky Configuration Header" IsChecked="{Binding StickyConfigHeaderEnabled, Mode=TwoWay}"/>
+                                                    <MenuFlyoutSeparator/>
+                                                    <MenuFlyoutSubItem Text="Font Size">
+                                                        <RadioMenuFlyoutItem Text="10" GroupName="AppFontSize" Tag="10"
+                                                                                 IsChecked="{Binding IsFontSize10}" Click="FontSize_Click"/>
+                                                        <RadioMenuFlyoutItem Text="12" GroupName="AppFontSize" Tag="12"
+                                                                                 IsChecked="{Binding IsFontSize12}" Click="FontSize_Click"/>
+                                                        <RadioMenuFlyoutItem Text="14 (Default)" GroupName="AppFontSize" Tag="14"
+                                                                                 IsChecked="{Binding IsFontSize14}" Click="FontSize_Click"/>
+                                                        <RadioMenuFlyoutItem Text="16" GroupName="AppFontSize" Tag="16"
+                                                                                 IsChecked="{Binding IsFontSize16}" Click="FontSize_Click"/>
+                                                        <RadioMenuFlyoutItem Text="18" GroupName="AppFontSize" Tag="18"
+                                                                                 IsChecked="{Binding IsFontSize18}" Click="FontSize_Click"/>
+                                                        <RadioMenuFlyoutItem Text="20" GroupName="AppFontSize" Tag="20"
+                                                                                 IsChecked="{Binding IsFontSize20}" Click="FontSize_Click"/>
+                                                    </MenuFlyoutSubItem>
+                                                    <MenuFlyoutSubItem Text="View Mode">
+                                                        <RadioMenuFlyoutItem Text="Auto" GroupName="ConfigViewMode"
+                                                                                 Tag="Auto" IsChecked="{Binding IsAutoConfigView}"
+                                                                                 Click="ConfigViewMode_Click"/>
+                                                        <RadioMenuFlyoutItem Text="Full" GroupName="ConfigViewMode"
+                                                                                 Tag="Full" IsChecked="{Binding IsFullConfigView}"
+                                                                                 Click="ConfigViewMode_Click"/>
+                                                        <RadioMenuFlyoutItem Text="Compact" GroupName="ConfigViewMode"
+                                                                                 Tag="Compact" IsChecked="{Binding IsCompactConfigView}"
+                                                                                 Click="ConfigViewMode_Click"/>
+                                                    </MenuFlyoutSubItem>
                                                 </MenuFlyout>
                                             </Button.Flyout>
                                         </Button>
-                                        <Button Content="📷" Command="{Binding CaptureConfigScreenshotCommand}" 
-                                                CommandParameter="{Binding ElementName=ConfigSection}"
-                                                VerticalAlignment="Center"
-                                                MinHeight="32" MinWidth="36" Margin="0,0,8,4" FontSize="{ThemeResource LargeFontSize}" Padding="0"/>
-                                        <Button Content="Restore Defaults" Command="{Binding RestoreDefaultsCommand}" 
+                                        <Button x:Name="ConfigShareButton" Content="Share" VerticalAlignment="Center"
+                                                MinHeight="32" Margin="0,0,8,4" Padding="12,4">
+                                            <Button.Flyout>
+                                                <MenuFlyout>
+                                                    <MenuFlyoutItem Text="Full Screenshot" Click="CaptureFullScreenshot_Click"/>
+                                                    <MenuFlyoutItem Text="Compact Screenshot" Click="CaptureCompactScreenshot_Click"/>
+                                                    <MenuFlyoutSeparator/>
+                                                    <MenuFlyoutItem Text="Share Preset Code" Click="SharePreset_Click"/>
+                                                </MenuFlyout>
+                                            </Button.Flyout>
+                                        </Button>
+                                        <Button x:Name="RestoreDefaultsButton" Content="Restore Defaults" Command="{Binding RestoreDefaultsCommand}" 
                                                 MinHeight="32" Margin="0,0,0,4" Padding="12,4"/>
+                                        <Button x:Name="ConfigOverflowButton" Content="&#xE712;"
+                                                FontFamily="Segoe Fluent Icons" MinWidth="40" MinHeight="32"
+                                                Margin="0,0,0,4" Padding="8,4"
+                                                ToolTipService.ToolTip="More configuration actions"
+                                                Visibility="Collapsed">
+                                            <Button.Flyout>
+                                                <MenuFlyout>
+                                                    <MenuFlyoutItem x:Name="OverflowSetupWizardItem" Text="Setup Wizard" Click="SetupWizard_Click" Visibility="Collapsed"/>
+                                                    <MenuFlyoutItem x:Name="OverflowFaqItem" Text="FAQ" Click="Faq_Click" Visibility="Collapsed"/>
+                                                    <MenuFlyoutItem x:Name="OverflowKeybindsItem" Text="Configure Keybinds" Click="ConfigureKeybinds_Click" Visibility="Collapsed"/>
+                                                    <MenuFlyoutSubItem x:Name="OverflowShowItem" Text="Show..." Visibility="Collapsed">
+                                                        <ToggleMenuFlyoutItem Text="Show Defaults" IsChecked="{Binding ShowDefaults, Mode=TwoWay}"/>
+                                                        <ToggleMenuFlyoutItem Text="Show Performance Costs" IsChecked="{Binding ShowPerformanceCost, Mode=TwoWay}"/>
+                                                        <ToggleMenuFlyoutItem Text="Show Categories" IsChecked="{Binding ShowCategories, Mode=TwoWay}"/>
+                                                        <ToggleMenuFlyoutItem Text="Sticky Configuration Header" IsChecked="{Binding StickyConfigHeaderEnabled, Mode=TwoWay}"/>
+                                                        <MenuFlyoutSeparator/>
+                                                        <MenuFlyoutSubItem Text="Font Size">
+                                                            <RadioMenuFlyoutItem Text="10" GroupName="OverflowAppFontSize" Tag="10" IsChecked="{Binding IsFontSize10}" Click="FontSize_Click"/>
+                                                            <RadioMenuFlyoutItem Text="12" GroupName="OverflowAppFontSize" Tag="12" IsChecked="{Binding IsFontSize12}" Click="FontSize_Click"/>
+                                                            <RadioMenuFlyoutItem Text="14 (Default)" GroupName="OverflowAppFontSize" Tag="14" IsChecked="{Binding IsFontSize14}" Click="FontSize_Click"/>
+                                                            <RadioMenuFlyoutItem Text="16" GroupName="OverflowAppFontSize" Tag="16" IsChecked="{Binding IsFontSize16}" Click="FontSize_Click"/>
+                                                            <RadioMenuFlyoutItem Text="18" GroupName="OverflowAppFontSize" Tag="18" IsChecked="{Binding IsFontSize18}" Click="FontSize_Click"/>
+                                                            <RadioMenuFlyoutItem Text="20" GroupName="OverflowAppFontSize" Tag="20" IsChecked="{Binding IsFontSize20}" Click="FontSize_Click"/>
+                                                        </MenuFlyoutSubItem>
+                                                        <MenuFlyoutSubItem Text="View Mode">
+                                                            <RadioMenuFlyoutItem Text="Auto" GroupName="OverflowConfigViewMode" Tag="Auto" IsChecked="{Binding IsAutoConfigView}" Click="ConfigViewMode_Click"/>
+                                                            <RadioMenuFlyoutItem Text="Full" GroupName="OverflowConfigViewMode" Tag="Full" IsChecked="{Binding IsFullConfigView}" Click="ConfigViewMode_Click"/>
+                                                            <RadioMenuFlyoutItem Text="Compact" GroupName="OverflowConfigViewMode" Tag="Compact" IsChecked="{Binding IsCompactConfigView}" Click="ConfigViewMode_Click"/>
+                                                        </MenuFlyoutSubItem>
+                                                    </MenuFlyoutSubItem>
+                                                    <MenuFlyoutSubItem x:Name="OverflowShareItem" Text="Share" Visibility="Collapsed">
+                                                        <MenuFlyoutItem Text="Full Screenshot" Click="CaptureFullScreenshot_Click"/>
+                                                        <MenuFlyoutItem Text="Compact Screenshot" Click="CaptureCompactScreenshot_Click"/>
+                                                        <MenuFlyoutSeparator/>
+                                                        <MenuFlyoutItem Text="Share Preset Code" Click="SharePreset_Click"/>
+                                                    </MenuFlyoutSubItem>
+                                                    <MenuFlyoutItem x:Name="OverflowRestoreDefaultsItem" Text="Restore Defaults"
+                                                                    Command="{Binding RestoreDefaultsCommand}" Visibility="Collapsed"/>
+                                                </MenuFlyout>
+                                            </Button.Flyout>
+                                        </Button>
                                     </ItemsControl>
                                 </Grid>
-                                
-                                <!-- Standard Settings -->
-                                <ItemsControl x:Name="StandardSettingsItems" ItemsSource="{Binding StandardSettings}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <StackPanel>
-                                                <!-- Category Header -->
-                                                <TextBlock Text="{Binding Category}" FontWeight="Bold" FontSize="{ThemeResource LargeFontSize}" 
-                                                           Margin="0,15,0,8" 
-                                                           Visibility="{Binding ShowCategoryHeader, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                                
-                                                <Border Background="{ThemeResource LayerFillColorDefaultBrush}" 
-                                                        Margin="0,0,0,6" Padding="10" CornerRadius="4">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    
-                                                    <StackPanel Grid.Column="0">
-                                                        <TextBlock Text="{Binding Key}" FontWeight="SemiBold" FontSize="{ThemeResource MediumFontSize}"/>
-                                                        <TextBlock Text="{Binding Description}" Opacity="0.7" TextWrapping="Wrap" FontSize="{StaticResource SmallFontSize}">
-                                                            <TextBlock.Visibility>
-                                                                <Binding Path="DataContext.HideDescriptions" ElementName="MainPageRoot">
-                                                                    <Binding.Converter>
-                                                                        <StaticResource ResourceKey="InverseBoolToVisibilityConverter"/>
-                                                                    </Binding.Converter>
-                                                                </Binding>
-                                                            </TextBlock.Visibility>
-                                                        </TextBlock>
-                                                        <ToolTipService.ToolTip>
-                                                            <ToolTip Content="{Binding Description}" Visibility="{Binding DataContext.HideDescriptions, ElementName=MainPageRoot, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                                        </ToolTipService.ToolTip>
-                                                    </StackPanel>
-                                                    
-                                                    <StackPanel Grid.Column="1">
-                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,0">
-                                                            <TextBlock Text="{Binding Keybind}" 
-                                                                       FontFamily="Consolas" Opacity="0.5" 
-                                                                       VerticalAlignment="Center" FontSize="{StaticResource SmallFontSize}" Margin="0,0,8,0"/>
-                                                            <ComboBox ItemsSource="{Binding Options}" 
-                                                                      SelectedItem="{Binding Value, Mode=TwoWay}" 
-                                                                      Width="160" MinHeight="32"
-                                                                      BorderBrush="{Binding IsHighlighted, Converter={StaticResource HighlightToBrushConverter}}"
-                                                                      BorderThickness="{Binding IsHighlighted, Converter={StaticResource HighlightToThicknessConverter}}"
-                                                                      Visibility="{Binding Type, Converter={StaticResource TypeToVisibilityConverter}, ConverterParameter=enum}"/>
-                                                            <ComboBox ItemsSource="{Binding Converter={StaticResource NumericRangeConverter}}" 
-                                                                      SelectedItem="{Binding Value, Mode=TwoWay}" 
-                                                                      Width="160" MinHeight="32"
-                                                                      BorderBrush="{Binding IsHighlighted, Converter={StaticResource HighlightToBrushConverter}}"
-                                                                      BorderThickness="{Binding IsHighlighted, Converter={StaticResource HighlightToThicknessConverter}}"
-                                                                      Visibility="{Binding Type, Converter={StaticResource TypeToVisibilityConverter}, ConverterParameter=numeric}"/>
-                                                        </StackPanel>
-                                                        <Grid HorizontalAlignment="Right" Margin="0,2,0,0" >
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                            </Grid.ColumnDefinitions>
-                                                            <Grid.RowDefinitions>
-                                                                <RowDefinition Height="Auto"/>
-                                                                <RowDefinition Height="Auto"/>
-                                                            </Grid.RowDefinitions>
-                                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="default:" FontSize="{ThemeResource SmallFontSize}" Opacity="0.5" Margin="0,0,4,0"
-                                                                       Visibility="{Binding DefaultValueVisibility}"/>
-                                                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding DefaultValue}" FontSize="{ThemeResource SmallFontSize}" Opacity="0.5"
-                                                                       Visibility="{Binding DefaultValueVisibility}"/>
-                                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="performance:" FontSize="{ThemeResource SmallFontSize}" Opacity="0.5" Margin="0,0,4,0"
-                                                                       Visibility="{Binding PerformanceCostVisibility}"/>
-                                                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding PerformanceCost}" FontSize="{ThemeResource SmallFontSize}" Opacity="0.5"
-                                                                       Visibility="{Binding PerformanceCostVisibility}"/>
-                                                        </Grid>
-                                                    </StackPanel>
-                                                </Grid>
-                                            </Border>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                
-                                <!-- Advanced Header -->
-                                <StackPanel Visibility="{Binding AdvancedSettings.Count, Converter={StaticResource CountToVisibilityConverter}}" 
-                                           Margin="0,20,0,8">
-                                    <Button Background="Transparent" BorderThickness="0" Padding="0,0,0,8" 
-                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                                            Click="AdvancedHeader_Click">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="▶" FontSize="{ThemeResource NormalFontSize}" Margin="0,0,8,0" 
-                                                       RenderTransform="{Binding IsAdvancedCollapsed, Converter={StaticResource BoolToRotationConverter}}"/>
-                                            <TextBlock Text="Advanced" FontWeight="Bold" FontSize="{StaticResource SubtitleTextBlockFontSize}"/>
-                                        </StackPanel>
+
+                                <!-- Configuration filtering and category navigation -->
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Grid.Column="0">
+                                        <TextBox Text="{Binding ConfigSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 PlaceholderText="Search settings, descriptions, categories, or values..."
+                                                 MinHeight="32" Padding="32,4,58,4"/>
+                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE721;" FontSize="13"
+                                                  Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                  IsHitTestVisible="False" Opacity="0.7"/>
+                                        <TextBlock Text="{Binding ConfigSearchSummary}" Margin="0,0,10,0"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="0.6"
+                                                   FontSize="{ThemeResource SmallFontSize}" IsHitTestVisible="False"/>
+                                    </Grid>
+                                    <ComboBox Grid.Column="1" x:Name="ConfigCategoryComboBox" PlaceholderText="Jump to category"
+                                              ItemsSource="{Binding AvailableConfigCategories}" MinWidth="160" MinHeight="32" Margin="8,0,0,0"
+                                              Visibility="{Binding ShowCategories, Converter={StaticResource BoolToVisibilityConverter}}"
+                                              SelectionChanged="ConfigCategoryComboBox_SelectionChanged"/>
+                                        <Button Grid.Column="2" Content="Categories" MinHeight="32" Padding="12,4" Margin="8,0,0,0"
+                                            Visibility="{Binding ShowCategories, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <Button.Flyout>
+                                            <MenuFlyout>
+                                                <MenuFlyoutItem Text="Expand All" Command="{Binding ExpandAllConfigCategoriesCommand}"/>
+                                                <MenuFlyoutItem Text="Collapse All" Command="{Binding CollapseAllConfigCategoriesCommand}"/>
+                                            </MenuFlyout>
+                                        </Button.Flyout>
                                     </Button>
-                                    <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,0,0,8"/>
-                                </StackPanel>
+                                </Grid>
+                                    </StackPanel>
+                                </Border>
                                 
-                                <!-- Advanced Settings -->
-                                <ItemsControl x:Name="AdvancedSettingsItems" ItemsSource="{Binding AdvancedSettings}" 
-                                              Visibility="{Binding IsAdvancedCollapsed, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                <!-- Configuration Settings -->
+                                <ItemsControl x:Name="StandardSettingsItems" ItemsSource="{Binding StandardConfigCategories}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <StackPanel>
-                                                <!-- Category Header -->
-                                                <TextBlock Text="{Binding Category}" FontWeight="Bold" FontSize="{ThemeResource LargeFontSize}" 
-                                                           Margin="0,15,0,8" 
-                                                           Visibility="{Binding ShowCategoryHeader, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                                
-                                                <Border Background="{ThemeResource LayerFillColorDefaultBrush}" 
-                                                        Margin="0,0,0,6" Padding="10" CornerRadius="4">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    
-                                                    <StackPanel Grid.Column="0">
-                                                        <TextBlock Text="{Binding Key}" FontWeight="SemiBold" FontSize="{ThemeResource MediumFontSize}"/>
-                                                        <TextBlock Text="{Binding Description}" Opacity="0.7" TextWrapping="Wrap" FontSize="{StaticResource SmallFontSize}">
-                                                            <TextBlock.Visibility>
-                                                                <Binding Path="DataContext.HideDescriptions" ElementName="MainPageRoot">
-                                                                    <Binding.Converter>
-                                                                        <StaticResource ResourceKey="InverseBoolToVisibilityConverter"/>
-                                                                    </Binding.Converter>
-                                                                </Binding>
-                                                            </TextBlock.Visibility>
-                                                        </TextBlock>
-                                                        <ToolTipService.ToolTip>
-                                                            <ToolTip Content="{Binding Description}" Visibility="{Binding DataContext.HideDescriptions, ElementName=MainPageRoot, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                                        </ToolTipService.ToolTip>
-                                                    </StackPanel>
-                                                    
-                                                    <StackPanel Grid.Column="1" Margin="8,0">
-                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                                            <TextBlock Text="{Binding Keybind}" 
-                                                                       FontFamily="Consolas" Opacity="0.5" 
-                                                                       VerticalAlignment="Center" FontSize="{StaticResource SmallFontSize}" Margin="0,0,8,0"/>
-                                                            <ComboBox ItemsSource="{Binding Options}" 
-                                                                      SelectedItem="{Binding Value, Mode=TwoWay}" 
-                                                                      Width="160" MinHeight="32"
-                                                                      BorderBrush="{Binding IsHighlighted, Converter={StaticResource HighlightToBrushConverter}}"
-                                                                      BorderThickness="{Binding IsHighlighted, Converter={StaticResource HighlightToThicknessConverter}}"
-                                                                      Visibility="{Binding Type, Converter={StaticResource TypeToVisibilityConverter}, ConverterParameter=enum}"/>
-                                                            <ComboBox ItemsSource="{Binding Converter={StaticResource NumericRangeConverter}}" 
-                                                                      SelectedItem="{Binding Value, Mode=TwoWay}" 
-                                                                      Width="160" MinHeight="32"
-                                                                      BorderBrush="{Binding IsHighlighted, Converter={StaticResource HighlightToBrushConverter}}"
-                                                                      BorderThickness="{Binding IsHighlighted, Converter={StaticResource HighlightToThicknessConverter}}"
-                                                                      Visibility="{Binding Type, Converter={StaticResource TypeToVisibilityConverter}, ConverterParameter=numeric}"/>
+                                                <Button Background="Transparent" BorderThickness="0"
+                                                        Margin="{Binding DataContext.ConfigCategoryMargin, ElementName=MainPageRoot}"
+                                                        Padding="0,2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                        Visibility="{Binding ShowHeader, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                        Command="{Binding DataContext.ToggleConfigCategoryCommand, ElementName=MainPageRoot}"
+                                                        CommandParameter="{Binding}">
+                                                    <Grid>
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="{Binding ChevronGlyph}" FontSize="11"/>
+                                                            <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="{ThemeResource LargeFontSize}"/>
                                                         </StackPanel>
-                                                        <TextBlock FontSize="{ThemeResource TinyFontSize}" Opacity="0.5" HorizontalAlignment="Right" Margin="0,2,0,0"
-                                                                   Visibility="{Binding DefaultValueVisibility}">
-                                                            <Run Text="Default: "/>
-                                                            <Run Text="{Binding DefaultValue}" FontStyle="Italic"/>
-                                                        </TextBlock>
-                                                    </StackPanel>
-                                                </Grid>
-                                            </Border>
+                                                    </Grid>
+                                                </Button>
+                                                <ItemsControl ItemsSource="{Binding Settings}" Visibility="{Binding SettingsVisibility}"
+                                                              ItemTemplate="{StaticResource ConfigSettingRowTemplate}"/>
                                             </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <StackPanel HorizontalAlignment="Center" Margin="0,24" Spacing="6"
+                                            Visibility="{Binding HasNoConfigSearchResults, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE721;" FontSize="24" Opacity="0.5"/>
+                                    <TextBlock Text="No settings match this search" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Try a setting name, category, description, or current value." Opacity="0.6"/>
+                                </StackPanel>
                             </StackPanel>
+                            <Border Padding="20,28"
+                                    Visibility="{Binding SelectedGame.HasUltraPlusUE4SS, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                <StackPanel HorizontalAlignment="Center" Spacing="8">
+                                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE946;" FontSize="24" Opacity="0.65"/>
+                                    <TextBlock Text="This game has no external configuration settings available."
+                                               FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                            </Grid>
                         </Border>
                     </StackPanel>
             </ScrollViewer>
         </Border>
+
+        <!-- Sidebar drawer tab overlays the pane edge so it consumes no content space. -->
+        <Button x:Name="SidebarToggle" Grid.Column="0" Canvas.ZIndex="10"
+                Width="28" Height="48" Padding="0" Margin="0"
+                HorizontalAlignment="Right" VerticalAlignment="Center"
+                CornerRadius="8,0,0,8"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="1" Click="SidebarToggle_Click">
+            <FontIcon x:Name="SidebarToggleIcon" FontFamily="Segoe Fluent Icons"
+                      Glyph="&#xE76B;" FontSize="12"/>
+            <ToolTipService.ToolTip>
+                <ToolTip x:Name="SidebarToggleToolTip" Content="Hide game sidebar"/>
+            </ToolTipService.ToolTip>
+        </Button>
         
         <!-- Loading Overlay -->
         <Border Grid.ColumnSpan="2" Background="{ThemeResource SmokeFillColorDefaultBrush}" 

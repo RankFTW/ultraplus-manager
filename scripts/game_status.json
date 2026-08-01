@@ -277,9 +277,9 @@
   },
   "TitanQuest2": {
     "status": "green",
-    "nexus": "yellow",
+    "nexus": "green",
     "wiki": "green",
-    "notes": "Recently refactored to U+ 2.0, nexus needs to be updated"
+    "notes": ""
   },
   "TormentedSouls2": {
     "status": "green",
@@ -374,6 +374,162 @@
   "HighOnLife2": {
     "status": "green",
     "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "NobodyWantsToDie": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "CrisolTheaterOfIdols": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "IncursionRedRiver": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "1348ExVoto": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "BackroomsInterception": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "Samson": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "Windrose": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "CthulhuTCA": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "INDUSTRIA2": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "ConanExiles": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "Subnautica2": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "LegoBatmanLegacy": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "LunaAbyss": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "DeadAsDisco": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "Fatekeeper": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "Gothic1Remake": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "MortalShell2": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "VoidlingBound": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "Outward2": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "DeepRockRogueCore": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "MechWarrior5Clans": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "GhostwireTokyo": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "Palworld": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "Wayfinder": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "DragonSwordAwakening": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "HaloCampaignEvolved": {
+    "status": "green",
+    "nexus": "green",
     "wiki": "green",
     "notes": ""
   }

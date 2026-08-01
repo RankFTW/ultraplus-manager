@@ -6,7 +6,8 @@
     xmlns:local="using:UltraPlusModManager.Views"
     Title="Ultra+ Manager - Loading">
 
-    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <Grid x:Name="ContentRoot"
+            Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
         <Grid.Resources>
             <SolidColorBrush x:Key="AccentBrushPurple" Color="#8C55F4"/>
             
@@ -18,12 +19,6 @@
         </Grid.Resources>
         
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
@@ -42,6 +37,12 @@
                            Foreground="#FFFFCC00"/>
             </StackPanel>
         </Border>
+
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollMode="Auto">
+            <StackPanel VerticalAlignment="Center" Padding="0,24">
 
         <!-- Application Logo/Title -->
         <StackPanel Grid.Row="2" HorizontalAlignment="Center" Margin="0,0,0,30">
@@ -207,5 +208,7 @@
                 </StackPanel>
             </Button>
         </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </Window>

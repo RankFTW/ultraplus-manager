@@ -30,6 +30,7 @@ namespace UltraPlusModManager.ViewModels
         private readonly GuidanceService _guidanceService;
         private readonly UpdateService _updateService;
         private readonly ThumbnailSyncService _thumbnailSyncService;
+        private readonly UE4SSUpdateService _ue4ssUpdateService;
         private readonly DispatcherTimer _statusTimer;
         private FileSystemWatcher _configWatcher;
         private Game _selectedGame;
@@ -37,11 +38,18 @@ namespace UltraPlusModManager.ViewModels
         private bool _showDefaults;
         private bool _showPerformanceCost;
         private bool _showCategories;
-        private bool _showAdvancedSeparately;
         private bool _hideDescriptions;
-        private bool _isAdvancedCollapsed = true;
+        private bool _stickyConfigHeaderEnabled = true;
+        private bool _isGameSidebarVisible = true;
+        private bool _isCompactConfigLayout;
+        private bool _responsiveCompactLayoutSuggested;
+        private string _configViewMode = "Compact";
         private bool _isAddonsCollapsed = true;
         private string _searchText = string.Empty;
+        private string _configSearchText = string.Empty;
+        private string _configSearchSummary = string.Empty;
+        private bool _hasNoConfigSearchResults;
+        private readonly HashSet<string> _collapsedConfigCategories = new(StringComparer.OrdinalIgnoreCase);
         private ObservableCollection<Game> _allGames = new();
         private bool? _hasNvidiaGpu;
         private int _addonLoadVersion;
@@ -63,21 +71,6 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
-        public bool ShowAdvancedSeparately
-        {
-            get => _showAdvancedSeparately;
-            set
-            {
-                _showAdvancedSeparately = value;
-                OnPropertyChanged();
-                ForceLoadConfig();
-                
-                var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
-                preferences.ShowAdvancedSeparately = value;
-                _dataService.SaveData("preferences.json", preferences);
-            }
-        }
-        
         public bool HideDescriptions
         {
             get => _hideDescriptions;
@@ -85,10 +78,154 @@ namespace UltraPlusModManager.ViewModels
             {
                 _hideDescriptions = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(HideConfigDescriptions));
+                OnPropertyChanged(nameof(ShowConfigDescriptionTooltips));
             }
+        }
+
+        public bool StickyConfigHeaderEnabled
+        {
+            get => _stickyConfigHeaderEnabled;
+            set
+            {
+                if (_stickyConfigHeaderEnabled == value) return;
+
+                _stickyConfigHeaderEnabled = value;
+                OnPropertyChanged();
+
+                var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+                preferences.StickyConfigHeaderEnabled = value;
+                _dataService.SaveData("preferences.json", preferences);
+            }
+        }
+
+        public bool IsGameSidebarVisible
+        {
+            get => _isGameSidebarVisible;
+            set
+            {
+                if (_isGameSidebarVisible == value) return;
+
+                _isGameSidebarVisible = value;
+                OnPropertyChanged();
+
+                try
+                {
+                    var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+                    preferences.GameSidebarVisible = value;
+                    _dataService.SaveData("preferences.json", preferences);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Unable to save game sidebar preference: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Uses denser configuration rows when the effective window height is constrained by a
+        /// smaller display or Windows scaling. This does not overwrite the saved display preferences.
+        /// </summary>
+        public bool IsCompactConfigLayout
+        {
+            get => _isCompactConfigLayout;
+            private set
+            {
+                if (_isCompactConfigLayout == value) return;
+                _isCompactConfigLayout = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(HideConfigDescriptions));
+                OnPropertyChanged(nameof(ShowConfigDescriptionTooltips));
+                OnPropertyChanged(nameof(ConfigDescriptionMaxLines));
+                OnPropertyChanged(nameof(ConfigDescriptionTextTrimming));
+                OnPropertyChanged(nameof(ConfigSectionPadding));
+                OnPropertyChanged(nameof(ConfigToolbarMargin));
+                OnPropertyChanged(nameof(ConfigCategoryMargin));
+                OnPropertyChanged(nameof(ConfigSettingMargin));
+                OnPropertyChanged(nameof(ConfigSettingPadding));
+                OnPropertyChanged(nameof(ConfigControlMinHeight));
+            }
+        }
+
+        public bool HideConfigDescriptions => HideDescriptions;
+        public bool ShowConfigDescriptionTooltips => HideDescriptions || IsCompactConfigLayout;
+        public int ConfigDescriptionMaxLines => IsCompactConfigLayout ? 1 : 0;
+        public TextTrimming ConfigDescriptionTextTrimming => IsCompactConfigLayout ? TextTrimming.CharacterEllipsis : TextTrimming.None;
+        public Thickness ConfigSectionPadding => IsCompactConfigLayout ? new Thickness(12) : new Thickness(16);
+        public Thickness ConfigToolbarMargin => IsCompactConfigLayout ? new Thickness(0, 0, 0, 8) : new Thickness(0, 0, 0, 15);
+        public Thickness ConfigCategoryMargin => IsCompactConfigLayout ? new Thickness(0, 8, 0, 4) : new Thickness(0, 15, 0, 8);
+        public Thickness ConfigSettingMargin => IsCompactConfigLayout ? new Thickness(0, 0, 0, 3) : new Thickness(0, 0, 0, 6);
+        public Thickness ConfigSettingPadding => IsCompactConfigLayout ? new Thickness(8, 5, 8, 5) : new Thickness(10);
+        public double ConfigControlMinHeight => IsCompactConfigLayout ? 28 : 32;
+
+        public bool IsAutoConfigView => _configViewMode == "Auto";
+        public bool IsFullConfigView => _configViewMode == "Full";
+        public bool IsCompactConfigView => _configViewMode == "Compact";
+
+        public void SetConfigViewMode(string mode)
+        {
+            var normalizedMode = mode is "Full" or "Compact" ? mode : "Auto";
+            if (_configViewMode == normalizedMode) return;
+
+            _configViewMode = normalizedMode;
+            OnPropertyChanged(nameof(IsAutoConfigView));
+            OnPropertyChanged(nameof(IsFullConfigView));
+            OnPropertyChanged(nameof(IsCompactConfigView));
+
+            var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+            preferences.ConfigViewMode = normalizedMode;
+            _dataService.SaveData("preferences.json", preferences);
+            ApplyConfigViewMode();
+        }
+
+        public void UpdateResponsiveConfigLayout(bool compactSuggested)
+        {
+            _responsiveCompactLayoutSuggested = compactSuggested;
+            ApplyConfigViewMode();
+        }
+
+        private void ApplyConfigViewMode()
+        {
+            IsCompactConfigLayout = _configViewMode switch
+            {
+                "Compact" => true,
+                "Full" => false,
+                _ => _responsiveCompactLayoutSuggested
+            };
         }
         
         public double AppFontSize { get; set; } = 14;
+        public bool IsFontSize10 => AppFontSize == 10;
+        public bool IsFontSize12 => AppFontSize == 12;
+        public bool IsFontSize14 => AppFontSize == 14;
+        public bool IsFontSize16 => AppFontSize == 16;
+        public bool IsFontSize18 => AppFontSize == 18;
+        public bool IsFontSize20 => AppFontSize == 20;
+
+        public void SetAppFontSize(double fontSize)
+        {
+            fontSize = Math.Clamp(fontSize, 10, 20);
+            if (Math.Abs(AppFontSize - fontSize) < 0.01) return;
+
+            AppFontSize = fontSize;
+            NotifyFontSizeChanged();
+
+            var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+            preferences.FontSize = fontSize;
+            _dataService.SaveData("preferences.json", preferences);
+        }
+
+        private void NotifyFontSizeChanged()
+        {
+            OnPropertyChanged(nameof(AppFontSize));
+            OnPropertyChanged(nameof(IsFontSize10));
+            OnPropertyChanged(nameof(IsFontSize12));
+            OnPropertyChanged(nameof(IsFontSize14));
+            OnPropertyChanged(nameof(IsFontSize16));
+            OnPropertyChanged(nameof(IsFontSize18));
+            OnPropertyChanged(nameof(IsFontSize20));
+        }
+
         public ObservableCollection<Game> Games { get; } = new();
         
         public string SearchText
@@ -102,6 +239,39 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         public ObservableCollection<string> NotDetectedGames { get; } = new();
+        public string ConfigSearchText
+        {
+            get => _configSearchText;
+            set
+            {
+                if (_configSearchText == value) return;
+                _configSearchText = value ?? string.Empty;
+                OnPropertyChanged();
+                RebuildConfigCategoryGroups();
+            }
+        }
+
+        public string ConfigSearchSummary
+        {
+            get => _configSearchSummary;
+            private set
+            {
+                if (_configSearchSummary == value) return;
+                _configSearchSummary = value;
+                OnPropertyChanged();
+            }
+        }
+
+        public bool HasNoConfigSearchResults
+        {
+            get => _hasNoConfigSearchResults;
+            private set
+            {
+                if (_hasNoConfigSearchResults == value) return;
+                _hasNoConfigSearchResults = value;
+                OnPropertyChanged();
+            }
+        }
         
         // Path resolution issues from game detection
         private bool _hasPathIssues;
@@ -146,7 +316,8 @@ namespace UltraPlusModManager.ViewModels
 
         public ObservableCollection<ConfigSetting> ConfigSettings { get; } = new();
         public ObservableCollection<ConfigSetting> StandardSettings { get; } = new();
-        public ObservableCollection<ConfigSetting> AdvancedSettings { get; } = new();
+        public ObservableCollection<ConfigCategoryGroup> StandardConfigCategories { get; } = new();
+        public ObservableCollection<string> AvailableConfigCategories { get; } = new();
         public ObservableCollection<GameAddon> Addons { get; } = new();
         public ObservableCollection<string> AvailablePresets { get; } = new();
 
@@ -156,6 +327,11 @@ namespace UltraPlusModManager.ViewModels
             get => _selectedGame;
             set
             {
+                var selectedGameChanged = !string.Equals(
+                    _selectedGame?.Name,
+                    value?.Name,
+                    StringComparison.OrdinalIgnoreCase);
+
                 StopConfigWatcher();
                 _selectedGame = value;
                 OnPropertyChanged();
@@ -168,6 +344,26 @@ namespace UltraPlusModManager.ViewModels
                 ForceLoadConfig();
                 _ = LoadAddonsAsync();
                 _ = LoadAvailableVersions();
+
+                if (selectedGameChanged && value != null)
+                {
+                    TrySaveLastSelectedGame(value.Name);
+                }
+            }
+        }
+
+        private void TrySaveLastSelectedGame(string gameKey)
+        {
+            try
+            {
+                var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+                preferences.LastSelectedGameKey = gameKey;
+                preferences.DefaultGameKey = null;
+                _dataService.SaveData("preferences.json", preferences);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Unable to save last selected game: {ex.Message}");
             }
         }
 
@@ -176,14 +372,9 @@ namespace UltraPlusModManager.ViewModels
         public Visibility CanUpdate => SelectedGame != null && SelectedGame.HasUltraPlus ? Visibility.Visible : Visibility.Collapsed;
         public Visibility ShowConfig
         {
-            get
-            {
-                if (SelectedGame?.HasUltraPlus != true) return Visibility.Collapsed;
-                var configPath = SelectedGame.GetConfigPath();
-                return (configPath != null && File.Exists(configPath)) || SelectedGame.HasUltraPlusUE4SS
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
-            }
+            get => SelectedGame?.HasUltraPlus == true
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         }
         public Visibility ShowKeybindsButton
         {
@@ -278,16 +469,6 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
-        public bool IsAdvancedCollapsed
-        {
-            get => _isAdvancedCollapsed;
-            set
-            {
-                _isAdvancedCollapsed = value;
-                OnPropertyChanged();
-            }
-        }
-        
         public bool IsAddonsCollapsed
         {
             get => _isAddonsCollapsed;
@@ -296,6 +477,7 @@ namespace UltraPlusModManager.ViewModels
                 if (_isAddonsCollapsed == value) return;
                 _isAddonsCollapsed = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(AddonsChevronGlyph));
 
                 // Persist the expanded/collapsed state across sessions
                 var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
@@ -303,6 +485,8 @@ namespace UltraPlusModManager.ViewModels
                 _dataService.SaveData("preferences.json", preferences);
             }
         }
+
+        public string AddonsChevronGlyph => IsAddonsCollapsed ? "\uE76C" : "\uE70D";
 
         public ICommand RefreshGamesCommand { get; }
         public ICommand InstallModCommand { get; }
@@ -318,12 +502,17 @@ namespace UltraPlusModManager.ViewModels
         public ICommand SelectGameExeCommand { get; }
         public ICommand OverrideGamePathCommand { get; }
         public ICommand RemoveManualOverrideCommand { get; }
-        public ICommand CaptureConfigScreenshotCommand { get; }
+        public ICommand CaptureFullConfigScreenshotCommand { get; }
+        public ICommand CaptureCompactConfigScreenshotCommand { get; }
         public ICommand ExportConfigTableCommand { get; }
         public ICommand ToggleAddonsCommand { get; }
         public ICommand InstallRayReconstructionCommand { get; }
+        public ICommand UpdateUE4SSCommand { get; }
         public ICommand SavePresetCommand { get; }
         public ICommand DeletePresetCommand { get; }
+        public ICommand ToggleConfigCategoryCommand { get; }
+        public ICommand CollapseAllConfigCategoriesCommand { get; }
+        public ICommand ExpandAllConfigCategoriesCommand { get; }
 
         public ICommand LaunchGameCommand { get; }
 
@@ -438,6 +627,7 @@ namespace UltraPlusModManager.ViewModels
             _guidanceService = new GuidanceService(_dataService);
             _updateService = new UpdateService();
             _thumbnailSyncService = new ThumbnailSyncService();
+            _ue4ssUpdateService = new UE4SSUpdateService();
             _thumbnailSyncService.ThumbnailsUpdated += OnThumbnailsUpdated;
             _updateService.ManifestUpdated += OnManifestUpdated;
             
@@ -451,17 +641,38 @@ namespace UltraPlusModManager.ViewModels
             
             // Load saved preferences
             var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+            if (string.IsNullOrWhiteSpace(preferences.LastSelectedGameKey)
+                && !string.IsNullOrWhiteSpace(preferences.DefaultGameKey))
+            {
+                preferences.LastSelectedGameKey = preferences.DefaultGameKey;
+                preferences.DefaultGameKey = null;
+                try
+                {
+                    _dataService.SaveData("preferences.json", preferences);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Unable to migrate last selected game preference: {ex.Message}");
+                }
+            }
             _showDefaults = preferences.ShowDefaults;
             _showPerformanceCost = preferences.ShowPerformanceCost;
             _showCategories = preferences.ShowCategories;
-            _showAdvancedSeparately = preferences.ShowAdvancedSeparately;
             _isAddonsCollapsed = !preferences.AddonsExpanded;
             _hideDescriptions = preferences.HideDescriptions;
+            _stickyConfigHeaderEnabled = preferences.StickyConfigHeaderEnabled;
+            _isGameSidebarVisible = preferences.GameSidebarVisible;
+            _configViewMode = preferences.ConfigViewMode switch
+            {
+                "Comfortable" => "Full",
+                "Auto" or "Full" or "Compact" => preferences.ConfigViewMode,
+                _ => "Compact"
+            };
             AppFontSize = preferences.FontSize > 0 ? preferences.FontSize : 14;
             
             SettingsViewModel.UpdateAppFontSize = (fontSize) => {
                 AppFontSize = fontSize;
-                OnPropertyChanged(nameof(AppFontSize));
+                NotifyFontSizeChanged();
             };
 
 
@@ -479,10 +690,14 @@ namespace UltraPlusModManager.ViewModels
             SelectGameExeCommand = new RelayCommand<string>(async (gameName) => await SelectGameExe(gameName));
             OverrideGamePathCommand = new RelayCommand<Game>(async (game) => await OverrideGamePath(game));
             RemoveManualOverrideCommand = new RelayCommand<Game>(async (game) => await RemoveManualOverride(game));
-            CaptureConfigScreenshotCommand = new RelayCommand<FrameworkElement>(async (element) => await CaptureConfigScreenshot(element));
+            CaptureFullConfigScreenshotCommand = new RelayCommand<FrameworkElement>(async (element) => await CaptureConfigScreenshot(element, false));
+            CaptureCompactConfigScreenshotCommand = new RelayCommand(async () => await CaptureConfigScreenshot(null, true));
             ExportConfigTableCommand = new RelayCommand(async () => await ExportConfigTable());
             SavePresetCommand = new RelayCommand(async () => await SavePreset());
             DeletePresetCommand = new RelayCommand<string>(async (presetName) => await DeletePreset(presetName));
+            ToggleConfigCategoryCommand = new RelayCommand<ConfigCategoryGroup>(ToggleConfigCategory);
+            CollapseAllConfigCategoriesCommand = new RelayCommand(() => SetAllConfigCategoriesCollapsed(true));
+            ExpandAllConfigCategoriesCommand = new RelayCommand(() => SetAllConfigCategoriesCollapsed(false));
 
             LaunchGameCommand = new RelayCommand(() => LaunchGame());
             RefreshConfigCommand = new RelayCommand(() => LoadConfig());
@@ -492,6 +707,7 @@ namespace UltraPlusModManager.ViewModels
             ToggleAddonsCommand = new RelayCommand(() => IsAddonsCollapsed = !IsAddonsCollapsed);
             ViewChangelogCommand = new RelayCommand(async () => await ViewChangelog());
             InstallRayReconstructionCommand = new RelayCommand(async () => await InstallRayReconstruction());
+            UpdateUE4SSCommand = new RelayCommand(async () => await UpdateUE4SS());
             ShowOverlayCommand = new RelayCommand(() => ShowOverlay());
 
             // Note: Fire-and-forget patterns removed - initialization is now handled by AppInitializer
@@ -575,7 +791,7 @@ namespace UltraPlusModManager.ViewModels
         
         private void UpdateGameStatuses()
         {
-            if (SelectedGame?.HasUltraPlus == true)
+            if (SelectedGame != null)
             {
                 SelectedGame.UpdateStatus();
             }
@@ -761,29 +977,32 @@ namespace UltraPlusModManager.ViewModels
                     }
                 }
                 
-                // Fall back to default game selection if no previous selection or previous game not found
+                // Fall back to the last game selected in the previous app session.
                 if (!selectionRestored)
                 {
                     try
                     {
                         var preferences = _dataService.LoadData<Models.UserPreferences>("preferences.json");
-                        if (!string.IsNullOrEmpty(preferences.DefaultGameKey))
+                        Game lastSelectedGame = null;
+                        if (!string.IsNullOrEmpty(preferences.LastSelectedGameKey))
                         {
-                            var defaultGame = _allGames.FirstOrDefault(g => g.Name.Equals(preferences.DefaultGameKey, StringComparison.OrdinalIgnoreCase) ||
-                                                                        g.DisplayName.Equals(preferences.DefaultGameKey, StringComparison.OrdinalIgnoreCase));
-                            if (defaultGame != null)
+                            lastSelectedGame = _allGames.FirstOrDefault(g =>
+                                g.Name.Equals(preferences.LastSelectedGameKey, StringComparison.OrdinalIgnoreCase)
+                                || g.DisplayName.Equals(preferences.LastSelectedGameKey, StringComparison.OrdinalIgnoreCase));
+                            if (lastSelectedGame != null)
                             {
-                                SelectedGame = defaultGame;
+                                SelectedGame = lastSelectedGame;
                             }
                         }
-                        else if (_allGames.Any())
+
+                        if (lastSelectedGame == null && _allGames.Any())
                         {
                             SelectedGame = _allGames.FirstOrDefault(g => g.HasUltraPlus) ?? _allGames.First();
                         }
                     }
                     catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Error setting default game: {ex.Message}");
+                    System.Diagnostics.Debug.WriteLine($"Error restoring last selected game: {ex.Message}");
                     // Fallback to first game if available
                     if (_allGames.Any())
                     {
@@ -983,6 +1202,7 @@ namespace UltraPlusModManager.ViewModels
                             if (_configService.UpdateExistingSettings(ConfigSettings.ToList(), configPath, SelectedGame))
                             {
                                 LoadPresets(configPath);
+                                RebuildConfigCategoryGroups();
                                 return;
                             }
                             // New settings detected, fall through to full reload
@@ -991,9 +1211,7 @@ namespace UltraPlusModManager.ViewModels
                         // Full load for first time or when no settings exist
                         ConfigSettings.Clear();
                         StandardSettings.Clear();
-                        AdvancedSettings.Clear();
                         AvailablePresets.Clear();
-                        Converters.IsAdvancedToVisibilityConverter.Reset();
                         
                         var settings = _configService.LoadConfig(configPath, SelectedGame);
                         var categories = _configService.CategorizeSettings(settings);
@@ -1001,43 +1219,36 @@ namespace UltraPlusModManager.ViewModels
                             .GroupBy(x => x.Name)
                             .ToDictionary(g => g.Key, g => g.First().Index);
                         
-                        string lastStandardCategory = null;
-                        string lastAdvancedCategory = null;
+                        string lastCategory = null;
                         
-                        // Sort based on current UI state
+                        // All settings share one category-driven view.
                         if (_showCategories)
                         {
-                            settings = _showAdvancedSeparately
-                                ? settings.OrderBy(s => s.IsAdvanced).ThenBy(s => categoryOrder.GetValueOrDefault(s.Category, int.MaxValue)).ToList()
-                                : settings.OrderBy(s => categoryOrder.GetValueOrDefault(s.Category, int.MaxValue)).ToList();
+                            settings = settings.OrderBy(s => categoryOrder.GetValueOrDefault(s.Category, int.MaxValue)).ToList();
                         }
                         else
                         {
-                            settings = _showAdvancedSeparately
-                                ? settings.OrderBy(s => s.IsAdvanced).ThenBy(s => s.Key).ToList()
-                                : settings.OrderBy(s => s.Key).ToList();
+                            settings = settings.OrderBy(s => s.Key).ToList();
                         }
+
+                        var enableKeybindsValue = settings
+                            .FirstOrDefault(setting => setting.Key == "EnableKeybinds")?.Value;
                         
                         foreach (var setting in settings)
                         {
                             setting.PropertyChanged += Setting_PropertyChanged;
                             setting.ShowDefaults = _showDefaults;
                             setting.ShowPerformanceCost = _showPerformanceCost;
+                            setting.ShowKeybindIndicator = KeybindIndicatorPolicy.ShouldShow(
+                                enableKeybindsValue,
+                                setting.Keybind);
                             ConfigSettings.Add(setting);
-                            
-                            if (_showAdvancedSeparately && setting.IsAdvanced)
-                            {
-                                setting.ShowCategoryHeader = _showCategories && setting.Category != lastAdvancedCategory;
-                                if (setting.ShowCategoryHeader) lastAdvancedCategory = setting.Category;
-                                AdvancedSettings.Add(setting);
-                            }
-                            else
-                            {
-                                setting.ShowCategoryHeader = _showCategories && setting.Category != lastStandardCategory;
-                                if (setting.ShowCategoryHeader) lastStandardCategory = setting.Category;
-                                StandardSettings.Add(setting);
-                            }
+
+                            setting.ShowCategoryHeader = _showCategories && setting.Category != lastCategory;
+                            if (setting.ShowCategoryHeader) lastCategory = setting.Category;
+                            StandardSettings.Add(setting);
                         }
+                        RebuildConfigCategoryGroups();
                         
                         LoadPresets(configPath);
                         OnPropertyChanged(nameof(ShowRayReconstructionButton));
@@ -1049,7 +1260,7 @@ namespace UltraPlusModManager.ViewModels
                     // Clear settings when no game selected or no UltraPlus
                     ConfigSettings.Clear();
                     StandardSettings.Clear();
-                    AdvancedSettings.Clear();
+                    RebuildConfigCategoryGroups();
                     AvailablePresets.Clear();
                     OnPropertyChanged(nameof(ShowRayReconstructionButton));
                     StopConfigWatcher();
@@ -1059,6 +1270,111 @@ namespace UltraPlusModManager.ViewModels
             {
                 System.Diagnostics.Debug.WriteLine($"Config load error: {ex.Message}");
             }
+        }
+
+        private void RebuildConfigCategoryGroups()
+        {
+            StandardConfigCategories.Clear();
+            AvailableConfigCategories.Clear();
+
+            var query = ConfigSearchText.Trim();
+            var hasQuery = query.Length > 0;
+            bool Matches(ConfigSetting setting) => !hasQuery
+                || ContainsSearchText(setting.Key, query)
+                || ContainsSearchText(setting.Description, query)
+                || ContainsSearchText(setting.Category, query)
+                || ContainsSearchText(setting.Value, query);
+
+            AddCategoryGroups(StandardSettings.Where(Matches), StandardConfigCategories, hasQuery);
+
+            foreach (var category in StandardSettings
+                         .Select(setting => GetConfigCategoryName(setting.Category))
+                         .Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                AvailableConfigCategories.Add(category);
+            }
+
+            var matchCount = StandardConfigCategories.Sum(group => group.Count);
+            ConfigSearchSummary = hasQuery ? $"{matchCount} of {ConfigSettings.Count}" : string.Empty;
+            HasNoConfigSearchResults = hasQuery && matchCount == 0;
+        }
+
+        private void AddCategoryGroups(
+            IEnumerable<ConfigSetting> settings,
+            ObservableCollection<ConfigCategoryGroup> target,
+            bool searchActive)
+        {
+            var groupedSettings = _showCategories
+                ? settings.GroupBy(setting => GetConfigCategoryName(setting.Category), StringComparer.OrdinalIgnoreCase)
+                : settings.GroupBy(_ => string.Empty);
+
+            foreach (var settingGroup in groupedSettings)
+            {
+                var category = new ConfigCategoryGroup
+                {
+                    Name = settingGroup.Key,
+                    ShowHeader = _showCategories,
+                    IsCollapsed = !searchActive && _collapsedConfigCategories.Contains(settingGroup.Key)
+                };
+
+                foreach (var setting in settingGroup)
+                    category.Settings.Add(setting);
+
+                target.Add(category);
+            }
+        }
+
+        private static string GetConfigCategoryName(string category) =>
+            string.IsNullOrWhiteSpace(category) ? "General" : category;
+
+        private static bool ContainsSearchText(string value, string query) =>
+            value?.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+
+        private void ToggleConfigCategory(ConfigCategoryGroup category)
+        {
+            if (category == null || !category.ShowHeader) return;
+            SetConfigCategoryCollapsed(category.Name, !category.IsCollapsed);
+        }
+
+        private void SetConfigCategoryCollapsed(string categoryName, bool collapsed)
+        {
+            if (collapsed)
+                _collapsedConfigCategories.Add(categoryName);
+            else
+                _collapsedConfigCategories.Remove(categoryName);
+
+            foreach (var category in StandardConfigCategories
+                         .Where(group => string.Equals(group.Name, categoryName, StringComparison.OrdinalIgnoreCase)))
+            {
+                category.IsCollapsed = collapsed;
+            }
+        }
+
+        private void SetAllConfigCategoriesCollapsed(bool collapsed)
+        {
+            foreach (var category in StandardConfigCategories.Where(group => group.ShowHeader))
+            {
+                if (collapsed)
+                    _collapsedConfigCategories.Add(category.Name);
+                else
+                    _collapsedConfigCategories.Remove(category.Name);
+
+                category.IsCollapsed = collapsed;
+            }
+        }
+
+        public void NavigateToConfigCategory(string categoryName)
+        {
+            if (string.IsNullOrWhiteSpace(categoryName)) return;
+
+            ConfigSearchText = string.Empty;
+            SetConfigCategoryCollapsed(categoryName, false);
+
+            var category = StandardConfigCategories.FirstOrDefault(group =>
+                string.Equals(group.Name, categoryName, StringComparison.OrdinalIgnoreCase));
+            var firstSetting = category?.Settings.FirstOrDefault();
+            if (firstSetting != null)
+                ScrollToSettingRequested?.Invoke(firstSetting);
         }
 
         private List<ConfigSetting> GetAllSettings()
@@ -1073,7 +1389,6 @@ namespace UltraPlusModManager.ViewModels
                 StopConfigWatcher();
                 ConfigSettings.Clear();
                 StandardSettings.Clear();
-                AdvancedSettings.Clear();
                 OnPropertyChanged(nameof(ShowRayReconstructionButton));
                 LoadConfig();
             }
@@ -1094,7 +1409,6 @@ namespace UltraPlusModManager.ViewModels
         {
             AvailablePresets.Clear();
             AvailablePresets.Add("💾 Save Preset...");
-            AvailablePresets.Add("📤 Share Current...");
             AvailablePresets.Add("📥 Import Code...");
             var presets = _configService.GetAvailablePresets(configPath, SelectedGame);
             foreach (var preset in presets.OrderBy(p => p.StartsWith("uplus_", StringComparison.OrdinalIgnoreCase) ? -1 : Array.IndexOf(QualityPresetOrder, p.ToLower())))
@@ -1149,8 +1463,7 @@ namespace UltraPlusModManager.ViewModels
         }
 
         /// <summary>
-        /// Returns the first setting whose value changed and that is currently visible on screen,
-        /// following display order: standard settings first, then advanced settings (only if expanded).
+        /// Returns the first setting whose value changed in the current display order.
         /// Returns null when no visible setting changed.
         /// </summary>
         private ConfigSetting GetFirstVisibleChangedSetting(IDictionary<string, string> oldValues)
@@ -1158,13 +1471,7 @@ namespace UltraPlusModManager.ViewModels
             bool HasChanged(ConfigSetting setting) =>
                 oldValues.TryGetValue(setting.Key, out var oldValue) && oldValue != setting.Value;
 
-            var firstStandard = StandardSettings.FirstOrDefault(HasChanged);
-            if (firstStandard != null) return firstStandard;
-
-            if (!IsAdvancedCollapsed)
-                return AdvancedSettings.FirstOrDefault(HasChanged);
-
-            return null;
+            return StandardSettings.FirstOrDefault(HasChanged);
         }
 
         /// <summary>
@@ -1185,7 +1492,10 @@ namespace UltraPlusModManager.ViewModels
 
             var firstChanged = GetFirstVisibleChangedSetting(oldValues);
             if (firstChanged != null)
+            {
+                SetConfigCategoryCollapsed(GetConfigCategoryName(firstChanged.Category), false);
                 ScrollToSettingRequested?.Invoke(firstChanged);
+            }
 
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
             timer.Tick += (s, e) =>
@@ -1199,22 +1509,28 @@ namespace UltraPlusModManager.ViewModels
 
         /// <summary>
         /// Returns the presets the configuration wizard can offer for the selected game:
-        /// whether an "uplus_defaults" baseline exists, and the ordered list of built-in quality presets.
+        /// whether a recommended baseline exists, the ordered list of built-in quality presets,
+        /// and every remaining preset that can optionally be applied after quality.
         /// </summary>
-        public (bool HasDefaults, List<string> QualityPresets) GetWizardPresets()
+        public (bool HasDefaults, List<string> QualityPresets, List<string> OtherPresets) GetWizardPresets()
         {
             var configPath = SelectedGame?.GetConfigPath();
             if (SelectedGame?.HasUltraPlus != true || configPath == null)
-                return (false, new List<string>());
+                return (false, new List<string>(), new List<string>());
 
             var presets = _configService.GetAvailablePresets(configPath, SelectedGame);
-            var hasDefaults = presets.Any(p => p.Equals("uplus_defaults", StringComparison.OrdinalIgnoreCase));
+            var hasDefaults = presets.Any(p => p.Equals(PresetNameAlias.RecommendedDisplayName, StringComparison.OrdinalIgnoreCase));
             var qualityPresets = presets
                 .Where(p => QualityPresetOrder.Contains(p.ToLower()))
                 .OrderBy(p => Array.IndexOf(QualityPresetOrder, p.ToLower()))
                 .ToList();
+            var otherPresets = presets
+                .Where(p => !p.Equals(PresetNameAlias.RecommendedDisplayName, StringComparison.OrdinalIgnoreCase)
+                    && !QualityPresetOrder.Contains(p.ToLower()))
+                .OrderBy(p => p, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
 
-            return (hasDefaults, qualityPresets);
+            return (hasDefaults, qualityPresets, otherPresets);
         }
 
         /// <summary>
@@ -1262,8 +1578,9 @@ namespace UltraPlusModManager.ViewModels
         /// <summary>
         /// Applies the configuration wizard's selections. When requested, all settings are first reset
         /// to their saved defaults, then the chosen presets are applied (defaults, then an optional
-        /// quality preset), and finally any individual setting overrides the user changed in the wizard
-        /// tabs. Saves once and shows the post-apply highlight/scroll feedback.
+        /// quality preset, then any selected additional presets), and finally any individual setting
+        /// overrides the user changed in the wizard tabs. Saves once and shows the post-apply
+        /// highlight/scroll feedback.
         /// </summary>
         public async void ApplyWizardConfiguration(bool resetFirst, IReadOnlyList<string> presetNames, IReadOnlyDictionary<string, string> overrides)
         {
@@ -1560,12 +1877,17 @@ namespace UltraPlusModManager.ViewModels
             if (e.PropertyName == nameof(ConfigSetting.Value) && SelectedGame?.HasUltraPlus == true)
             {
                 var setting = sender as ConfigSetting;
+
+                if (!string.IsNullOrWhiteSpace(ConfigSearchText))
+                    RebuildConfigCategoryGroups();
                 
                 // Update performance cost when value changes
                 _configService.UpdatePerformanceCost(setting);
                 
                 if (setting?.Key == "EnableKeybinds")
                 {
+                    UpdateKeybindIndicators(setting.Value);
+
                     if (setting.Value?.ToLower() == "on")
                         StartConfigWatcher();
                     else
@@ -1577,6 +1899,16 @@ namespace UltraPlusModManager.ViewModels
                 {
                     await _configService.SaveConfig(configPath, ConfigSettings.ToList());
                 }
+            }
+        }
+
+        private void UpdateKeybindIndicators(string enableKeybindsValue)
+        {
+            foreach (var configSetting in ConfigSettings)
+            {
+                configSetting.ShowKeybindIndicator = KeybindIndicatorPolicy.ShouldShow(
+                    enableKeybindsValue,
+                    configSetting.Keybind);
             }
         }
         
@@ -1796,6 +2128,100 @@ namespace UltraPlusModManager.ViewModels
             {
                 IsLoading = false;
             }
+        }
+
+        /// <summary>
+        /// Updates UE4SS.dll for the selected game from the UE4SS experimental-latest
+        /// release. Shows a confirmation/warning, a download progress dialog, and a
+        /// result message. Only UE4SS.dll is replaced.
+        /// </summary>
+        private async Task UpdateUE4SS()
+        {
+            if (SelectedGame?.HasUltraPlusUE4SS != true) return;
+
+            var confirm = new ContentDialog
+            {
+                Title = "Update UE4SS",
+                Content = "This updates UE4SS.dll for this game with the latest experimental build. " +
+                          "\n\nThis has not been verified to work with every game. It may improve mod stability. An option to update all games is available on the settings page. To revert, simply install the latest U+ version again." +
+                          "\n\nContinue? ",
+                PrimaryButtonText = "Update",
+                CloseButtonText = "Cancel",
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+
+            if (await confirm.ShowAsync() != ContentDialogResult.Primary)
+                return;
+
+            var cts = new System.Threading.CancellationTokenSource();
+            var progressBar = new ProgressBar { Minimum = 0, Maximum = 100, Value = 0, Width = 300, IsIndeterminate = true };
+            var statusText = new TextBlock
+            {
+                Text = "Fetching latest UE4SS build...",
+                Margin = new Thickness(0, 8, 0, 0),
+                HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Center
+            };
+            var panel = new StackPanel();
+            panel.Children.Add(progressBar);
+            panel.Children.Add(statusText);
+
+            var progressDialog = new ContentDialog
+            {
+                Title = "Updating UE4SS",
+                Content = panel,
+                CloseButtonText = "Cancel",
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+            progressDialog.CloseButtonClick += (s, e) => cts.Cancel();
+
+            var lastUIUpdate = DateTime.MinValue;
+            var throttledProgress = new Progress<(long bytesDownloaded, long totalBytes)>(p =>
+            {
+                var now = DateTime.UtcNow;
+                if ((now - lastUIUpdate).TotalMilliseconds < 250) return;
+                lastUIUpdate = now;
+
+                if (p.totalBytes > 0)
+                {
+                    progressBar.IsIndeterminate = false;
+                    progressBar.Value = (double)p.bytesDownloaded / p.totalBytes * 100;
+                    var downloadedMB = p.bytesDownloaded / (1024.0 * 1024.0);
+                    var totalMB = p.totalBytes / (1024.0 * 1024.0);
+                    statusText.Text = $"Downloading: {downloadedMB:F1} MB / {totalMB:F1} MB";
+                }
+            });
+
+            _ = progressDialog.ShowAsync();
+
+            UE4SSUpdateResult result;
+            try
+            {
+                var game = SelectedGame;
+                result = await Task.Run(() => _ue4ssUpdateService.UpdateGameAsync(game, null, throttledProgress, cts.Token));
+            }
+            catch (OperationCanceledException)
+            {
+                progressDialog.Hide();
+                return;
+            }
+            catch (Exception ex)
+            {
+                progressDialog.Hide();
+                result = new UE4SSUpdateResult { Success = false, Message = ex.Message };
+            }
+
+            progressDialog.Hide();
+
+            var resultDialog = new ContentDialog
+            {
+                Title = result.Success ? "UE4SS Updated" : "Update Failed",
+                Content = result.Success
+                    ? $"UE4SS was updated successfully for {SelectedGame.DisplayName}."
+                    : $"Could not update UE4SS: {result.Message}",
+                CloseButtonText = "OK",
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+            await resultDialog.ShowAsync();
         }
         
         private bool HasNvidiaGpu()
@@ -2232,17 +2658,15 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
-        private async Task CaptureConfigScreenshot(FrameworkElement configElement)
+        private async Task CaptureConfigScreenshot(FrameworkElement configElement, bool compact)
         {
-            if (configElement == null) return;
+            if (SelectedGame == null || (!compact && configElement == null)) return;
             
             try
             {
                 var screenshotService = new Services.ScreenshotService();
-                var dataService = new DataPersistenceService();
-                var preferences = dataService.LoadData<Models.UserPreferences>("preferences.json");
                 
-                if (preferences.CompactScreenshots)
+                if (compact)
                 {
                     await screenshotService.CaptureCompactConfigToClipboard(ConfigSettings, SelectedGame.DisplayName);
                 }
@@ -2254,7 +2678,7 @@ namespace UltraPlusModManager.ViewModels
                 var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                 {
                     Title = "Screenshot Captured",
-                    Content = $"{(preferences.CompactScreenshots ? "Compact" : "Standard")} configuration screenshot has been copied to clipboard.",
+                    Content = $"{(compact ? "Compact" : "Full")} configuration screenshot has been copied to clipboard.",
                     CloseButtonText = "OK",
                     XamlRoot = App.MainWindow.Content.XamlRoot
                 };
@@ -2889,6 +3313,7 @@ namespace UltraPlusModManager.ViewModels
                 if (latestMod != null)
                 {
                     SelectedGame.AvailableVersion = latestMod.Version;
+                    SelectedGame.RefreshInstalledVersionState();
                     OnPropertyChanged(nameof(SelectedGame));
                 }
             }

@@ -105,6 +105,18 @@ namespace UltraPlusModManager.Views
         {
             _instance?.UpdateHotkeyInternal();
         }
+
+        public void ReloadMainPage(bool reopenSettings)
+        {
+            if (Content is MainPage currentPage)
+                App.SharedViewModel = currentPage.ViewModel;
+
+            var replacementPage = new MainPage();
+            Content = replacementPage;
+
+            if (reopenSettings)
+                replacementPage.NavigateToSettings();
+        }
         
         private void UpdateHotkeyInternal()
         {

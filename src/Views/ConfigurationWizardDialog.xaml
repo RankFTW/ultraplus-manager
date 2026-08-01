@@ -3,6 +3,7 @@
                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                xmlns:controls="using:UltraPlusModManager.Controls"
                Title="Configuration Wizard"
+               FontSize="{ThemeResource TextControlFontSize}"
                PrimaryButtonText="Save All"
                CloseButtonText="Cancel"
                DefaultButton="Primary">
@@ -10,7 +11,7 @@
         <x:Double x:Key="ContentDialogMaxWidth">920</x:Double>
         <x:Double x:Key="ContentDialogMaxHeight">1060</x:Double>
         <Style x:Key="WizardTabHeaderStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="FontSize" Value="{ThemeResource LargeFontSize}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="4,2"/>
         </Style>
@@ -44,7 +45,7 @@
                     <StackPanel x:Name="ResetSection" Spacing="6">
                         <TextBlock Text="Reset" FontWeight="SemiBold"/>
                         <CheckBox x:Name="ResetSettingsCheckBox" Content="Reset all settings first"/>
-                        <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                        <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="{ThemeResource NormalFontSize}"
                                    Text="Restores every setting to the original installed values before anything else is applied. Use this for a clean start."/>
                     </StackPanel>
 
@@ -52,25 +53,34 @@
                     <StackPanel x:Name="DefaultsSection" Spacing="6">
                         <TextBlock Text="1. Baseline" FontWeight="SemiBold"/>
                         <CheckBox x:Name="ApplyDefaultsCheckBox" Content="Apply Ultra+ defaults (recommended)" IsChecked="True"/>
-                        <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                        <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="{ThemeResource NormalFontSize}"
                                    Text="Resets all Ultra+ settings to their default values before applying a quality preset."/>
                     </StackPanel>
 
                     <!-- Step 2: Quality preset -->
                     <StackPanel x:Name="QualitySection" Spacing="6">
                         <TextBlock Text="2. Quality preset (optional)" FontWeight="SemiBold"/>
-                        <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                        <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="{ThemeResource NormalFontSize}"
                                    Text="Choose a quality preset to apply after the defaults, or leave it on None to keep just the baseline."/>
                         <StackPanel x:Name="QualityPresetOptions" Spacing="2"/>
+                    </StackPanel>
+
+                    <!-- Step 3: Additional presets -->
+                    <StackPanel x:Name="OtherPresetsSection" Spacing="6">
+                        <TextBlock Text="3. Additional presets (optional)" FontWeight="SemiBold"/>
+                        <TextBlock TextWrapping="Wrap" Opacity="0.7"
+                                   FontSize="{ThemeResource NormalFontSize}"
+                                   Text="Select any additional presets to apply after the quality preset. Multiple presets are applied in the order shown."/>
+                        <StackPanel x:Name="OtherPresetOptions" Spacing="2"/>
                     </StackPanel>
 
                     <!-- Info: selecting a preset -->
                     <Border Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="6" Padding="12">
                         <StackPanel Spacing="6">
                             <TextBlock Text="Selecting a preset?" FontWeight="SemiBold"/>
-                            <TextBlock TextWrapping="Wrap" Opacity="0.8" FontSize="12"
+                            <TextBlock TextWrapping="Wrap" Opacity="0.8" FontSize="{ThemeResource NormalFontSize}"
                                        Text="Higher presets look better but cost more performance. Very High and Epic are usually much more demanding than the vanilla game and can significantly reduce your frame rate, especially with ray tracing variants enabled."/>
-                            <TextBlock TextWrapping="Wrap" Opacity="0.8" FontSize="12"
+                            <TextBlock TextWrapping="Wrap" Opacity="0.8" FontSize="{ThemeResource NormalFontSize}"
                                        Text="If you are unsure, start with Medium or High, then move up only if you have performance to spare. You can always re-run this wizard or fine-tune individual settings afterwards."/>
                         </StackPanel>
                     </Border>
@@ -90,7 +100,7 @@
                     <!-- HDR -->
                     <Border Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="6" Padding="12">
                         <StackPanel Spacing="6">
-                            <TextBlock Text="HDR" FontWeight="SemiBold" FontSize="16"/>
+                            <TextBlock Text="HDR" FontWeight="SemiBold" FontSize="{ThemeResource LargeFontSize}"/>
                             <TextBlock TextWrapping="Wrap" Opacity="0.85"
                                        Text="For the best HDR results we recommend RenoDX rather than the game's built-in HDR. RenoDX also enables HDR in games that do not support it natively. Install via the U+ tool Reshade HDR Installer or manually:"/>
                             <HyperlinkButton Content="theultraplace.com/tools/rhi"
@@ -120,8 +130,8 @@
 
                     <!-- System settings editors -->
                     <StackPanel x:Name="SystemSettingsSection" Spacing="10">
-                        <TextBlock Text="System settings" FontWeight="SemiBold" FontSize="16"/>
-                        <TextBlock TextWrapping="Wrap" Opacity="0.75" FontSize="12"
+                        <TextBlock Text="System settings" FontWeight="SemiBold" FontSize="{ThemeResource LargeFontSize}"/>
+                        <TextBlock TextWrapping="Wrap" Opacity="0.75" FontSize="{ThemeResource NormalFontSize}"
                                    Text="These system settings are applied after the preset on the Presets tab. Only the ones you change here will override the preset."/>
                         <ItemsControl x:Name="SystemSettingsItems">
                             <ItemsControl.ItemTemplate>
@@ -143,7 +153,7 @@
             </TabViewItem.Header>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Spacing="10" Margin="12,12,12,20">
-                    <TextBlock TextWrapping="Wrap" Opacity="0.75" FontSize="12"
+                    <TextBlock TextWrapping="Wrap" Opacity="0.75" FontSize="{ThemeResource NormalFontSize}"
                                Text="These Ultra+ custom settings are applied after the preset on the Presets tab. Only the ones you change here will override the preset."/>
                     <ItemsControl x:Name="CustomSettingsItems">
                         <ItemsControl.ItemTemplate>
@@ -163,7 +173,7 @@
             </TabViewItem.Header>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Spacing="10" Margin="12,12,12,20">
-                    <TextBlock TextWrapping="Wrap" Opacity="0.75" FontSize="12"
+                    <TextBlock TextWrapping="Wrap" Opacity="0.75" FontSize="{ThemeResource NormalFontSize}"
                                Text="These post-processing settings are applied after the preset on the Presets tab. Only the ones you change here will override the preset."/>
                     <ItemsControl x:Name="PostProcessingSettingsItems">
                         <ItemsControl.ItemTemplate>

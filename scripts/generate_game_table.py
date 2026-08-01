@@ -43,6 +43,8 @@ def generate_table():
             "notes": game_info.get("notes", "")
         })
     
+    games_data.sort(key=lambda g: g["name"].lower())
+    
     # Generate HTML
     html = "<!DOCTYPE html><html><head><style>\n"
     html += "body { font-family: 'Segoe UI', sans-serif; margin: 20px; background: #1e1e1e; color: #fff; }\n"

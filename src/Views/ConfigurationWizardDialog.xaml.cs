@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using UltraPlusModManager.Models;
+using UltraPlusModManager.Services;
 
 namespace UltraPlusModManager.Views
 {
@@ -15,7 +16,7 @@ namespace UltraPlusModManager.Views
     /// </summary>
     public sealed partial class ConfigurationWizardDialog : ContentDialog
     {
-        private const string DefaultsPreset = "uplus_defaults";
+        private const string DefaultsPreset = PresetNameAlias.RecommendedDisplayName;
         private const string NoQualityPresetTag = "";
 
         // Target content size and the space to leave for the dialog's title and command buttons so it
@@ -29,6 +30,7 @@ namespace UltraPlusModManager.Views
 
         private readonly bool _hasDefaults;
         private readonly List<RadioButton> _qualityButtons = new();
+        private readonly List<CheckBox> _otherPresetCheckBoxes = new();
 
         private readonly List<ConfigSetting> _customSettings;
         private readonly List<ConfigSetting> _postProcessingSettings;
@@ -39,6 +41,7 @@ namespace UltraPlusModManager.Views
             bool hasDefaults,
             bool canReset,
             IReadOnlyList<string> qualityPresets,
+            IReadOnlyList<string> otherPresets,
             bool hasHdrSetting,
             bool hasDenoiserSetting,
             FaqEntry denoiserFaq,
@@ -71,6 +74,7 @@ namespace UltraPlusModManager.Views
             BuildQualityOptions(qualityPresets ?? new List<string>());
             BuildSettingsTab(CustomTab, CustomSettingsItems, _customSettings);
             BuildSettingsTab(PostProcessingTab, PostProcessingSettingsItems, _postProcessingSettings);
+            BuildOtherPresetOptions(otherPresets ?? new List<string>());
 
             UpdateNavButtons();
 
@@ -180,6 +184,26 @@ namespace UltraPlusModManager.Views
             return radio;
         }
 
+        private void BuildOtherPresetOptions(IReadOnlyList<string> otherPresets)
+        {
+            if (otherPresets.Count == 0)
+            {
+                OtherPresetsSection.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            foreach (var preset in otherPresets)
+            {
+                var checkBox = new CheckBox
+                {
+                    Content = FormatPresetName(preset),
+                    Tag = preset
+                };
+                _otherPresetCheckBoxes.Add(checkBox);
+                OtherPresetOptions.Children.Add(checkBox);
+            }
+        }
+
         /// <summary>
         /// Wires a category's staged settings into its tab, snapshots their original values for change
         /// detection, and removes the tab entirely when the game has no settings in that category.
@@ -217,6 +241,11 @@ namespace UltraPlusModManager.Views
             var selectedQuality = _qualityButtons.FirstOrDefault(b => b.IsChecked == true)?.Tag as string;
             if (!string.IsNullOrEmpty(selectedQuality))
                 result.Add(selectedQuality);
+
+            result.AddRange(_otherPresetCheckBoxes
+                .Where(checkBox => checkBox.IsChecked == true)
+                .Select(checkBox => checkBox.Tag as string)
+                .Where(preset => !string.IsNullOrEmpty(preset)));
 
             return result;
         }

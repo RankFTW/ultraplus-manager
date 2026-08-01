@@ -1,15 +1,26 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Composition;
 using UltraPlusModManager.ViewModels;
 using UltraPlusModManager.Models;
 using System;
 using System.IO;
+using System.Numerics;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace UltraPlusModManager.Views
 {
     public sealed partial class MainPage : Page
     {
+        private const double CompactConfigLayoutHeightThreshold = 900;
+        private const double CompactConfigLayoutWidthThreshold = 900;
+        private CompositionPropertySet _stickyHeaderAnimationProperties;
+        private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _fontViewReloadTimer;
+        private bool _isPageLoaded;
+        private bool _isConfigToolbarUpdateQueued;
+        private double _configTitleDesiredWidth;
+
         public MainViewModel ViewModel => (MainViewModel)DataContext;
         private static bool _hasDownloadedStatusTable = false;
         
@@ -17,19 +28,224 @@ namespace UltraPlusModManager.Views
         {
             this.InitializeComponent();
             this.DataContext = App.SharedViewModel ?? new MainViewModel();
-            
-            ViewModel.PropertyChanged += (s, e) => {
-                if (e.PropertyName == nameof(ViewModel.AppFontSize))
-                {
-                    UpdateFontScale();
-                }
-                if (e.PropertyName == nameof(ViewModel.SelectedGame))
-                {
-                    RefreshGameCardHighlights();
-                }
-            };
+
+            _fontViewReloadTimer = DispatcherQueue.CreateTimer();
+            _fontViewReloadTimer.Interval = TimeSpan.FromMilliseconds(200);
+            _fontViewReloadTimer.IsRepeating = false;
+            _fontViewReloadTimer.Tick += FontViewReloadTimer_Tick;
+
+            ViewModel.PropertyChanged += ViewModel_PropertyChanged;
             ViewModel.ScrollToSettingRequested += OnScrollToSettingRequested;
             UpdateFontScale();
+        }
+
+        private void ViewModel_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(ViewModel.AppFontSize))
+            {
+                UpdateFontScale();
+                if (_isPageLoaded)
+                {
+                    _fontViewReloadTimer.Stop();
+                    _fontViewReloadTimer.Start();
+                }
+            }
+            else if (e.PropertyName == nameof(ViewModel.SelectedGame))
+            {
+                RefreshGameCardHighlights();
+            }
+            else if (e.PropertyName == nameof(ViewModel.StickyConfigHeaderEnabled))
+            {
+                UpdateStickyConfigHeaderEnabledState();
+            }
+        }
+
+        private void FontViewReloadTimer_Tick(
+            Microsoft.UI.Dispatching.DispatcherQueueTimer sender,
+            object args)
+        {
+            sender.Stop();
+            if (!_isPageLoaded || App.MainWindow is not MainWindow mainWindow) return;
+
+            mainWindow.ReloadMainPage(ContentFrame.Visibility == Visibility.Visible);
+        }
+
+        private void MainPage_Loaded(object sender, RoutedEventArgs e)
+        {
+            _isPageLoaded = true;
+            if (XamlRoot != null)
+            {
+                XamlRoot.Changed -= XamlRoot_Changed;
+                XamlRoot.Changed += XamlRoot_Changed;
+            }
+
+            UpdateResponsiveConfigLayout();
+            ApplySidebarState();
+            DispatcherQueue.TryEnqueue(
+                Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                UpdateStickyConfigHeaderEnabledState);
+        }
+
+        private void MainPage_Unloaded(object sender, RoutedEventArgs e)
+        {
+            _isPageLoaded = false;
+            _fontViewReloadTimer.Stop();
+            ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+            ViewModel.ScrollToSettingRequested -= OnScrollToSettingRequested;
+            if (XamlRoot != null)
+                XamlRoot.Changed -= XamlRoot_Changed;
+
+            ResetStickyConfigHeader("stop sticky header animation");
+        }
+
+        private void XamlRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args)
+        {
+            UpdateResponsiveConfigLayout();
+        }
+
+        private void MainPage_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateResponsiveConfigLayout();
+        }
+
+        private void GameDetailsBorder_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateResponsiveConfigLayout();
+            UpdateStickyConfigHeaderMetrics();
+        }
+
+        private void GameDetailsScrollViewer_ViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
+        {
+            UpdateStickyConfigHeaderMetrics();
+        }
+
+        private void ConfigStickyHeader_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateStickyConfigHeaderMetrics();
+        }
+
+        private void InitializeStickyConfigHeaderAnimation()
+        {
+            if (!_isPageLoaded || GameDetailsScrollViewer == null || ConfigStickyHeader == null) return;
+
+            try
+            {
+                var headerVisual = ElementCompositionPreview.GetElementVisual(ConfigStickyHeader);
+                var compositor = headerVisual.Compositor;
+                var scrollProperties = ElementCompositionPreview
+                    .GetScrollViewerManipulationPropertySet(GameDetailsScrollViewer);
+
+                _stickyHeaderAnimationProperties ??= compositor.CreatePropertySet();
+                _stickyHeaderAnimationProperties.InsertScalar("HeaderTop", 0);
+                _stickyHeaderAnimationProperties.InsertScalar("MaximumTranslation", 0);
+
+                ElementCompositionPreview.SetIsTranslationEnabled(ConfigStickyHeader, true);
+                var animation = compositor.CreateExpressionAnimation(
+                    "Clamp(-scroll.Translation.Y - metrics.HeaderTop, 0.0f, metrics.MaximumTranslation)");
+                animation.SetReferenceParameter("scroll", scrollProperties);
+                animation.SetReferenceParameter("metrics", _stickyHeaderAnimationProperties);
+                headerVisual.StartAnimation("Translation.Y", animation);
+
+                UpdateStickyConfigHeaderMetrics();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Sticky header unavailable; using normal header: {ex.Message}");
+                _stickyHeaderAnimationProperties = null;
+                ResetStickyConfigHeader("reset unavailable sticky header");
+            }
+        }
+
+        private void UpdateStickyConfigHeaderEnabledState()
+        {
+            if (!_isPageLoaded || ConfigStickyHeader == null) return;
+
+            if (ViewModel.StickyConfigHeaderEnabled)
+            {
+                InitializeStickyConfigHeaderAnimation();
+                return;
+            }
+
+            ResetStickyConfigHeader("disable sticky header animation");
+        }
+
+        private void UpdateStickyConfigHeaderMetrics()
+        {
+            if (!_isPageLoaded || _stickyHeaderAnimationProperties == null || GameDetailsScrollViewer == null
+                || ConfigSection == null || ConfigStickyHeader == null
+                || ConfigSection.Visibility != Visibility.Visible)
+                return;
+
+            try
+            {
+                var sectionTop = ConfigSection
+                    .TransformToVisual(GameDetailsScrollViewer)
+                    .TransformPoint(new Windows.Foundation.Point()).Y
+                    + GameDetailsScrollViewer.VerticalOffset;
+                var headerTop = sectionTop + ConfigSection.Padding.Top;
+                var maximumTranslation = Math.Max(
+                    0,
+                    sectionTop + ConfigSection.ActualHeight - ConfigStickyHeader.ActualHeight - headerTop);
+
+                _stickyHeaderAnimationProperties.InsertScalar("HeaderTop", (float)headerTop);
+                _stickyHeaderAnimationProperties.InsertScalar("MaximumTranslation", (float)maximumTranslation);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Unable to update sticky header layout: {ex.Message}");
+            }
+        }
+
+        private void ResetStickyConfigHeader(string operation)
+        {
+            if (ConfigStickyHeader == null) return;
+
+            try
+            {
+                ElementCompositionPreview.GetElementVisual(ConfigStickyHeader)
+                    .StopAnimation("Translation.Y");
+                ConfigStickyHeader.Translation = Vector3.Zero;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Unable to {operation}: {ex.Message}");
+            }
+        }
+
+        private void UpdateResponsiveConfigLayout()
+        {
+            if (ViewModel == null) return;
+
+            // XamlRoot reports the visible viewport. ActualHeight can instead reflect the page's
+            // desired content size when an undersized window clips that content.
+            var viewportSize = XamlRoot?.Size ?? new Windows.Foundation.Size(ActualWidth, ActualHeight);
+            var availableDetailsWidth = Math.Max(0, viewportSize.Width - SidebarColumn.ActualWidth);
+            ViewModel.UpdateResponsiveConfigLayout(
+                viewportSize.Height < CompactConfigLayoutHeightThreshold
+                || availableDetailsWidth < CompactConfigLayoutWidthThreshold);
+        }
+
+        private void ConfigViewMode_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is RadioMenuFlyoutItem { Tag: string mode })
+                ViewModel.SetConfigViewMode(mode);
+        }
+
+        private void FontSize_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is RadioMenuFlyoutItem { Tag: string fontSizeText }
+                && double.TryParse(fontSizeText, out var fontSize))
+            {
+                ViewModel.SetAppFontSize(fontSize);
+            }
+        }
+
+        private void ConfigCategoryComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (sender is not ComboBox { SelectedItem: string categoryName } comboBox) return;
+
+            comboBox.SelectedItem = null;
+            ViewModel.NavigateToConfigCategory(categoryName);
         }
         
         private void OnScrollToSettingRequested(ConfigSetting setting)
@@ -39,38 +255,65 @@ namespace UltraPlusModManager.Views
             // Defer until the layout pass completes so the item container exists and is positioned
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
             {
-                var container = StandardSettingsItems.ContainerFromItem(setting) as FrameworkElement
-                                ?? AdvancedSettingsItems.ContainerFromItem(setting) as FrameworkElement;
+                var container = FindElementWithDataContext(StandardSettingsItems, setting);
                 
                 container?.StartBringIntoView(new BringIntoViewOptions
                 {
                     AnimationDesired = true,
-                    VerticalAlignmentRatio = 0.0
+                    VerticalAlignmentRatio = 0.0,
+                    VerticalOffset = ViewModel.StickyConfigHeaderEnabled
+                        ? ConfigStickyHeader?.ActualHeight ?? 0
+                        : 0
                 });
             });
+        }
+
+        private static FrameworkElement FindElementWithDataContext(DependencyObject parent, object dataContext)
+        {
+            if (parent == null) return null;
+
+            var childCount = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent);
+            for (var index = 0; index < childCount; index++)
+            {
+                var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(parent, index);
+                if (child is FrameworkElement element && ReferenceEquals(element.DataContext, dataContext))
+                    return element;
+
+                var descendant = FindElementWithDataContext(child, dataContext);
+                if (descendant != null) return descendant;
+            }
+
+            return null;
         }
         
         private void UpdateFontScale()
         {
             var scale = ViewModel.AppFontSize / 14.0;
-            this.Resources["TextControlFontSize"] = 14 * scale;
-            this.Resources["ControlContentThemeFontSize"] = 14 * scale;
-            this.Resources["ContentControlFontSize"] = 14 * scale;
-            this.Resources["TextBoxFontSize"] = 14 * scale;
-            this.Resources["BodyTextBlockFontSize"] = 14 * scale;
-            this.Resources["BodyStrongTextBlockFontSize"] = 14 * scale;
-            this.Resources["CaptionTextBlockFontSize"] = 12 * scale;
-            this.Resources["BaseTextBlockFontSize"] = 14 * scale;
-            this.Resources["SubtitleTextBlockFontSize"] = 20 * scale;
-            this.Resources["TitleTextBlockFontSize"] = 28 * scale;
-            this.Resources["SmallFontSize"] = 11 * scale;
-            this.Resources["MediumFontSize"] = 13 * scale;
-            this.Resources["LargeFontSize"] = 16 * scale;
-            this.Resources["TinyFontSize"] = 10 * scale;
-            this.Resources["NormalFontSize"] = 12 * scale;
+            ApplyFontScale(Application.Current.Resources, scale);
+            ApplyFontScale(Resources, scale);
             
             InvalidateMeasure();
             InvalidateArrange();
+        }
+
+        private static void ApplyFontScale(ResourceDictionary resources, double scale)
+        {
+            resources["TextControlFontSize"] = 14 * scale;
+            resources["ControlContentThemeFontSize"] = 14 * scale;
+            resources["ContentControlFontSize"] = 14 * scale;
+            resources["TextBoxFontSize"] = 14 * scale;
+            resources["BodyTextBlockFontSize"] = 14 * scale;
+            resources["BodyStrongTextBlockFontSize"] = 14 * scale;
+            resources["CaptionTextBlockFontSize"] = 12 * scale;
+            resources["BaseTextBlockFontSize"] = 14 * scale;
+            resources["SubtitleTextBlockFontSize"] = 20 * scale;
+            resources["TitleTextBlockFontSize"] = 28 * scale;
+            resources["PageTitleFontSize"] = 24 * scale;
+            resources["SmallFontSize"] = 11 * scale;
+            resources["MediumFontSize"] = 13 * scale;
+            resources["LargeFontSize"] = 16 * scale;
+            resources["TinyFontSize"] = 10 * scale;
+            resources["NormalFontSize"] = 12 * scale;
         }
 
         public void NavigateToConfig(string configPath)
@@ -84,13 +327,15 @@ namespace UltraPlusModManager.Views
             ContentFrame.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
             GameListBorder.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
             GameDetailsBorder.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+            SidebarToggle.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
         }
         
         public void NavigateBack()
         {
             ContentFrame.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
-            GameListBorder.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
             GameDetailsBorder.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
+            SidebarToggle.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
+            ApplySidebarState();
         }
         
         private void InstallAddon_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
@@ -153,7 +398,8 @@ namespace UltraPlusModManager.Views
                          "• Status: Detects if game is running with Ultra+ extensions active\n" +
                          "  - Not Running: Game is not currently running\n" +
                          "  - Running - U+ Extensions Active: Game is running with Ultra+ active\n" +
-                         "  - Running: Game is running but Ultra+ extensions not detected\n" +
+                         "  - Running - U+ not detected: UE4SS is installed, but Ultra+ is not active in the running game\n" +
+                         "  - Running: Game is running without a detected UE4SS installation\n" +
                          "• Components: Shows which Ultra+ parts are installed:\n" +
                          "  - PAK: Modified game files\n" +
                          "  - UE4SS: Script system for injection and configuration",
@@ -173,10 +419,6 @@ namespace UltraPlusModManager.Views
                 if (presetName == "💾 Save Preset...")
                 {
                     ViewModel.SavePresetCommand.Execute(null);
-                }
-                else if (presetName == "📤 Share Current...")
-                {
-                    SharePreset_Click(null, null);
                 }
                 else if (presetName == "📥 Import Code...")
                 {
@@ -228,11 +470,6 @@ namespace UltraPlusModManager.Views
             }
         }
         
-        private void AdvancedHeader_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
-        {
-            ViewModel.IsAdvancedCollapsed = !ViewModel.IsAdvancedCollapsed;
-        }
-        
         private async void ConfigureKeybinds_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
             await ViewModel.OpenKeybindsDialog(this.XamlRoot);
@@ -240,7 +477,7 @@ namespace UltraPlusModManager.Views
 
         private async void SetupWizard_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            var (hasDefaults, qualityPresets) = ViewModel.GetWizardPresets();
+            var (hasDefaults, qualityPresets, otherPresets) = ViewModel.GetWizardPresets();
             var canReset = ViewModel.CanResetToDefaults();
             var hasHdr = ViewModel.HasSetting("HDR");
             var hasDenoiser = ViewModel.HasSetting("Denoiser");
@@ -249,7 +486,7 @@ namespace UltraPlusModManager.Views
             var customSettings = ViewModel.GetWizardCategorySettings("U+ Custom");
             var postProcessingSettings = ViewModel.GetWizardCategorySettings("Postprocessing");
 
-            if (!hasDefaults && qualityPresets.Count == 0 && customSettings.Count == 0 && postProcessingSettings.Count == 0)
+            if (!hasDefaults && qualityPresets.Count == 0 && otherPresets.Count == 0 && customSettings.Count == 0 && postProcessingSettings.Count == 0)
             {
                 var info = new ContentDialog
                 {
@@ -262,7 +499,7 @@ namespace UltraPlusModManager.Views
                 return;
             }
 
-            var wizard = new ConfigurationWizardDialog(hasDefaults, canReset, qualityPresets, hasHdr, hasDenoiser, denoiserFaq, systemSettings, customSettings, postProcessingSettings)
+            var wizard = new ConfigurationWizardDialog(hasDefaults, canReset, qualityPresets, otherPresets, hasHdr, hasDenoiser, denoiserFaq, systemSettings, customSettings, postProcessingSettings)
             {
                 XamlRoot = this.XamlRoot
             };
@@ -285,15 +522,38 @@ namespace UltraPlusModManager.Views
 
         private void SidebarToggle_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            if (SidebarColumn.Width.Value > 0)
+            ViewModel.IsGameSidebarVisible = !ViewModel.IsGameSidebarVisible;
+            ApplySidebarState();
+        }
+
+        private void ApplySidebarState()
+        {
+            if (ContentFrame.Visibility == Visibility.Visible)
             {
-                SidebarColumn.Width = new Microsoft.UI.Xaml.GridLength(0);
-                SidebarToggle.Content = "▶";
+                GameListBorder.Visibility = Visibility.Collapsed;
+                SidebarToggle.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            if (ViewModel.IsGameSidebarVisible)
+            {
+                SidebarColumn.Width = new Microsoft.UI.Xaml.GridLength(400);
+                GameListBorder.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
+                Grid.SetColumn(SidebarToggle, 0);
+                SidebarToggle.HorizontalAlignment = HorizontalAlignment.Right;
+                SidebarToggle.CornerRadius = new CornerRadius(8, 0, 0, 8);
+                SidebarToggleIcon.Glyph = "\uE76B";
+                SidebarToggleToolTip.Content = "Hide game sidebar";
             }
             else
             {
-                SidebarColumn.Width = new Microsoft.UI.Xaml.GridLength(400);
-                SidebarToggle.Content = "◀";
+                SidebarColumn.Width = new Microsoft.UI.Xaml.GridLength(0);
+                GameListBorder.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+                Grid.SetColumn(SidebarToggle, 1);
+                SidebarToggle.HorizontalAlignment = HorizontalAlignment.Left;
+                SidebarToggle.CornerRadius = new CornerRadius(0, 8, 8, 0);
+                SidebarToggleIcon.Glyph = "\uE76C";
+                SidebarToggleToolTip.Content = "Show game sidebar";
             }
         }
 
@@ -438,6 +698,16 @@ namespace UltraPlusModManager.Views
             return null;
         }
 
+        private void CaptureFullScreenshot_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        {
+            ViewModel.CaptureFullConfigScreenshotCommand.Execute(ConfigSection);
+        }
+
+        private void CaptureCompactScreenshot_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        {
+            ViewModel.CaptureCompactConfigScreenshotCommand.Execute(null);
+        }
+
         private async void SharePreset_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
             var code = await ViewModel.SharePreset();
@@ -487,12 +757,63 @@ namespace UltraPlusModManager.Views
         private void ConfigToolbar_SizeChanged(object sender, Microsoft.UI.Xaml.SizeChangedEventArgs e)
         {
             if (ConfigTitle == null || ConfigButtons == null) return;
-            ConfigTitle.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
-            ConfigTitle.UpdateLayout();
+
+            UpdateConfigToolbar(e.NewSize.Width);
+
+            if (_isConfigToolbarUpdateQueued) return;
+            _isConfigToolbarUpdateQueued = true;
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                _isConfigToolbarUpdateQueued = false;
+                if (sender is FrameworkElement toolbar)
+                    UpdateConfigToolbar(toolbar.ActualWidth);
+            });
+        }
+
+        private void UpdateConfigToolbar(double width)
+        {
+            if (ConfigTitle == null || ConfigButtons == null || width <= 0) return;
+
+            var hasKeybinds = ViewModel.ShowKeybindsButton == Visibility.Visible;
+
+            // Preserve the actions for as long as possible: the title is hidden first, then
+            // lower-priority actions progressively move into the overflow menu.
+            var overflowRestoreDefaults = width < 820;
+            var overflowShare = width < 700;
+            var overflowKeybinds = hasKeybinds && width < 600;
+            var overflowFaq = width < 500;
+            var overflowShow = width < 420;
+            var overflowSetupWizard = width < 330;
+
+            RestoreDefaultsButton.Visibility = overflowRestoreDefaults ? Visibility.Collapsed : Visibility.Visible;
+            ConfigShareButton.Visibility = overflowShare ? Visibility.Collapsed : Visibility.Visible;
+            ConfigureKeybindsButton.Visibility = hasKeybinds && !overflowKeybinds ? Visibility.Visible : Visibility.Collapsed;
+            ConfigFaqButton.Visibility = overflowFaq ? Visibility.Collapsed : Visibility.Visible;
+            ConfigShowButton.Visibility = overflowShow ? Visibility.Collapsed : Visibility.Visible;
+            SetupWizardButton.Visibility = overflowSetupWizard ? Visibility.Collapsed : Visibility.Visible;
+
+            OverflowRestoreDefaultsItem.Visibility = overflowRestoreDefaults ? Visibility.Visible : Visibility.Collapsed;
+            OverflowShareItem.Visibility = overflowShare ? Visibility.Visible : Visibility.Collapsed;
+            OverflowKeybindsItem.Visibility = overflowKeybinds ? Visibility.Visible : Visibility.Collapsed;
+            OverflowFaqItem.Visibility = overflowFaq ? Visibility.Visible : Visibility.Collapsed;
+            OverflowShowItem.Visibility = overflowShow ? Visibility.Visible : Visibility.Collapsed;
+            OverflowSetupWizardItem.Visibility = overflowSetupWizard ? Visibility.Visible : Visibility.Collapsed;
+
+            var hasOverflowItems = overflowRestoreDefaults || overflowShare || overflowKeybinds
+                || overflowFaq || overflowShow || overflowSetupWizard;
+            ConfigOverflowButton.Visibility = hasOverflowItems ? Visibility.Visible : Visibility.Collapsed;
+
             ConfigButtons.UpdateLayout();
-            ConfigTitle.Visibility = (ConfigTitle.ActualWidth + ConfigButtons.ActualWidth + 20 > e.NewSize.Width) 
-                ? Microsoft.UI.Xaml.Visibility.Collapsed 
-                : Microsoft.UI.Xaml.Visibility.Visible;
+            if (_configTitleDesiredWidth <= 0)
+            {
+                ConfigTitle.Visibility = Visibility.Visible;
+                ConfigTitle.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+                _configTitleDesiredWidth = ConfigTitle.DesiredSize.Width;
+            }
+
+            ConfigTitle.Visibility = _configTitleDesiredWidth + ConfigButtons.ActualWidth + 20 > width
+                ? Visibility.Collapsed
+                : Visibility.Visible;
         }
 
         private async void ShowStatusTable_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)

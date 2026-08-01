@@ -97,7 +97,7 @@
       "wiki_url": "https://theultraplace.com/games/borderlands4",
       "gamepass": false,
       "no_pak": false,
-      "no_ue4ss": false,
+      "no_ue4ss": true,
       "install_root_only": false,
       "mod_filename_prefixes": [],
       "note": "",
@@ -340,6 +340,24 @@
       "install_folder": "Deep Rock Galactic RogueCore",
       "dlss_dll_path": "RogueCore/Plugins/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
+    "DragonSwordAwakening": {
+      "game_name": "DragonSwordAwakening",
+      "full_name": "DragonSword Awakening",
+      "ue_game_path": "DS",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/dragonswordawakening",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "exe_path": "DS/Binaries/Win64/DSClient-Win64-Shipping.exe",
+      "install_folder": "DragonSword  Awakening",
+      "dlss_dll_path": "Engine/Plugins/DLSS/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
     "EchoesOfTheEnd": {
       "game_name": "EchoesOfTheEnd",
       "full_name": "Echoes of the End",
@@ -528,6 +546,24 @@
       "install_folder": "Ghostrunner2",
       "dlss_dll_path": "Ghostrunner2/Plugins/DLSS/Binaries/ThirdParty/Win64"
     },
+    "GhostwireTokyo": {
+      "game_name": "GhostwireTokyo",
+      "full_name": "Ghostwire: Tokyo",
+      "ue_game_path": "Snowfall",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/ghostwiretokyo",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "exe_path": "Snowfall/Binaries/Win64/GWT.exe",
+      "install_folder": "Ghostwire Tokyo",
+      "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
     "Gothic1Remake": {
       "game_name": "Gothic1Remake",
       "full_name": "Gothic 1 Remake",
@@ -574,6 +610,30 @@
       "exe_path": "Augusta/Binaries/WinGRTS/Grounded2-WinGRTS-Shipping.exe",
       "install_folder": "Grounded2",
       "dlss_dll_path": "Engine/Plugins/Marketplace/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "HaloCampaignEvolved": {
+      "game_name": "HaloCampaignEvolved",
+      "full_name": "Halo Campaign Evolved",
+      "ue_game_path": "Meteorite",
+      "nexus_url": "https://www.nexusmods.com/halocampaignevolved/mods/68",
+      "wiki_url": "https://theultraplace.com/games/halocampaignevolved",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "note": "",
+      "addons": [
+        {
+          "Name": "NaniteRayTracingFix",
+          "FileName": "NaniteRayTracingFix",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "exe_path": "Meteorite/Binaries/Win64/HaloCampaignEvolved.exe",
+      "install_folder": "Halo Campaign Evolved",
+      "dlss_dll_path": "Engine/Plugins/Halo.External/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "HellIsUs": {
       "game_name": "HellIsUs",
@@ -849,8 +909,14 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
-      "note": "Requires mod enabler",
-      "addons": [],
+      "note": "Mod enabler packaged with main mod",
+      "addons": [
+        {
+          "Name": "DisableMeshLights",
+          "FileName": "DisableMeshLights",
+          "Description": ""
+        }
+      ],
       "launch_options": "",
       "exe_path": "MetalEden/Binaries/Win64/MetalEden-Win64-Shipping.exe",
       "install_folder": "Metal Eden",
@@ -990,6 +1056,27 @@
       "exe_path": "otw2_ue/Binaries/Win64/otw2_ue.exe",
       "install_folder": "Outward 2 Playtest",
       "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "Palworld": {
+      "game_name": "Palworld",
+      "full_name": "Palworld",
+      "ue_game_path": "Pal",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/palworld",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "note": "",
+      "addons": [],
+      "launch_options": {
+        "dx11": true,
+        "dx12": true
+      },
+      "exe_path": "Pal/Binaries/Win64/Palworld-Win64-Shipping.exe",
+      "install_folder": "Palworld",
+      "dlss_dll_path": "Pal/Binaries/Win64/nvngx_dlss.dll"
     },
     "Persona3Reload": {
       "game_name": "Persona3Reload",
@@ -1343,7 +1430,13 @@
       "install_root_only": false,
       "mod_filename_prefixes": [],
       "note": "",
-      "addons": [],
+      "addons": [
+        {
+          "Name": "ReduceFog",
+          "FileName": "ReduceFog",
+          "Description": ""
+        }
+      ],
       "launch_options": "",
       "exe_path": "SB/Binaries/Win64/SB-Win64-Shipping.exe",
       "install_folder": "StellarBlade",
@@ -1507,7 +1600,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
-      "note": "Must used delayed injection UE4SS available at [UE4SS](https://www.nexusmods.com/thelastcaretaker/mods/4)",
+      "note": "",
       "addons": [],
       "launch_options": "",
       "exe_path": "Voyage/Binaries/Win64/VoyageSteam-Win64-Shipping.exe",
@@ -1665,6 +1758,24 @@
       "exe_path": "VOIN/Binaries/Win64/VOIN-Win64-Shipping.exe",
       "install_folder": "VOIN",
       "dlss_dll_path": "VOIN/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "Wayfinder": {
+      "game_name": "Wayfinder",
+      "full_name": "Wayfinder",
+      "ue_game_path": "Atlas",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/wayfinder",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "exe_path": "Atlas/Binaries/Win64/Wayfinder.exe",
+      "install_folder": "Wayfinder",
+      "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "Windrose": {
       "game_name": "Windrose",
@@ -1827,6 +1938,11 @@
       "DeepRockGalacticRogueCore",
       "DeepRockRogueCore"
     ],
+    "DragonSwordAwakening": [
+      "DragonSword  Awakening",
+      "DragonSword Awakening",
+      "DragonSwordAwakening"
+    ],
     "EchoesOfTheEnd": [
       "Echoes of the End",
       "EchoesOfTheEnd",
@@ -1866,6 +1982,13 @@
       "Ghostrunner 2",
       "Ghostrunner2"
     ],
+    "GhostwireTokyo": [
+      "Ghostwire Tokyo",
+      "Ghostwire- Tokyo",
+      "Ghostwire: Tokyo",
+      "Ghostwire:Tokyo",
+      "GhostwireTokyo"
+    ],
     "Gothic1Remake": [
       "Gothic 1 Remake",
       "Gothic1Remake"
@@ -1873,6 +1996,10 @@
     "Grounded2": [
       "Grounded 2",
       "Grounded2"
+    ],
+    "HaloCampaignEvolved": [
+      "Halo Campaign Evolved",
+      "HaloCampaignEvolved"
     ],
     "HellIsUs": [
       "Hell Is Us",
@@ -1972,6 +2099,9 @@
       "Outward 2 Playtest",
       "Outward2",
       "Outward2Playtest"
+    ],
+    "Palworld": [
+      "Palworld"
     ],
     "Persona3Reload": [
       "Persona3Reload"
@@ -2110,6 +2240,9 @@
       "Voidtrain"
     ],
     "VOIN": [],
+    "Wayfinder": [
+      "Wayfinder"
+    ],
     "Windrose": [
       "Windrose"
     ],

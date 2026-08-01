@@ -435,17 +435,18 @@ namespace UltraPlusModManager.Services
                 {
                     var fileName = Path.GetFileNameWithoutExtension(file);
                     var presetName = fileName.Replace("preset_", "");
-                    presets.Add(presetName);
+                    presets.Add(PresetNameAlias.ToDisplayName(presetName));
                 }
             }
             
-            return presets;
+            return presets.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
         
         public bool ApplyPreset(string configPath, string presetName, List<ConfigSetting> currentSettings, Game game = null)
         {
             var configDir = GetPresetDirectory(configPath, game);
-            var presetPath = Path.Combine(configDir, $"preset_{presetName}.ini");
+            var storageName = PresetNameAlias.ToStorageName(presetName);
+            var presetPath = Path.Combine(configDir, $"preset_{storageName}.ini");
             
             if (!File.Exists(presetPath)) return false;
             
@@ -483,6 +484,8 @@ namespace UltraPlusModManager.Services
         {
             try
             {
+                if (PresetNameAlias.IsReservedBuiltInName(presetName)) return false;
+
                 var configDir = GetPresetDirectory(configPath, game);
                 var presetPath = Path.Combine(configDir, $"preset_{presetName}.ini");
                 var lines = File.ReadAllLines(configPath).ToList();
@@ -501,7 +504,8 @@ namespace UltraPlusModManager.Services
             try
             {
                 var configDir = GetPresetDirectory(configPath, game);
-                var presetPath = Path.Combine(configDir, $"preset_{presetName}.ini");
+                var storageName = PresetNameAlias.ToStorageName(presetName);
+                var presetPath = Path.Combine(configDir, $"preset_{storageName}.ini");
                 if (!File.Exists(presetPath)) return false;
                 var firstLine = File.ReadLines(presetPath).FirstOrDefault();
                 return firstLine == ";custom_preset";
@@ -518,7 +522,8 @@ namespace UltraPlusModManager.Services
             {
                 if (!IsCustomPreset(configPath, presetName, game)) return false;
                 var configDir = GetPresetDirectory(configPath, game);
-                var presetPath = Path.Combine(configDir, $"preset_{presetName}.ini");
+                var storageName = PresetNameAlias.ToStorageName(presetName);
+                var presetPath = Path.Combine(configDir, $"preset_{storageName}.ini");
                 File.Delete(presetPath);
                 return true;
             }

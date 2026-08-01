@@ -19,6 +19,7 @@ namespace UltraPlusModManager.Views
         private readonly DispatcherTimer _timeoutTimer;
         private readonly TimeSpan _timeoutDuration = TimeSpan.FromSeconds(30);
         private bool _isTimeoutWarningVisible;
+        private bool _hasAppliedDpiAwareSize;
         private string _errorDetails = string.Empty;
 
         /// <summary>
@@ -82,6 +83,7 @@ namespace UltraPlusModManager.Views
         {
             State = state;
             this.InitializeComponent();
+            ContentRoot.Loaded += ContentRoot_Loaded;
             
             ConfigureWindow();
             
@@ -292,15 +294,45 @@ namespace UltraPlusModManager.Views
                 titleBar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(255, 64, 64, 64);
                 titleBar.ButtonPressedBackgroundColor = Windows.UI.Color.FromArgb(255, 96, 96, 96);
                 
-                // Set a fixed size for the loading window (larger to accommodate error details)
-                this.AppWindow.Resize(new Windows.Graphics.SizeInt32(520, 520));
-                
-                // Center the window on screen
-                CenterOnScreen();
             }
             catch
             {
                 // Continue without window customization if AppWindow operations fail
+            }
+        }
+
+        private void ContentRoot_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (_hasAppliedDpiAwareSize)
+                return;
+
+            _hasAppliedDpiAwareSize = true;
+
+            try
+            {
+                const double targetWidthInDips = 520;
+                const double targetHeightInDips = 520;
+                const double workAreaUsage = 0.9;
+
+                var rasterizationScale = ContentRoot.XamlRoot?.RasterizationScale ?? 1.0;
+                var displayArea = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(
+                    AppWindow.Id,
+                    Microsoft.UI.Windowing.DisplayAreaFallback.Primary);
+                var workArea = displayArea.WorkArea;
+
+                var targetWidth = (int)System.Math.Round(targetWidthInDips * rasterizationScale);
+                var targetHeight = (int)System.Math.Round(targetHeightInDips * rasterizationScale);
+                var maximumWidth = (int)System.Math.Floor(workArea.Width * workAreaUsage);
+                var maximumHeight = (int)System.Math.Floor(workArea.Height * workAreaUsage);
+
+                AppWindow.Resize(new Windows.Graphics.SizeInt32(
+                    System.Math.Min(targetWidth, maximumWidth),
+                    System.Math.Min(targetHeight, maximumHeight)));
+                CenterOnScreen();
+            }
+            catch
+            {
+                // Keep the system-provided size if display or DPI information is unavailable.
             }
         }
 

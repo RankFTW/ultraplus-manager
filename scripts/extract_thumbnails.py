@@ -93,6 +93,10 @@ def extract_steam_thumbnails():
                             match_found = any(term in content_lower for term in ["squirrel", "Squirrel with a gun"])
                         elif game_folder == "SpeciesUnknown":
                             match_found = any(term in content_lower for term in ["species", "species: unknown"])
+                        elif game_folder == "CodeVein2":
+                            match_found = any(term in content_lower for term in ["codevein2", "code vein 2"])
+                        elif game_folder == "DeepRockRogueCore":
+                            match_found = any(term in content_lower for term in ["deeprockgalacticroguecore", "roguecore", "rogue core"])
                         else:
                             # Convert roman numerals to decimal
                             def roman_to_decimal(text):
@@ -146,7 +150,7 @@ def extract_steam_thumbnails():
 
 def extract_gamepass_thumbnails():
     """Extract GamePass thumbnails from Microsoft Store cache"""
-    games_dir = "../ultra-plus-modding-process/games"
+    games_dir = "../unreal-ultraplus-mods/games"
     assets_dir = "src/Assets/Thumbnails"
     
     # GamePass/Microsoft Store cache locations

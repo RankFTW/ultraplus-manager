@@ -16,6 +16,7 @@ namespace UltraPlusModManager.Services
             
             var newIsRunning = false;
             var newHasActiveExtensions = false;
+            var newIsUltraPlusMissing = false;
             
             // Check if game process is running
             var executablePath = game.GetExecutablePath();
@@ -35,6 +36,11 @@ namespace UltraPlusModManager.Services
                 {
                     newHasActiveExtensions = game.Status.HasActiveExtensions;
                 }
+
+                newIsUltraPlusMissing = newIsRunning &&
+                    !newHasActiveExtensions &&
+                    !string.IsNullOrEmpty(game.CachedUE4SSPath) &&
+                    Directory.Exists(game.CachedUE4SSPath);
             }
             
             // Only update if values changed
@@ -42,6 +48,8 @@ namespace UltraPlusModManager.Services
                 game.Status.IsRunning = newIsRunning;
             if (game.Status.HasActiveExtensions != newHasActiveExtensions)
                 game.Status.HasActiveExtensions = newHasActiveExtensions;
+            if (game.Status.IsUltraPlusMissing != newIsUltraPlusMissing)
+                game.Status.IsUltraPlusMissing = newIsUltraPlusMissing;
         }
         
         private bool CheckUE4SSLog(Game game, DateTime? processStartTime)
@@ -75,6 +83,7 @@ namespace UltraPlusModManager.Services
     {
         private bool _isRunning;
         private bool _hasActiveExtensions;
+        private bool _isUltraPlusMissing;
         
         public bool IsRunning 
         { 
@@ -99,14 +108,27 @@ namespace UltraPlusModManager.Services
                 OnPropertyChanged(nameof(StatusColor));
             } 
         }
+
+        public bool IsUltraPlusMissing
+        {
+            get => _isUltraPlusMissing;
+            set
+            {
+                _isUltraPlusMissing = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(StatusText));
+                OnPropertyChanged(nameof(StatusColor));
+            }
+        }
         
         public string StatusText
         {
             get
             {
-                if (!IsRunning) return "Not Running";
-                if (HasActiveExtensions) return "Running - U+ Extensions Active";
-                return "Running";
+                return GameStatusTextPolicy.GetStatusText(
+                    IsRunning,
+                    HasActiveExtensions,
+                    IsUltraPlusMissing);
             }
         }
         
@@ -114,9 +136,9 @@ namespace UltraPlusModManager.Services
         {
             get
             {
-                if (!IsRunning) return "#808080"; // Gray
-                if (HasActiveExtensions) return "#00AA00"; // Green
-                return "#FFA500"; // Orange
+                return GameStatusTextPolicy.GetStatusColor(
+                    IsRunning,
+                    IsUltraPlusMissing);
             }
         }
         

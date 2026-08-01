@@ -599,8 +599,8 @@ namespace UltraPlusModManager.Services
                 }
                 
                 System.Diagnostics.Debug.WriteLine($"Installing to base path: {basePath}");
-                
-                installedFiles = ExtractZipFileToDisk(zipFilePath, basePath, entry =>
+
+                string ResolveInstallPath(ZipArchiveEntry entry)
                 {
                     if (entry.FullName.EndsWith("/")) return null;
                     
@@ -614,23 +614,32 @@ namespace UltraPlusModManager.Services
                     }
                     
                     // Skip UE4SS files if user manages their own
-                    if (_skipUE4SS)
+                    if (_skipUE4SS &&
+                        !UltraPlusArchiveFileFilter.ShouldInstallWithUserManagedUE4SS(relativePath))
                     {
-                        var isUltraPlusExtensions = relativePath.Contains(Path.Combine("Mods", "UltraPlusExtensions")) ||
-                                                   relativePath.Contains("Mods/UltraPlusExtensions");
-                        var isPakFile = relativePath.Contains("Content") && 
-                                       (relativePath.EndsWith(".pak") || relativePath.EndsWith(".ucas") || relativePath.EndsWith(".utoc"));
-                        
-                        if (!isUltraPlusExtensions && !isPakFile)
-                            return null;
+                        return null;
                     }
                     
                     return Path.Combine(basePath, relativePath);
-                });
+                }
+
+                var incomingUE4SSSignatureFiles = GetArchiveUE4SSSignaturePaths(zipFilePath, ResolveInstallPath);
+                
+                installedFiles = ExtractZipFileToDisk(zipFilePath, basePath, ResolveInstallPath);
                 
                 if (!installedFiles.Any())
                 {
                     throw new Exception("No files were installed from the mod archive.");
+                }
+
+                if (incomingUE4SSSignatureFiles.Any())
+                {
+                    var deletedCount = UE4SSSignatureCleanup.SynchronizeSignatureDirectories(
+                        incomingUE4SSSignatureFiles,
+                        _pathService);
+
+                    System.Diagnostics.Debug.WriteLine(
+                        $"Removed {deletedCount} file(s) not included in the new UE4SS signatures.");
                 }
                 
                 // Save install metadata
@@ -654,6 +663,21 @@ namespace UltraPlusModManager.Services
                 System.Diagnostics.Debug.WriteLine($"Install failed: {ex.Message}");
                 throw;
             }
+        }
+
+        private List<string> GetArchiveUE4SSSignaturePaths(
+            string zipFilePath,
+            Func<ZipArchiveEntry, string> resolveDestinationPath)
+        {
+            using var fileStream = new FileStream(zipFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 81920);
+            using var archive = new ZipArchive(fileStream, ZipArchiveMode.Read);
+
+            return archive.Entries
+                .Where(entry => !entry.FullName.EndsWith("/"))
+                .Select(resolveDestinationPath)
+                .Where(destinationPath =>
+                    destinationPath != null && UE4SSSignatureCleanup.IsSignaturePath(destinationPath))
+                .ToList();
         }
 
         private Dictionary<string, byte[]> ExtractZipFiles(byte[] zipData)
@@ -947,45 +971,12 @@ namespace UltraPlusModManager.Services
             try
             {
                 System.Diagnostics.Debug.WriteLine($"Installing addon from {fileName}...");
-                
-                // Resolve target path
-                string targetPath;
                 bool installRootOnly = game.Config?.install_root_only == true;
-                
-                if (installRootOnly)
-                {
-                    targetPath = GamePathService.GetInstallPath(game, _pathService);
-                }
-                else
-                {
-                    var gameContentPath = GamePathService.GetGameContentPath(game, _pathService);
-                    if (gameContentPath == null)
-                    {
-                        throw new Exception($"Could not resolve game content path. The path may be a broken symlink.");
-                    }
-                    if (!Directory.Exists(gameContentPath))
-                    {
-                        throw new Exception($"Game content directory not found: {gameContentPath}");
-                    }
-                    targetPath = GamePathService.GetPakModsPath(game, _pathService);
-                }
-                
-                if (targetPath == null)
-                {
-                    throw new Exception($"Could not resolve target path for addon installation.");
-                }
-                
-                // Verify the path is writable
-                var parentDir = Path.GetDirectoryName(targetPath);
-                if (parentDir != null && Directory.Exists(parentDir) && !_pathService.IsWritable(parentDir))
-                {
-                    throw new Exception($"Cannot write to target directory: {targetPath}. Check permissions or if the path is on a different drive via symlink.");
-                }
-                
-                Directory.CreateDirectory(targetPath);
-                
+
                 // First pass: validate the zip contains expected file types
                 bool hasModFiles = false;
+                bool hasPakFiles = false;
+                bool hasAsiFiles = false;
                 await Task.Run(() =>
                 {
                     using var fs = new FileStream(zipFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 81920);
@@ -1003,54 +994,126 @@ namespace UltraPlusModManager.Services
                         if (installRootOnly)
                         {
                             hasModFiles = true;
-                            break;
+                            if (AddonFilePlacement.IsAsiFile(entry.FullName))
+                            {
+                                hasAsiFiles = true;
+                            }
+                            continue;
                         }
-                        
-                        if (entry.FullName.EndsWith(".pak", StringComparison.OrdinalIgnoreCase) ||
-                            entry.FullName.EndsWith(".ucas", StringComparison.OrdinalIgnoreCase) ||
-                            entry.FullName.EndsWith(".sig", StringComparison.OrdinalIgnoreCase) ||
-                            entry.FullName.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase))
+
+                        if (AddonFilePlacement.IsPakFile(entry.FullName))
                         {
                             hasModFiles = true;
-                            break;
+                            hasPakFiles = true;
+                        }
+                        else if (AddonFilePlacement.IsAsiFile(entry.FullName))
+                        {
+                            hasModFiles = true;
+                            hasAsiFiles = true;
                         }
                     }
                 });
                 
                 if (!hasModFiles)
                 {
-                    throw new Exception("The selected ZIP file does not contain any PAK, UCAS, SIG, or UTOC files.");
+                    throw new Exception("The selected ZIP file does not contain any PAK, UCAS, SIG, UTOC, or ASI files.");
+                }
+
+                string targetPath = null;
+                string executableDirectory = null;
+
+                if (installRootOnly)
+                {
+                    targetPath = GamePathService.GetInstallPath(game, _pathService);
+                    if (targetPath == null)
+                    {
+                        throw new Exception("Could not resolve target path for addon installation.");
+                    }
+                }
+                else
+                {
+                    if (hasPakFiles)
+                    {
+                        var gameContentPath = GamePathService.GetGameContentPath(game, _pathService);
+                        if (gameContentPath == null)
+                        {
+                            throw new Exception("Could not resolve game content path. The path may be a broken symlink.");
+                        }
+                        if (!Directory.Exists(gameContentPath))
+                        {
+                            throw new Exception($"Game content directory not found: {gameContentPath}");
+                        }
+
+                        targetPath = GamePathService.GetPakModsPath(game, _pathService);
+                    }
+
+                }
+
+                if (hasPakFiles && string.IsNullOrEmpty(targetPath))
+                {
+                    throw new Exception("Could not resolve the PAK addon installation directory.");
+                }
+
+                if (hasAsiFiles)
+                {
+                    var executablePath = GamePathService.GetExecutablePath(game, _pathService);
+                    executableDirectory = string.IsNullOrEmpty(executablePath)
+                        ? null
+                        : Path.GetDirectoryName(executablePath);
+
+                    if (string.IsNullOrEmpty(executableDirectory) || !Directory.Exists(executableDirectory))
+                    {
+                        throw new Exception("Could not locate the game executable directory for ASI addon installation.");
+                    }
+                }
+
+                foreach (var destinationDirectory in new[] { targetPath, executableDirectory }
+                             .Where(path => !string.IsNullOrEmpty(path))
+                             .Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    var writableDirectory = Directory.Exists(destinationDirectory)
+                        ? destinationDirectory
+                        : Path.GetDirectoryName(destinationDirectory);
+
+                    if (writableDirectory != null && Directory.Exists(writableDirectory) &&
+                        !_pathService.IsWritable(writableDirectory))
+                    {
+                        throw new Exception($"Cannot write to target directory: {destinationDirectory}. Check permissions or if the path is on a different drive via symlink.");
+                    }
+
+                    Directory.CreateDirectory(destinationDirectory);
                 }
                 
                 // Second pass: stream extract directly to disk
                 installedFiles = await Task.Run(() =>
                 {
-                    return ExtractZipFileToDisk(zipFilePath, targetPath, entry =>
+                    return ExtractZipFileToDisk(zipFilePath, targetPath ?? executableDirectory, entry =>
                     {
                         if (entry.FullName.EndsWith("/")) return null;
                         
                         if (installRootOnly)
                         {
+                            if (AddonFilePlacement.IsAsiFile(entry.FullName))
+                            {
+                                return AddonFilePlacement.ResolveDestinationPath(
+                                    entry.FullName,
+                                    targetPath,
+                                    executableDirectory);
+                            }
+
                             return Path.Combine(targetPath, entry.FullName);
                         }
-                        
-                        // Only extract mod files for non-root-only games
-                        if (!entry.FullName.EndsWith(".pak", StringComparison.OrdinalIgnoreCase) &&
-                            !entry.FullName.EndsWith(".ucas", StringComparison.OrdinalIgnoreCase) &&
-                            !entry.FullName.EndsWith(".sig", StringComparison.OrdinalIgnoreCase) &&
-                            !entry.FullName.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase))
-                        {
-                            return null;
-                        }
-                        
-                        var destFileName = Path.GetFileName(entry.FullName);
-                        return Path.Combine(targetPath, destFileName);
+
+                        return AddonFilePlacement.ResolveDestinationPath(
+                            entry.FullName,
+                            targetPath,
+                            executableDirectory);
                     });
                 });
                 
                 if (!installedFiles.Any())
                 {
-                    throw new Exception("No PAK files were installed.");
+                    throw new Exception("No addon files were installed.");
                 }
                 
                 // Save addon install metadata

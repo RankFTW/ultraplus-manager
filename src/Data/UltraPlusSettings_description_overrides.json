@@ -1,9 +1,9 @@
 {
   "EnableKeybinds": "Enables individual setting keybinds if they are available, does not change global keybinds",
   "DLSSAutoExposure": "Toggles DLSS Autoexposure (a DLSS feature) in most games this should be on, but some games like Stalker2 can have artifacts with it on",
-  "Denoiser": "Changes global illumination and reflection denoising - allows enabling ray reconstruction - temporal high settings increase the amount of temporal information to reduce noise at the cost of ghosting",
+  "Denoiser": "Changes global illumination and reflection denoising - for DLSS 4.5 use none variants (none_temporalgihigh recommended), temporal high settings increase the amount of temporal information to reduce noise at the potential cost of ghosting",
   "HighQualityTracing": "More accurate tracing of meshes for reflections and global illumination",
-  "LightingAO": "Changes ambient occlusion method between Lumen, SSAO, or GTAO - lumen_less_noise is the safest default as full lumen may introduce shimmering/noise ",
+  "LightingAO": "lumen/ssao/gtao; AO method - GTAO does not always work",
   "LightingQuality": "Standard lighting quality is the recommended default, higher lighting qualities will reduce noise and increase the detail of lighting in the scene particularly around smaller object",
   "LightingUpdateSpeed": "Allows making global illumination update faster",
   "LightingNoiseQuality": "Higher noise quality reduces noise at the cost of performance, but costs less than increasing lighting quality",

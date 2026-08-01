@@ -1,19 +1,23 @@
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace UltraPlusModManager.Models
 {
     public class UserPreferences
     {
         public string Theme { get; set; } = "Default"; // Default, Light, Dark
-        public string DefaultGameKey { get; set; } = ""; // Game key to select by default
-        public bool CompactScreenshots { get; set; } = false; // Compact vs Standard screenshots
+        public string LastSelectedGameKey { get; set; } = "";
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public string DefaultGameKey { get; set; } // Legacy migration only
         public bool ShowCategorizedConfig { get; set; } = false; // Show categorized vs alphabetical config
         public bool ShowDefaults { get; set; } = false; // Show default values as subtext
         public bool ShowPerformanceCost { get; set; } = false; // Show performance cost as subtext
-        public bool ShowAdvancedSeparately { get; set; } = false; // Show Advanced section separately
         public bool AddonsExpanded { get; set; } = true; // Expand add-ons section by default when add-ons are available
         public bool ShowCategories { get; set; } = true; // Show category headers
         public bool HideDescriptions { get; set; } = false; // Hide descriptions, show on mouseover
+        public string ConfigViewMode { get; set; } = "Compact"; // Auto, Full, Compact
+        public bool StickyConfigHeaderEnabled { get; set; } = true;
+        public bool GameSidebarVisible { get; set; } = true;
         public double FontSize { get; set; } = 14; // Base font size
         public bool OverlayHotkeyEnabled { get; set; } = true; // Enable overlay hotkey
         public uint OverlayHotkeyModifiers { get; set; } = 0x0006; // MOD_CONTROL | MOD_SHIFT

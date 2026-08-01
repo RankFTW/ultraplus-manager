@@ -15,8 +15,8 @@
     "FOV",
     "HDR",
     "DynamicFPS",
-    "DebugLogging",
-    "ScreenPercentage"
+    "ScreenPercentage",
+    "Upscaler"
   ],
   "U+ Custom": [
     "FGCutscenes",
@@ -54,7 +54,12 @@
     "ExteriorFogIntensity",
     "LocalExposure_Intensity",
     "FixDistantShadowFlicker",
-    "FixFakeCloudFlicker"
+    "FixFakeCloudFlicker",
+    "ForceLumenReflections",
+    "EnableLumen",
+    "DisableCutsceneFG",
+    "CustomLocalExposure",
+    "AddMoreAssetsToRT"
   ],
   "Lighting": [
     "DynamicLighting",
@@ -102,7 +107,10 @@
     "ScreenSpaceReflections",
     "FixSkylightInReflections",
     "AlternateReflections",
-    "TranslucentReflections"
+    "TranslucentReflections",
+    "ReflectionMaxRoughness",
+    "ReflectionHitLighting",
+    "ReflectionRoughnessFadeLength"
   ],
   "Postprocessing": [
     "Bloom",
@@ -124,7 +132,8 @@
     "LightShaftBlur",
     "LightShaftIntensity",
     "TemporalAAQuality",
-    "VignetteIntensity"
+    "VignetteIntensity",
+    "LensFlareIntensity"
   ],
   "Shadows": [
     "ExtendedShadowQuality",
@@ -148,7 +157,12 @@
     "RTShadowQuality",
     "Denoising",
     "RayTracedAmbientOcclusion",
-    "RayTracedReflections"
+    "RayTracedReflections",
+    "RTShadowDenoiser",
+    "RTReflectionDenoiser",
+    "RayTracingCullingAngle",
+    "RTAOSamples",
+    "RTShadowSamples"
   ],
   "Draw Distance": [
     "GrassDensity",
@@ -171,7 +185,8 @@
     "FogQuality",
     "FogScattering",
     "VolumetricFogDistance",
-    "ExtendedCloudQuality"
+    "ExtendedCloudQuality",
+    "RemoveDistantFog"
   ],
   "Scalability": [
     "ScalabilityAntiAliasingQuality",
@@ -185,5 +200,8 @@
     "ScalabilityTextureQuality",
     "ScalabilityViewDistanceQuality",
     "ScalabilityPreset"
+  ],
+  "Debugging": [
+    "DebugLogging"
   ]
 }

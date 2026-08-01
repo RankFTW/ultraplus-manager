@@ -4,7 +4,10 @@ obj/
 .env
 __pycache__/
 aws
+.kiro/
 
+linux/package-windows
+linux/package
 installer/UltraPlusManager-Setup.exe
 
 game_configs/games/AbioticFactor/

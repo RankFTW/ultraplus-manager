@@ -1,5 +1,4 @@
 using System;
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -13,54 +12,12 @@ namespace UltraPlusModManager.ViewModels
     public class SettingsViewModel : INotifyPropertyChanged
     {
         private readonly DataPersistenceService _dataService;
-        private string _defaultGameKey;
-        private bool _compactScreenshots;
-        private bool _showAdvancedSeparately;
         private bool _showCategories;
         private bool _hideDescriptions;
         private double _fontSize;
         private bool _overlayHotkeyEnabled;
         private string _overlayHotkeyText;
 
-        public string DefaultGameKey
-        {
-            get => _defaultGameKey;
-            set
-            {
-                _defaultGameKey = value;
-                var preferences = _dataService.LoadData<Models.UserPreferences>("preferences.json");
-                preferences.DefaultGameKey = value;
-                _dataService.SaveData("preferences.json", preferences);
-                OnPropertyChanged();
-            }
-        }
-        
-        public bool CompactScreenshots
-        {
-            get => _compactScreenshots;
-            set
-            {
-                _compactScreenshots = value;
-                var preferences = _dataService.LoadData<Models.UserPreferences>("preferences.json");
-                preferences.CompactScreenshots = value;
-                _dataService.SaveData("preferences.json", preferences);
-                OnPropertyChanged();
-            }
-        }
-        
-        public bool ShowAdvancedSeparately
-        {
-            get => _showAdvancedSeparately;
-            set
-            {
-                _showAdvancedSeparately = value;
-                var preferences = _dataService.LoadData<Models.UserPreferences>("preferences.json");
-                preferences.ShowAdvancedSeparately = value;
-                _dataService.SaveData("preferences.json", preferences);
-                OnPropertyChanged();
-            }
-        }
-        
         public bool ShowCategories
         {
             get => _showCategories;
@@ -128,6 +85,36 @@ namespace UltraPlusModManager.ViewModels
         public static Action<double> UpdateAppFontSize;
         
 
+        // ----- UE4SS batch update state -----
+        private bool _isUpdatingUE4SS;
+        private double _ue4ssUpdateProgress;
+        private string _ue4ssUpdateStatus;
+
+        public bool IsUpdatingUE4SS
+        {
+            get => _isUpdatingUE4SS;
+            set
+            {
+                _isUpdatingUE4SS = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(CanUpdateUE4SS));
+            }
+        }
+
+        public bool CanUpdateUE4SS => !_isUpdatingUE4SS;
+
+        public double UE4SSUpdateProgress
+        {
+            get => _ue4ssUpdateProgress;
+            set { _ue4ssUpdateProgress = value; OnPropertyChanged(); }
+        }
+
+        public string UE4SSUpdateStatus
+        {
+            get => _ue4ssUpdateStatus;
+            set { _ue4ssUpdateStatus = value; OnPropertyChanged(); }
+        }
+
 
         public string AppVersion { get; }
         public string BuildDate { get; }
@@ -135,16 +122,12 @@ namespace UltraPlusModManager.ViewModels
         public ICommand BackCommand { get; }
         public ICommand ClearCacheCommand { get; }
         public ICommand ChangeHotkeyCommand { get; }
-        public ObservableCollection<string> AvailableGames { get; } = new();
-
+        public ICommand UpdateAllUE4SSCommand { get; }
         public SettingsViewModel()
         {
             _dataService = new DataPersistenceService();
             
             var preferences = _dataService.LoadData<Models.UserPreferences>("preferences.json");
-            _defaultGameKey = preferences.DefaultGameKey;
-            _compactScreenshots = preferences.CompactScreenshots;
-            _showAdvancedSeparately = preferences.ShowAdvancedSeparately;
             _showCategories = preferences.ShowCategories;
             _hideDescriptions = preferences.HideDescriptions;
             _fontSize = preferences.FontSize > 0 ? preferences.FontSize : 14;
@@ -155,18 +138,10 @@ namespace UltraPlusModManager.ViewModels
             AppVersion = version != null ? $"{version.Major}.{version.Minor}.{version.Build}" : "1.0.0";
             BuildDate = File.GetLastWriteTime(Assembly.GetExecutingAssembly().Location).ToString("yyyy-MM-dd");
 
-            // Load available games
-            var gameDetectionService = new GameDetectionService();
-            var games = gameDetectionService.DetectGames();
-            AvailableGames.Add(""); // Empty option for no default
-            foreach (var game in games)
-            {
-                AvailableGames.Add(game.DisplayName);
-            }
-
             BackCommand = new RelayCommand(() => NavigateBack());
             ClearCacheCommand = new RelayCommand(async () => await ClearCache());
             ChangeHotkeyCommand = new RelayCommand(async () => await ChangeHotkey());
+            UpdateAllUE4SSCommand = new RelayCommand(async () => await UpdateAllUE4SS());
         }
 
         private void NavigateBack()
@@ -214,6 +189,106 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
+        /// <summary>
+        /// Updates UE4SS.dll for every detected game that has UltraPlus installed via
+        /// UE4SS. Fetches the latest experimental build once and replaces only the dll,
+        /// reporting progress and a final summary. Shows a warning before starting.
+        /// </summary>
+        private async System.Threading.Tasks.Task UpdateAllUE4SS()
+        {
+            if (IsUpdatingUE4SS) return;
+
+            // Find games that currently have UltraPlus installed through UE4SS.
+            System.Collections.Generic.List<Models.Game> ue4ssGames;
+            try
+            {
+                var gameDetectionService = new GameDetectionService();
+                ue4ssGames = gameDetectionService.DetectGames()
+                    .Where(g => g.HasUltraPlusUE4SS)
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"UpdateAllUE4SS: detection failed: {ex.Message}");
+                await ShowMessage("Update Failed", $"Could not detect games: {ex.Message}");
+                return;
+            }
+
+            if (ue4ssGames.Count == 0)
+            {
+                await ShowMessage("No Games Found", "No games with UE4SS were detected.");
+                return;
+            }
+
+            var confirm = new Microsoft.UI.Xaml.Controls.ContentDialog
+            {
+                Title = "Update UE4SS for All Games",
+                Content = $"This will update UE4SS.dll with the latest experimental build for " +
+                          $"{ue4ssGames.Count} game(s).\n\nThis has not been verified to work with every game " +
+                          $"and may cause issues in older games/versions of U+. It may improve mod stability. Continue?",
+                PrimaryButtonText = "Update All",
+                CloseButtonText = "Cancel",
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+
+            if (await confirm.ShowAsync() != Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+                return;
+
+            IsUpdatingUE4SS = true;
+            UE4SSUpdateProgress = 0;
+            UE4SSUpdateStatus = "Fetching latest UE4SS build...";
+
+            try
+            {
+                var service = new UE4SSUpdateService();
+                var progress = new Progress<UE4SSBatchProgress>(p =>
+                {
+                    UE4SSUpdateProgress = p.Total > 0 ? (double)p.Completed / p.Total * 100 : 0;
+                    UE4SSUpdateStatus = p.Completed >= p.Total
+                        ? $"Completed {p.Total} game(s)."
+                        : $"Updating {p.CurrentGame} ({p.Completed + 1}/{p.Total})...";
+                });
+
+                var results = await System.Threading.Tasks.Task.Run(
+                    () => service.UpdateAllGamesAsync(ue4ssGames, progress));
+
+                var succeeded = results.Count(r => r.Success);
+                var failed = results.Where(r => !r.Success).ToList();
+
+                var summary = $"Updated UE4SS for {succeeded} of {ue4ssGames.Count} game(s).";
+                if (failed.Count > 0)
+                {
+                    var details = string.Join("\n", failed.Select(f => $"• {f.GameDisplayName}: {f.Message}"));
+                    summary += $"\n\nFailed:\n{details}";
+                }
+
+                await ShowMessage("UE4SS Update Complete", summary);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"UpdateAllUE4SS error: {ex.Message}");
+                await ShowMessage("Update Failed", $"An error occurred: {ex.Message}");
+            }
+            finally
+            {
+                IsUpdatingUE4SS = false;
+                UE4SSUpdateProgress = 0;
+                UE4SSUpdateStatus = string.Empty;
+            }
+        }
+
+        private async System.Threading.Tasks.Task ShowMessage(string title, string content)
+        {
+            var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog
+            {
+                Title = title,
+                Content = content,
+                CloseButtonText = "OK",
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+            await dialog.ShowAsync();
+        }
+
         private async System.Threading.Tasks.Task ChangeHotkey()
         {
             var textBox = new Microsoft.UI.Xaml.Controls.TextBox { IsReadOnly = true, PlaceholderText = "Press keys..." };

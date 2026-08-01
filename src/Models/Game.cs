@@ -154,9 +154,27 @@ namespace UltraPlusModManager.Models
                 _hasUltraPlusPak = hasPak;
                 _hasUltraPlusUE4SS = hasUE4SS;
                 
-                // Only notify the main property that UI binds to
                 OnPropertyChanged(nameof(HasUltraPlus));
+                OnPropertyChanged(nameof(HasUltraPlusPak));
+                OnPropertyChanged(nameof(HasUltraPlusUE4SS));
+                OnPropertyChanged(nameof(HasNoUltraPlus));
+                OnPropertyChanged(nameof(ShowPakBadge));
+                OnPropertyChanged(nameof(ShowModBadge));
             }
+
+            RefreshInstalledVersionState();
+        }
+
+        /// <summary>
+        /// Refreshes properties derived from installation files and manifests. These sources can
+        /// change without changing the Game object's stored fields, so normal setters cannot detect it.
+        /// </summary>
+        public void RefreshInstalledVersionState()
+        {
+            OnPropertyChanged(nameof(UltraPlusVersion));
+            OnPropertyChanged(nameof(HasVersionMismatch));
+            OnPropertyChanged(nameof(ShowAvailableVersion));
+            OnPropertyChanged(nameof(HasUpdateAvailable));
         }
         
         public event PropertyChangedEventHandler PropertyChanged;
@@ -178,36 +196,41 @@ namespace UltraPlusModManager.Models
         
         public string GetUltraPlusVersion()
         {
-            if (Config?.install_root_only == true)
-            {
-                try
-                {
-                    var dataService = new DataPersistenceService();
-                    var registry = dataService.LoadData<InstallRegistry>("install_registry.json");
-                    if (registry.Installations.TryGetValue(Name, out var metadata))
-                    {
-                        return metadata.Version ?? "Unknown";
-                    }
-                }
-                catch { }
-                return "Unknown";
-            }
-            
+            string versionFileVersion = null;
+            string installRegistryVersion = null;
+
             var configPath = GetConfigPath();
             if (configPath != null)
             {
                 var configDir = System.IO.Path.GetDirectoryName(configPath);
-                var versionFile = System.IO.Path.Combine(configDir, "UltraPlus_version.txt");
-                if (System.IO.File.Exists(versionFile))
+                if (!string.IsNullOrEmpty(configDir))
                 {
-                    try
+                    var versionFile = System.IO.Path.Combine(configDir, "UltraPlus_version.txt");
+                    if (System.IO.File.Exists(versionFile))
                     {
-                        return System.IO.File.ReadAllText(versionFile).Trim();
+                        try
+                        {
+                            versionFileVersion = System.IO.File.ReadAllText(versionFile);
+                        }
+                        catch { }
                     }
-                    catch { }
                 }
             }
-            return "Unknown";
+
+            try
+            {
+                var dataService = new DataPersistenceService();
+                var registry = dataService.LoadData<InstallRegistry>("install_registry.json");
+                if (registry.Installations.TryGetValue(Name, out var metadata))
+                {
+                    installRegistryVersion = metadata.Version;
+                }
+            }
+            catch { }
+
+            return UltraPlusVersionResolver.Resolve(
+                versionFileVersion,
+                installRegistryVersion);
         }
         
         public string FindWinFolder()

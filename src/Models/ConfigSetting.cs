@@ -11,6 +11,7 @@ namespace UltraPlusModManager.Models
         private string _value;
         private bool _showDefaults;
         private bool _showPerformanceCost;
+        private bool _showKeybindIndicator;
         private bool _isHighlighted;
         private string _performanceCost;
         
@@ -60,6 +61,16 @@ namespace UltraPlusModManager.Models
         public string[] Options { get; set; }
         public string Description { get; set; }
         public string Keybind { get; set; }
+        public bool ShowKeybindIndicator
+        {
+            get => _showKeybindIndicator;
+            set
+            {
+                if (_showKeybindIndicator == value) return;
+                _showKeybindIndicator = value;
+                OnPropertyChanged();
+            }
+        }
         public string DefaultValue { get; set; }
         public string PerformanceCost 
         { 
