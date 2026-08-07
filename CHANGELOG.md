@@ -1,3 +1,27 @@
+## Version 1.9.7
+- Fix issue with copying log
+
+## Version 1.9.6
+- Make sure users don't lose config files when there is an installation error
+
+## Version 1.9.5
+- Hopefully improve wrong game detection for simple game names
+- Implement a mechanism to scream at users for not having mod enabler installed in specified games
+
+## Version 1.9.4
+- More UI cleanup
+- Allow the sidebar to scale depending on width a little bit
+- Hopefully fix detecting duplicate games from things like digital extras
+
+## Version 1.9.3
+- More UI cleanup and reorganization of addons section and the game header
+
+## Version 1.9.2
+- Adjust compact view and a bit more UI cleanup
+- Force default everyone to full view with compact as an opt in
+- Overhaul setting names and descriptions - users can opt out of friendly setting names if desired
+- Refactor game detection and path logic
+
 ## Version 1.9.1
 - Make loading window handle users sitting over 100 feet away from their TV with windows at 300% scale
 - Improve config header button minimization when width is narrow
@@ -30,36 +54,3 @@
 
 ## Version 1.8.3
 - Urgent fix to handle removal of old invalid UE4SS signatures
-
-## Version 1.8.2
-- Add Update UE4SS button to game screens and a batch update for all games in the settings screen
-
-## Version 1.8.1
-- Expand the configuration wizard functionality
-
-## Version 1.8.0
-- Add a Setup Wizard for guiding users to select presets
-- Add a FAQ button to answer frequently asked questions which can be updated remotely 
-- Fix permissions issue when UPM is installed in non-default Program Files location
-- Scroll to the first changed setting when a preset is selected so people stop going "its not working"
-- Expand add-ons by default and persist expansion state so people notice addons more easily
-
-## Version 1.7.9
-- Minor improvements to version handling and some number values in configuration
-
-## Version 1.7.8
-- Add a download progress dialogue for addons
-- Prevent large downloads from timing out
-
-## Version 1.7.7
-- Fix issue with large zips
-- Fix refresh games not reloading the update status in the game list
-
-## Version 1.7.6
-- Green dot in game list to indicate update available
-- Make addon update button purple when update is available
-
-## Version 1.7.5
-- Separate setting descriptions and setting categories from the build so they can be updated on application launch without making a new version 
-- Implement marker to override global setting descriptions from mods
-- Fix a startup issue

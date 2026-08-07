@@ -77,32 +77,15 @@ namespace UltraPlusModManager.Services
 
         private string ResolvePathInternal(string path)
         {
+            // A link entry is reported as existing even when its target is missing, so both of
+            // these branches have to verify the target rather than trust the entry.
             if (Directory.Exists(path))
             {
-                var dirInfo = new DirectoryInfo(path);
-                try
-                {
-                    var target = dirInfo.ResolveLinkTarget(returnFinalTarget: true);
-                    return target?.FullName ?? dirInfo.FullName;
-                }
-                catch (IOException)
-                {
-                    // ResolveLinkTarget can throw if the target doesn't exist
-                    return null;
-                }
+                return ResolveEntryTarget(new DirectoryInfo(path));
             }
             else if (File.Exists(path))
             {
-                var fileInfo = new FileInfo(path);
-                try
-                {
-                    var target = fileInfo.ResolveLinkTarget(returnFinalTarget: true);
-                    return target?.FullName ?? fileInfo.FullName;
-                }
-                catch (IOException)
-                {
-                    return null;
-                }
+                return ResolveEntryTarget(new FileInfo(path));
             }
             else
             {
@@ -120,6 +103,35 @@ namespace UltraPlusModManager.Services
                         }
                     }
                 }
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Resolves an existing entry to a usable path: the entry itself when it is not a link, or
+        /// the link's final target when that target exists. Returns null for a broken link, which
+        /// cannot be detected from the entry alone because Windows reports a dangling directory
+        /// link as an existing directory and a dangling file link as an existing file.
+        /// </summary>
+        private string ResolveEntryTarget(FileSystemInfo entry)
+        {
+            try
+            {
+                var target = entry.ResolveLinkTarget(returnFinalTarget: true);
+                if (target == null) return entry.FullName;
+
+                if (!target.Exists)
+                {
+                    LogBrokenLink(entry.FullName);
+                    return null;
+                }
+
+                return target.FullName;
+            }
+            catch (IOException)
+            {
+                // Thrown for cyclic links and for targets that cannot be read at all.
+                LogBrokenLink(entry.FullName);
                 return null;
             }
         }
@@ -237,6 +249,11 @@ namespace UltraPlusModManager.Services
         private void LogCircularReference(string path)
         {
             System.Diagnostics.Debug.WriteLine($"[PathResolution] Circular symlink detected: {path}");
+        }
+
+        private void LogBrokenLink(string path)
+        {
+            System.Diagnostics.Debug.WriteLine($"[PathResolution] Broken link target: {path}");
         }
 
         private void LogMaxDepthExceeded(string path)

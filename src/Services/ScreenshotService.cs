@@ -197,7 +197,7 @@ namespace UltraPlusModManager.Services
 
             var keyText = new TextBlock
             {
-                Text = setting.Key,
+                Text = setting.DisplayName,
                 FontSize = 13,
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                 Foreground = CompactPrimaryTextBrush

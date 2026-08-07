@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UltraPlusModManager.Models;
@@ -7,32 +8,20 @@ namespace UltraPlusModManager.Services
 {
     public static class GamePathService
     {
-        // Default path resolution service instance for convenience
-        private static readonly IPathResolutionService _defaultPathService = new PathResolutionService();
-
         /// <summary>
-        /// Gets the game content path, optionally resolving symlinks.
+        /// Gets the Unreal project path that owns Content and Binaries.
+        /// The path is derived from the resolved executable whenever possible.
         /// </summary>
-        /// <param name="game">The game to get the content path for.</param>
-        /// <param name="pathService">Optional path resolution service. If null, returns unresolved path.</param>
-        /// <returns>The resolved content path, or null if resolution fails.</returns>
         public static string GetGameContentPath(Game game, IPathResolutionService pathService = null)
         {
-            var basePath = game.Platform == "EA" 
-                ? Path.Combine(game.Path, "x64", "Windows", game.Config?.ue_game_path ?? "")
-                : game.Platform == "GamePass"
-                    ? Path.Combine(game.Path, "Content", game.Config?.ue_game_path ?? "")
-                    : game.Config?.exe_path?.StartsWith("Windows/", StringComparison.OrdinalIgnoreCase) == true
-                        ? Path.Combine(game.Path, "Windows", game.Config?.ue_game_path ?? "")
-                        : Path.Combine(game.Path, game.Config?.ue_game_path ?? "");
-            
-            // Resolve the path if a path service is provided
-            if (pathService != null)
-            {
-                return pathService.ResolvePath(basePath);
-            }
-            
-            return basePath;
+            if (game == null || string.IsNullOrWhiteSpace(game.Path)) return null;
+
+            var executablePath = GetExecutablePath(game, pathService);
+            var projectPath = GameExecutableResolver.FindUnrealProjectPath(executablePath);
+            if (!string.IsNullOrEmpty(projectPath) && Directory.Exists(projectPath))
+                return ResolveExistingPath(projectPath, pathService);
+
+            return GetConfiguredProjectPath(game, pathService);
         }
 
         /// <summary>
@@ -43,21 +32,26 @@ namespace UltraPlusModManager.Services
         /// <returns>The resolved install path, or null if resolution fails.</returns>
         public static string GetInstallPath(Game game, IPathResolutionService pathService = null)
         {
-            var basePath = game.Platform == "EA" 
-                ? Path.Combine(game.Path, "x64", "Windows")
-                : game.Platform == "GamePass"
-                    ? Path.Combine(game.Path, "Content")
-                    : game.Config?.exe_path?.StartsWith("Windows/", StringComparison.OrdinalIgnoreCase) == true
-                        ? Path.Combine(game.Path, "Windows")
-                        : game.Path;
-            
-            // Resolve the path if a path service is provided
-            if (pathService != null)
+            if (game == null || string.IsNullOrWhiteSpace(game.Path)) return null;
+
+            if (game.Config?.install_root_only == true)
+                return ResolveExistingPath(game.Path, pathService);
+
+            var projectPath = GetGameContentPath(game, pathService);
+            if (string.IsNullOrEmpty(projectPath)) return null;
+
+            var relativeProjectPath = NormalizeRelativePath(game.Config?.ue_game_path);
+            if (string.IsNullOrEmpty(relativeProjectPath))
+                return projectPath;
+
+            var installPath = RemovePathSuffix(projectPath, relativeProjectPath);
+            if (IsGamePassPlatform(game.Platform) &&
+                string.Equals(Path.GetFileName(installPath), "Content", StringComparison.OrdinalIgnoreCase))
             {
-                return pathService.ResolvePath(basePath);
+                installPath = Path.GetDirectoryName(installPath);
             }
-            
-            return basePath;
+
+            return ResolveExistingPath(installPath, pathService);
         }
 
         public static string GetPakModsPath(Game game, IPathResolutionService pathService = null)
@@ -69,9 +63,17 @@ namespace UltraPlusModManager.Services
 
         public static string GetBinariesPath(Game game, IPathResolutionService pathService = null)
         {
+            var executablePath = GetExecutablePath(game, pathService);
+            var winFolder = string.IsNullOrEmpty(executablePath) ? null : Path.GetDirectoryName(executablePath);
+            if (!string.IsNullOrEmpty(winFolder) &&
+                Path.GetFileName(winFolder).StartsWith("Win", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(Path.GetFileName(Path.GetDirectoryName(winFolder)), "Binaries", StringComparison.OrdinalIgnoreCase))
+            {
+                return Path.GetDirectoryName(winFolder);
+            }
+
             var contentPath = GetGameContentPath(game, pathService);
-            if (contentPath == null) return null;
-            return Path.Combine(contentPath, "Binaries");
+            return contentPath == null ? null : Path.Combine(contentPath, "Binaries");
         }
 
         /// <summary>
@@ -82,36 +84,28 @@ namespace UltraPlusModManager.Services
         /// <returns>The resolved Win folder path, or null if not found.</returns>
         public static string FindWinFolder(Game game, IPathResolutionService pathService = null)
         {
+            var executablePath = GetExecutablePath(game, pathService);
+            var executableDirectory = string.IsNullOrEmpty(executablePath) ? null : Path.GetDirectoryName(executablePath);
+            if (!string.IsNullOrEmpty(executableDirectory) &&
+                Path.GetFileName(executableDirectory).StartsWith("Win", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(Path.GetFileName(Path.GetDirectoryName(executableDirectory)), "Binaries", StringComparison.OrdinalIgnoreCase))
+            {
+                return ResolveExistingPath(executableDirectory, pathService);
+            }
+
             var binariesPath = GetBinariesPath(game, pathService);
-            
             if (binariesPath == null) return null;
-            
-            // Resolve the binaries path before searching
-            var resolvedBinariesPath = pathService?.ResolvePath(binariesPath) ?? binariesPath;
-            
+
+            var resolvedBinariesPath = ResolveExistingPath(binariesPath, pathService);
             if (Directory.Exists(resolvedBinariesPath))
             {
-                var winFolders = Directory.GetDirectories(resolvedBinariesPath, "Win*");
-                
-                // For GamePass games, prefer WinGDK over Win64 since mods install there
-                string winFolder;
-                if (game.Platform == "GamePass" && winFolders.Length > 1)
-                {
-                    winFolder = winFolders.FirstOrDefault(f => Path.GetFileName(f).Equals("WinGDK", StringComparison.OrdinalIgnoreCase))
-                                ?? winFolders.FirstOrDefault();
-                }
-                else
-                {
-                    winFolder = winFolders.FirstOrDefault();
-                }
-                
-                // Resolve the Win folder if found
-                if (winFolder != null && pathService != null)
-                {
-                    return pathService.ResolvePath(winFolder);
-                }
-                
-                return winFolder;
+                var winFolders = Directory.GetDirectories(resolvedBinariesPath, "Win*")
+                    .OrderBy(folder => GetWinFolderPriority(Path.GetFileName(folder), game.Platform))
+                    .ThenBy(folder => folder, StringComparer.OrdinalIgnoreCase);
+
+                return winFolders
+                    .Select(folder => ResolveExistingPath(folder, pathService))
+                    .FirstOrDefault(Directory.Exists);
             }
             return null;
         }
@@ -128,14 +122,63 @@ namespace UltraPlusModManager.Services
             if (winFolder == null) return null;
             
             var ue4ssPath = Path.Combine(winFolder, "ue4ss");
-            
-            // Resolve the UE4SS path
-            if (pathService != null)
+            return pathService?.ResolvePath(ue4ssPath) ?? ue4ssPath;
+        }
+
+        /// <summary>The file UE4SS writes its runtime log to, beside UE4SS.dll.</summary>
+        public const string UE4SSLogFileName = "UE4SS.log";
+
+        /// <summary>
+        /// Locates UE4SS's log file.
+        ///
+        /// The UE4SS directory is resolved through <see cref="GetUE4SSPath"/>, the same logic that
+        /// decides whether UE4SS is installed at all. Assuming the directory sits beside the
+        /// executable is wrong whenever the resolved executable is not itself inside
+        /// Binaries/Win*, which is exactly when a caller would look for a log and find nothing.
+        /// </summary>
+        /// <returns>The full path of the log file, or null when it does not exist.</returns>
+        public static string FindUE4SSLogPath(Game game, IPathResolutionService pathService = null)
+        {
+            if (game == null) return null;
+
+            // CachedUE4SSPath is the path detection settled on, so it backs up a live resolve that
+            // fails because the executable moved or a symlink broke since startup.
+            var ue4ssDirectories = new[]
             {
-                return pathService.ResolvePath(ue4ssPath);
+                GetUE4SSPath(game, pathService),
+                game.CachedUE4SSPath
+            };
+
+            foreach (var ue4ssDirectory in ue4ssDirectories
+                         .Where(directory => !string.IsNullOrWhiteSpace(directory))
+                         .Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var logPath = ResolveExistingPath(
+                    Path.Combine(ue4ssDirectory, UE4SSLogFileName),
+                    pathService);
+
+                if (!string.IsNullOrEmpty(logPath) && File.Exists(logPath)) return logPath;
             }
-            
-            return ue4ssPath;
+
+            return null;
+        }
+
+        /// <summary>
+        /// Reads a UE4SS log while the game is running.
+        ///
+        /// UE4SS keeps the log open for writing for as long as the game is up, so the read has to
+        /// allow write sharing. The framework's File.ReadAllText helpers ask for
+        /// <see cref="FileShare.Read"/> and fail with an IOException against a live log.
+        /// </summary>
+        public static string ReadSharedLogText(string logPath)
+        {
+            using var stream = new FileStream(
+                logPath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
         }
 
         public static string GetConfigPath(Game game, IPathResolutionService pathService = null)
@@ -176,79 +219,43 @@ namespace UltraPlusModManager.Services
 
         public static string GetExecutablePath(Game game, IPathResolutionService pathService = null)
         {
-            if (!string.IsNullOrEmpty(game.CachedExecutablePath))
+            if (game == null || string.IsNullOrWhiteSpace(game.Path)) return null;
+
+            if (!string.IsNullOrWhiteSpace(game.CachedExecutablePath))
             {
-                // Verify cached path still exists (might be broken symlink now)
-                var resolvedCached = pathService?.ResolvePath(game.CachedExecutablePath) ?? game.CachedExecutablePath;
-                if (resolvedCached != null && File.Exists(resolvedCached))
-                    return resolvedCached;
+                var cachedExecutablePath = ResolveExistingPath(game.CachedExecutablePath, pathService);
+                if (!string.IsNullOrEmpty(cachedExecutablePath) && File.Exists(cachedExecutablePath))
+                {
+                    game.CachedExecutablePath = cachedExecutablePath;
+                    return cachedExecutablePath;
+                }
+
+                game.CachedExecutablePath = null;
             }
 
-            var exePath = game.Platform == "GamePass" && !string.IsNullOrEmpty(game.Config?.gamepass_exe_path)
-                ? game.Config.gamepass_exe_path
-                : game.Config?.exe_path;
+            var resolvedExecutablePath = GameExecutableResolver.Resolve(new GameExecutableSearchOptions
+            {
+                InstallRootPath = game.Path,
+                Platform = game.Platform,
+                ConfiguredExecutablePath = game.Config?.exe_path,
+                GamePassExecutablePath = game.Config?.gamepass_exe_path,
+                UnrealProjectPath = game.Config?.ue_game_path,
+                PreferredExecutableName = game.Config?.executable_name,
+                ExplicitExecutablePath = null
+            });
 
-            if (!string.IsNullOrEmpty(exePath))
-            {
-                var fullExePath = Path.Combine(game.Path, exePath.Replace('/', '\\'));
-                var resolvedExePath = pathService?.ResolvePath(fullExePath) ?? fullExePath;
-                
-                if (resolvedExePath != null && File.Exists(resolvedExePath))
-                {
-                    game.CachedExecutablePath = resolvedExePath;
-                    return resolvedExePath;
-                }
-            }
-            
-            // Fallback: search for executable in WinFolder
-            var winFolder = FindWinFolder(game, pathService);
-            if (!string.IsNullOrEmpty(winFolder))
-            {
-                if (!string.IsNullOrEmpty(exePath))
-                {
-                    var executableName = Path.GetFileName(exePath);
-                    var foundExe = SearchForExecutable(winFolder, executableName);
-                    if (!string.IsNullOrEmpty(foundExe))
-                    {
-                        var resolvedFoundExe = pathService?.ResolvePath(foundExe) ?? foundExe;
-                        game.CachedExecutablePath = resolvedFoundExe;
-                        return resolvedFoundExe;
-                    }
-                }
-                
-                // Final fallback: first exe in WinFolder
-                var firstExe = Directory.GetFiles(winFolder, "*.exe").FirstOrDefault();
-                if (!string.IsNullOrEmpty(firstExe))
-                {
-                    var resolvedFirstExe = pathService?.ResolvePath(firstExe) ?? firstExe;
-                    game.CachedExecutablePath = resolvedFirstExe;
-                    return resolvedFirstExe;
-                }
-            }
-            
-            return null;
-        }
-        
-        private static string SearchForExecutable(string rootPath, string executableName)
-        {
-            try
-            {
-                var searchPattern = executableName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) 
-                    ? executableName 
-                    : executableName + ".exe";
-                    
-                var files = Directory.GetFiles(rootPath, searchPattern, SearchOption.AllDirectories);
-                return files.FirstOrDefault();
-            }
-            catch
-            {
-                return null;
-            }
+            if (string.IsNullOrEmpty(resolvedExecutablePath)) return null;
+
+            var symlinkResolvedPath = ResolveExistingPath(resolvedExecutablePath, pathService);
+            if (!File.Exists(symlinkResolvedPath)) return null;
+
+            game.CachedExecutablePath = symlinkResolvedPath;
+            return symlinkResolvedPath;
         }
 
         public static string GetLaunchPath(Game game, IPathResolutionService pathService = null)
         {
-            if (game.Platform == "GamePass")
+            if (IsGamePassPlatform(game?.Platform))
             {
                 var launchHelper = Path.Combine(game.Path, "Content", "GameLaunchHelper.exe");
                 var resolvedLaunchHelper = pathService?.ResolvePath(launchHelper) ?? launchHelper;
@@ -257,7 +264,147 @@ namespace UltraPlusModManager.Services
             }
             return GetExecutablePath(game, pathService);
         }
+
+        private static string GetConfiguredProjectPath(Game game, IPathResolutionService pathService)
+        {
+            var projectRelativePath = NormalizeRelativePath(game.Config?.ue_game_path);
+            var candidates = new List<string>();
+
+            if (IsGamePassPlatform(game.Platform))
+            {
+                candidates.Add(Path.Combine(game.Path, "Content", projectRelativePath));
+                candidates.Add(Path.Combine(game.Path, projectRelativePath));
+            }
+            else
+            {
+                candidates.Add(Path.Combine(game.Path, projectRelativePath));
+
+                var configuredExecutablePath = NormalizeRelativePath(game.Config?.exe_path);
+                if (configuredExecutablePath.StartsWith("Windows" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    candidates.Add(Path.Combine(game.Path, "Windows", projectRelativePath));
+            }
+
+            foreach (var candidate in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var resolvedCandidate = ResolveExistingPath(candidate, pathService);
+                if (Directory.Exists(resolvedCandidate)) return resolvedCandidate;
+            }
+
+            return null;
+        }
+
+        private static int GetWinFolderPriority(string folderName, string platform)
+        {
+            if (IsGamePassPlatform(platform))
+            {
+                if (folderName.Equals("WinGDK", StringComparison.OrdinalIgnoreCase)) return 0;
+                if (folderName.Equals("WinGRTS", StringComparison.OrdinalIgnoreCase)) return 1;
+                if (folderName.Equals("Win64", StringComparison.OrdinalIgnoreCase)) return 2;
+                if (folderName.Equals("Win32", StringComparison.OrdinalIgnoreCase)) return 3;
+                return 4;
+            }
+
+            if (folderName.Equals("Win64", StringComparison.OrdinalIgnoreCase)) return 0;
+            if (folderName.Equals("Win32", StringComparison.OrdinalIgnoreCase)) return 1;
+            if (folderName.Equals("WinGDK", StringComparison.OrdinalIgnoreCase)) return 2;
+            if (folderName.Equals("WinGRTS", StringComparison.OrdinalIgnoreCase)) return 3;
+            return 4;
+        }
+
+        private static string RemovePathSuffix(string path, string suffix)
+        {
+            if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(suffix)) return path;
+
+            var normalizedPath = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var normalizedSuffix = NormalizeRelativePath(suffix);
+            var suffixWithSeparator = Path.DirectorySeparatorChar + normalizedSuffix;
+
+            return normalizedPath.EndsWith(suffixWithSeparator, StringComparison.OrdinalIgnoreCase)
+                ? normalizedPath.Substring(0, normalizedPath.Length - suffixWithSeparator.Length)
+                : normalizedPath;
+        }
+
+        private static string NormalizeRelativePath(string path)
+        {
+            return string.IsNullOrWhiteSpace(path)
+                ? string.Empty
+                : path.Replace('/', Path.DirectorySeparatorChar)
+                    .Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar)
+                    .Trim(Path.DirectorySeparatorChar);
+        }
+
+        private static string ResolveExistingPath(string path, IPathResolutionService pathService)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return null;
+            return pathService?.ResolvePath(path) ?? path;
+        }
+
+        private static bool IsGamePassPlatform(string platform)
+        {
+            return string.Equals(platform, "GamePass", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(platform, "Xbox", StringComparison.OrdinalIgnoreCase);
+        }
         
+        /// <summary>
+        /// Locates the game's installed mod enabler file. The configured path is relative because
+        /// enablers are dropped next to the game executable, so the executable's folder is searched
+        /// first and the install layout is used as a fallback when the executable cannot be resolved.
+        /// </summary>
+        /// <returns>The full path of the enabler file, or null when it is not configured or not installed.</returns>
+        public static string FindModEnablerPath(Game game, IPathResolutionService pathService = null)
+        {
+            var relativePath = NormalizeRelativePath(game?.Config?.mod_enabler_path);
+            if (string.IsNullOrEmpty(relativePath)) return null;
+
+            foreach (var searchRoot in GetModEnablerSearchRoots(game, pathService))
+            {
+                var candidate = ResolveExistingPath(Path.Combine(searchRoot, relativePath), pathService);
+                if (!string.IsNullOrEmpty(candidate) && File.Exists(candidate)) return candidate;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Gets where the mod enabler file belongs, whether or not it is installed, so the user can
+        /// be told which folder to extract the download into.
+        /// </summary>
+        /// <returns>The expected full path, or null when no enabler is configured or no folder resolved.</returns>
+        public static string GetExpectedModEnablerPath(Game game, IPathResolutionService pathService = null)
+        {
+            var relativePath = NormalizeRelativePath(game?.Config?.mod_enabler_path);
+            if (string.IsNullOrEmpty(relativePath)) return null;
+
+            var searchRoot = GetModEnablerSearchRoots(game, pathService).FirstOrDefault();
+            return searchRoot == null ? null : Path.Combine(searchRoot, relativePath);
+        }
+
+        /// <summary>
+        /// Folders a mod enabler may live in, most likely first: beside the executable, then the Win
+        /// folder for installs whose executable could not be resolved, then the install root for
+        /// games that are modded at the top level.
+        /// </summary>
+        private static IEnumerable<string> GetModEnablerSearchRoots(Game game, IPathResolutionService pathService)
+        {
+            if (game == null) return Enumerable.Empty<string>();
+
+            var executablePath = GetExecutablePath(game, pathService);
+            var executableDirectory = string.IsNullOrEmpty(executablePath)
+                ? null
+                : Path.GetDirectoryName(executablePath);
+
+            var searchRoots = new[]
+            {
+                executableDirectory,
+                FindWinFolder(game, pathService),
+                GetInstallPath(game, pathService)
+            };
+
+            return searchRoots
+                .Where(root => !string.IsNullOrWhiteSpace(root))
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+        }
+
         public static string FindDlssDllDirectory(Game game, IPathResolutionService pathService = null)
         {
             if (!string.IsNullOrEmpty(game.CachedDlssDllPath))

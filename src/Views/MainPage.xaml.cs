@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Composition;
 using UltraPlusModManager.ViewModels;
@@ -7,6 +8,7 @@ using UltraPlusModManager.Models;
 using System;
 using System.IO;
 using System.Numerics;
+using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace UltraPlusModManager.Views
@@ -15,6 +17,11 @@ namespace UltraPlusModManager.Views
     {
         private const double CompactConfigLayoutHeightThreshold = 900;
         private const double CompactConfigLayoutWidthThreshold = 900;
+
+        // Chevron pointing at the pane means "take less room"; away from it means "take more".
+        private const string SidebarToggleShrinkGlyph = "\uE76B";
+        private const string SidebarToggleGrowGlyph = "\uE76C";
+
         private CompositionPropertySet _stickyHeaderAnimationProperties;
         private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _fontViewReloadTimer;
         private bool _isPageLoaded;
@@ -53,6 +60,7 @@ namespace UltraPlusModManager.Views
             else if (e.PropertyName == nameof(ViewModel.SelectedGame))
             {
                 RefreshGameCardHighlights();
+                UpdateGameNote();
             }
             else if (e.PropertyName == nameof(ViewModel.StickyConfigHeaderEnabled))
             {
@@ -79,8 +87,13 @@ namespace UltraPlusModManager.Views
                 XamlRoot.Changed += XamlRoot_Changed;
             }
 
-            UpdateResponsiveConfigLayout();
-            ApplySidebarState();
+            UpdateResponsiveLayout();
+            UpdateGameNote();
+
+            // The game selected during startup is restored before this page exists, so any mod
+            // enabler notice it raised has been waiting for a XamlRoot to show itself in.
+            ViewModel.TryFlushPendingModEnablerNotice();
+
             DispatcherQueue.TryEnqueue(
                 Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
                 UpdateStickyConfigHeaderEnabledState);
@@ -100,17 +113,17 @@ namespace UltraPlusModManager.Views
 
         private void XamlRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args)
         {
-            UpdateResponsiveConfigLayout();
+            UpdateResponsiveLayout();
         }
 
         private void MainPage_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            UpdateResponsiveConfigLayout();
+            UpdateResponsiveLayout();
         }
 
         private void GameDetailsBorder_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            UpdateResponsiveConfigLayout();
+            UpdateResponsiveLayout();
             UpdateStickyConfigHeaderMetrics();
         }
 
@@ -212,14 +225,25 @@ namespace UltraPlusModManager.Views
             }
         }
 
-        private void UpdateResponsiveConfigLayout()
+        /// <summary>
+        /// Resizes the game sidebar to its share of the window and then rebalances the
+        /// configuration density against whatever width the details pane is left with.
+        /// </summary>
+        private void UpdateResponsiveLayout()
         {
             if (ViewModel == null) return;
 
             // XamlRoot reports the visible viewport. ActualHeight can instead reflect the page's
             // desired content size when an undersized window clips that content.
             var viewportSize = XamlRoot?.Size ?? new Windows.Foundation.Size(ActualWidth, ActualHeight);
-            var availableDetailsWidth = Math.Max(0, viewportSize.Width - SidebarColumn.ActualWidth);
+
+            ViewModel.UpdateGameSidebarWidth(viewportSize.Width);
+            ApplySidebarState();
+
+            // Read the intended width rather than ActualWidth, which still holds the pre-resize
+            // value until the layout pass triggered by ApplySidebarState completes.
+            var sidebarWidth = ViewModel.IsGameSidebarVisible ? ViewModel.GameSidebarWidth : 0;
+            var availableDetailsWidth = Math.Max(0, viewportSize.Width - sidebarWidth);
             ViewModel.UpdateResponsiveConfigLayout(
                 viewportSize.Height < CompactConfigLayoutHeightThreshold
                 || availableDetailsWidth < CompactConfigLayoutWidthThreshold);
@@ -335,7 +359,7 @@ namespace UltraPlusModManager.Views
             ContentFrame.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
             GameDetailsBorder.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
             SidebarToggle.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
-            ApplySidebarState();
+            UpdateResponsiveLayout();
         }
         
         private void InstallAddon_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
@@ -407,6 +431,17 @@ namespace UltraPlusModManager.Views
                 XamlRoot = this.XamlRoot
             };
             await dialog.ShowAsync().AsTask();
+        }
+
+        private async void OpenWebLink_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        {
+            if (sender is not Microsoft.UI.Xaml.Controls.MenuFlyoutItem { Tag: string url } ||
+                !Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            {
+                return;
+            }
+
+            await Windows.System.Launcher.LaunchUriAsync(uri);
         }
         
         private void PresetComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -523,7 +558,7 @@ namespace UltraPlusModManager.Views
         private void SidebarToggle_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
             ViewModel.IsGameSidebarVisible = !ViewModel.IsGameSidebarVisible;
-            ApplySidebarState();
+            UpdateResponsiveLayout();
         }
 
         private void ApplySidebarState()
@@ -537,22 +572,22 @@ namespace UltraPlusModManager.Views
 
             if (ViewModel.IsGameSidebarVisible)
             {
-                SidebarColumn.Width = new Microsoft.UI.Xaml.GridLength(400);
-                GameListBorder.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
+                SidebarColumn.Width = new GridLength(ViewModel.GameSidebarWidth);
+                GameListBorder.Visibility = Visibility.Visible;
                 Grid.SetColumn(SidebarToggle, 0);
                 SidebarToggle.HorizontalAlignment = HorizontalAlignment.Right;
                 SidebarToggle.CornerRadius = new CornerRadius(8, 0, 0, 8);
-                SidebarToggleIcon.Glyph = "\uE76B";
+                SidebarToggleIcon.Glyph = SidebarToggleShrinkGlyph;
                 SidebarToggleToolTip.Content = "Hide game sidebar";
             }
             else
             {
-                SidebarColumn.Width = new Microsoft.UI.Xaml.GridLength(0);
-                GameListBorder.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+                SidebarColumn.Width = new GridLength(0);
+                GameListBorder.Visibility = Visibility.Collapsed;
                 Grid.SetColumn(SidebarToggle, 1);
                 SidebarToggle.HorizontalAlignment = HorizontalAlignment.Left;
                 SidebarToggle.CornerRadius = new CornerRadius(0, 8, 8, 0);
-                SidebarToggleIcon.Glyph = "\uE76C";
+                SidebarToggleIcon.Glyph = SidebarToggleGrowGlyph;
                 SidebarToggleToolTip.Content = "Show game sidebar";
             }
         }
@@ -567,41 +602,65 @@ namespace UltraPlusModManager.Views
 
         private void OpenUE4SSFolder_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            if (ViewModel.SelectedGame != null)
+            if (ViewModel.SelectedGame == null) return;
+
+            // Resolved the same way the app decides UE4SS is installed, rather than assuming the
+            // folder sits beside the executable.
+            var ue4ssPath = Services.GamePathService.GetUE4SSPath(ViewModel.SelectedGame)
+                            ?? ViewModel.SelectedGame.CachedUE4SSPath;
+
+            if (!string.IsNullOrEmpty(ue4ssPath) && System.IO.Directory.Exists(ue4ssPath))
             {
-                var exePath = ViewModel.SelectedGame.GetExecutablePath();
-                if (!string.IsNullOrEmpty(exePath) && System.IO.File.Exists(exePath))
-                {
-                    var ue4ssPath = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(exePath), "UE4SS");
-                    if (System.IO.Directory.Exists(ue4ssPath))
-                    {
-                        System.Diagnostics.Process.Start("explorer.exe", ue4ssPath);
-                    }
-                }
+                System.Diagnostics.Process.Start("explorer.exe", ue4ssPath);
             }
         }
 
         private async void CopyUE4SSLog_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            if (ViewModel.SelectedGame != null)
+            var game = ViewModel.SelectedGame;
+            if (game == null) return;
+
+            var logPath = Services.GamePathService.FindUE4SSLogPath(game);
+            if (logPath == null)
             {
-                var exePath = ViewModel.SelectedGame.GetExecutablePath();
-                if (!string.IsNullOrEmpty(exePath) && System.IO.File.Exists(exePath))
-                {
-                    var logPath = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(exePath), "UE4SS", "UE4SS.log");
-                    if (System.IO.File.Exists(logPath))
-                    {
-                        try
-                        {
-                            var logContent = await System.IO.File.ReadAllTextAsync(logPath);
-                            var dataPackage = new DataPackage();
-                            dataPackage.SetText(logContent);
-                            Clipboard.SetContent(dataPackage);
-                        }
-                        catch { }
-                    }
-                }
+                await ShowCopyUE4SSLogFailureAsync(
+                    "No UE4SS log was found for this game. UE4SS writes its log the first time the " +
+                    "game runs, so launch the game once and try again.");
+                return;
             }
+
+            try
+            {
+                // Read off the UI thread: a log from a long session can be several megabytes.
+                var logContent = await Task.Run(() => Services.GamePathService.ReadSharedLogText(logPath));
+
+                var dataPackage = new DataPackage();
+                dataPackage.SetText(logContent);
+                Clipboard.SetContent(dataPackage);
+
+                // Without a flush the clipboard still belongs to this process, so the log would be
+                // lost if the app closed before the user pasted it.
+                Clipboard.Flush();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Copy UE4SS log failed for {logPath}: {ex.Message}");
+                await ShowCopyUE4SSLogFailureAsync($"Could not copy the UE4SS log:\n\n{ex.Message}");
+            }
+        }
+
+        private async Task ShowCopyUE4SSLogFailureAsync(string message)
+        {
+            if (XamlRoot == null) return;
+
+            var dialog = new ContentDialog
+            {
+                Title = "Copy UE4SS Log",
+                Content = message,
+                CloseButtonText = "OK",
+                XamlRoot = XamlRoot
+            };
+            await dialog.ShowAsync();
         }
 
         private void OverrideGamePath_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
@@ -754,6 +813,66 @@ namespace UltraPlusModManager.Views
             }
         }
 
+        /// <summary>
+        /// Rebuilds the note's inlines from its markdown links. RichTextBlock.Inlines cannot be
+        /// bound, so the paragraph is repopulated whenever the selected game changes.
+        /// </summary>
+        private void UpdateGameNote()
+        {
+            if (GameNoteParagraph == null) return;
+
+            GameNoteParagraph.Inlines.Clear();
+
+            var note = ViewModel.SelectedGame?.Config?.note;
+            if (string.IsNullOrWhiteSpace(note)) return;
+
+            foreach (var segment in Services.MarkdownLinkParser.Parse(note))
+            {
+                if (!segment.IsLink)
+                {
+                    GameNoteParagraph.Inlines.Add(new Run { Text = segment.Text });
+                    continue;
+                }
+
+                var link = new Hyperlink { NavigateUri = new Uri(segment.LinkUrl) };
+                link.Inlines.Add(new Run { Text = segment.Text });
+                GameNoteParagraph.Inlines.Add(link);
+            }
+        }
+
+        private void GameListToolbar_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateGameListToolbarCaptions(e.NewSize.Width);
+        }
+
+        /// <summary>
+        /// Button captions cannot shrink continuously the way the pane's spacing and artwork do, so
+        /// they are kept only while the toolbar still measures narrow enough to hold them. Measuring
+        /// rather than testing a width breakpoint keeps this correct at every app font size.
+        /// </summary>
+        private void UpdateGameListToolbarCaptions(double availableWidth)
+        {
+            if (GameListToolbar == null || availableWidth <= 0) return;
+
+            // Restore the captions first so the measurement reflects them rather than the
+            // already-collapsed state, otherwise they could never come back as the pane widens.
+            RefreshGamesLabel.Visibility = Visibility.Visible;
+            CheckForUpdatesLabel.Visibility = Visibility.Visible;
+            GameListToolbar.Measure(new Windows.Foundation.Size(
+                double.PositiveInfinity,
+                double.PositiveInfinity));
+
+            var captionVisibility = GameListToolbar.DesiredSize.Width <= availableWidth
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            RefreshGamesLabel.Visibility = captionVisibility;
+            CheckForUpdatesLabel.Visibility = captionVisibility;
+
+            // The unconstrained measure above left a desired size that does not match the real
+            // constraint, so let the next pass measure the toolbar properly.
+            GameListToolbar.InvalidateMeasure();
+        }
+
         private void ConfigToolbar_SizeChanged(object sender, Microsoft.UI.Xaml.SizeChangedEventArgs e)
         {
             if (ConfigTitle == null || ConfigButtons == null) return;
@@ -778,12 +897,12 @@ namespace UltraPlusModManager.Views
 
             // Preserve the actions for as long as possible: the title is hidden first, then
             // lower-priority actions progressively move into the overflow menu.
-            var overflowRestoreDefaults = width < 820;
-            var overflowShare = width < 700;
-            var overflowKeybinds = hasKeybinds && width < 600;
-            var overflowFaq = width < 500;
-            var overflowShow = width < 420;
-            var overflowSetupWizard = width < 330;
+            var overflowRestoreDefaults = true;
+            var overflowShare = width < 600;
+            var overflowKeybinds = hasKeybinds;
+            var overflowFaq = true;
+            var overflowShow = width < 480;
+            var overflowSetupWizard = width < 360;
 
             RestoreDefaultsButton.Visibility = overflowRestoreDefaults ? Visibility.Collapsed : Visibility.Visible;
             ConfigShareButton.Visibility = overflowShare ? Visibility.Collapsed : Visibility.Visible;

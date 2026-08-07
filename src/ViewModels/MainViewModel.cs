@@ -39,17 +39,22 @@ namespace UltraPlusModManager.ViewModels
         private bool _showPerformanceCost;
         private bool _showCategories;
         private bool _hideDescriptions;
+        private bool _useFriendlySettingNames = true;
         private bool _stickyConfigHeaderEnabled = true;
         private bool _isGameSidebarVisible = true;
+        private double _gameSidebarWidth = MaximumGameSidebarWidth;
         private bool _isCompactConfigLayout;
         private bool _responsiveCompactLayoutSuggested;
-        private string _configViewMode = "Compact";
+        private string _configViewMode = "Full";
         private bool _isAddonsCollapsed = true;
         private string _searchText = string.Empty;
         private string _configSearchText = string.Empty;
         private string _configSearchSummary = string.Empty;
         private bool _hasNoConfigSearchResults;
         private readonly HashSet<string> _collapsedConfigCategories = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _modEnablerNoticesShown = new(StringComparer.OrdinalIgnoreCase);
+        private Game _pendingModEnablerNoticeGame;
+        private bool _isModEnablerNoticeVisible;
         private ObservableCollection<Game> _allGames = new();
         private bool? _hasNvidiaGpu;
         private int _addonLoadVersion;
@@ -79,7 +84,46 @@ namespace UltraPlusModManager.ViewModels
                 _hideDescriptions = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(HideConfigDescriptions));
-                OnPropertyChanged(nameof(ShowConfigDescriptionTooltips));
+                OnPropertyChanged(nameof(ShowCompactConfigDescriptions));
+                OnPropertyChanged(nameof(ShowStackedConfigDescriptions));
+            }
+        }
+
+        public bool UseFriendlySettingNames
+        {
+            get => _useFriendlySettingNames;
+            set
+            {
+                if (_useFriendlySettingNames == value) return;
+
+                _useFriendlySettingNames = value;
+                OnPropertyChanged();
+
+                foreach (var setting in ConfigSettings)
+                    setting.UseFriendlyName = value;
+
+                if (!_showCategories)
+                {
+                    var sortedSettings = StandardSettings
+                        .OrderBy(setting => setting.DisplayName, StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+                    StandardSettings.Clear();
+                    foreach (var setting in sortedSettings)
+                        StandardSettings.Add(setting);
+                }
+
+                RebuildConfigCategoryGroups();
+
+                try
+                {
+                    var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+                    preferences.UseFriendlySettingNames = value;
+                    _dataService.SaveData("preferences.json", preferences);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Unable to save friendly setting-name preference: {ex.Message}");
+                }
             }
         }
 
@@ -98,6 +142,19 @@ namespace UltraPlusModManager.ViewModels
                 _dataService.SaveData("preferences.json", preferences);
             }
         }
+
+        // ---------------------------------------------------------------------------------------
+        // Game sidebar layout
+        // ---------------------------------------------------------------------------------------
+
+        /// <summary>Share of the window the game list pane aims to occupy.</summary>
+        private const double TargetGameSidebarWindowFraction = 0.25;
+
+        /// <summary>Narrowest pane that still fits a game card with its badge and update dot.</summary>
+        private const double MinimumGameSidebarWidth = 268;
+
+        /// <summary>Widest pane; beyond this the list only adds empty space.</summary>
+        private const double MaximumGameSidebarWidth = 400;
 
         public bool IsGameSidebarVisible
         {
@@ -123,6 +180,80 @@ namespace UltraPlusModManager.ViewModels
         }
 
         /// <summary>
+        /// Pane width tracked from the window size rather than a fixed value, so a small window
+        /// gives the details pane room while a large window keeps the roomier game cards.
+        /// </summary>
+        public double GameSidebarWidth => _gameSidebarWidth;
+
+        /// <summary>
+        /// Retargets the pane at <see cref="TargetGameSidebarWindowFraction"/> of the window,
+        /// clamped to the supported range. Ignores unusable window sizes so a not-yet-measured
+        /// window cannot collapse the pane.
+        /// </summary>
+        public void UpdateGameSidebarWidth(double windowWidth)
+        {
+            if (double.IsNaN(windowWidth) || windowWidth <= 0) return;
+
+            var targetWidth = Math.Clamp(
+                Math.Round(windowWidth * TargetGameSidebarWindowFraction),
+                MinimumGameSidebarWidth,
+                MaximumGameSidebarWidth);
+
+            if (Math.Abs(_gameSidebarWidth - targetWidth) < 0.5) return;
+
+            _gameSidebarWidth = targetWidth;
+            OnPropertyChanged(nameof(GameSidebarWidth));
+            OnPropertyChanged(nameof(GameSidebarListPadding));
+            OnPropertyChanged(nameof(GameSidebarCardPadding));
+            OnPropertyChanged(nameof(GameSidebarCardHoverMargin));
+            OnPropertyChanged(nameof(GameSidebarCardThumbnailSize));
+        }
+
+        /// <summary>
+        /// Indents the game list away from the pane edge and reserves room for the scrollbar.
+        /// The indent is given up first as the pane narrows so game names keep their width.
+        /// </summary>
+        public Thickness GameSidebarListPadding => new(
+            InterpolateForGameSidebarWidth(0, 12),
+            0,
+            InterpolateForGameSidebarWidth(10, 18),
+            0);
+
+        public Thickness GameSidebarCardPadding => new(
+            InterpolateForGameSidebarWidth(8, 12),
+            InterpolateForGameSidebarWidth(6, 8),
+            InterpolateForGameSidebarWidth(8, 12),
+            InterpolateForGameSidebarWidth(6, 8));
+
+        /// <summary>
+        /// Selection and hover highlight sits inside the card padding, so it has to bleed back out
+        /// by exactly that padding to cover the whole card.
+        /// </summary>
+        public Thickness GameSidebarCardHoverMargin => NegateThickness(GameSidebarCardPadding);
+
+        /// <summary>Side length of the small game artwork shown on each game list card.</summary>
+        public double GameSidebarCardThumbnailSize => InterpolateForGameSidebarWidth(24, 32);
+
+        /// <summary>
+        /// Blends between the value a metric takes at the narrowest pane and the value it takes at
+        /// the widest, so spacing and artwork track the pane width instead of snapping at a
+        /// breakpoint.
+        /// </summary>
+        private double InterpolateForGameSidebarWidth(double atMinimumWidth, double atMaximumWidth)
+        {
+            var progress = Math.Clamp(
+                (_gameSidebarWidth - MinimumGameSidebarWidth)
+                    / (MaximumGameSidebarWidth - MinimumGameSidebarWidth),
+                0,
+                1);
+
+            return atMinimumWidth + (atMaximumWidth - atMinimumWidth) * progress;
+        }
+
+        private static Thickness NegateThickness(Thickness thickness) =>
+            new(-thickness.Left, -thickness.Top, -thickness.Right, -thickness.Bottom);
+
+        /// <summary>
         /// Uses denser configuration rows when the effective window height is constrained by a
         /// smaller display or Windows scaling. This does not overwrite the saved display preferences.
         /// </summary>
@@ -135,10 +266,10 @@ namespace UltraPlusModManager.ViewModels
                 _isCompactConfigLayout = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(HideConfigDescriptions));
-                OnPropertyChanged(nameof(ShowConfigDescriptionTooltips));
-                OnPropertyChanged(nameof(ConfigDescriptionMaxLines));
-                OnPropertyChanged(nameof(ConfigDescriptionTextTrimming));
+                OnPropertyChanged(nameof(ShowCompactConfigDescriptions));
+                OnPropertyChanged(nameof(ShowStackedConfigDescriptions));
                 OnPropertyChanged(nameof(ConfigSectionPadding));
+                OnPropertyChanged(nameof(ConfigStickyHeaderPadding));
                 OnPropertyChanged(nameof(ConfigToolbarMargin));
                 OnPropertyChanged(nameof(ConfigCategoryMargin));
                 OnPropertyChanged(nameof(ConfigSettingMargin));
@@ -148,15 +279,44 @@ namespace UltraPlusModManager.ViewModels
         }
 
         public bool HideConfigDescriptions => HideDescriptions;
-        public bool ShowConfigDescriptionTooltips => HideDescriptions || IsCompactConfigLayout;
-        public int ConfigDescriptionMaxLines => IsCompactConfigLayout ? 1 : 0;
-        public TextTrimming ConfigDescriptionTextTrimming => IsCompactConfigLayout ? TextTrimming.CharacterEllipsis : TextTrimming.None;
-        public Thickness ConfigSectionPadding => IsCompactConfigLayout ? new Thickness(12) : new Thickness(16);
-        public Thickness ConfigToolbarMargin => IsCompactConfigLayout ? new Thickness(0, 0, 0, 8) : new Thickness(0, 0, 0, 15);
-        public Thickness ConfigCategoryMargin => IsCompactConfigLayout ? new Thickness(0, 8, 0, 4) : new Thickness(0, 15, 0, 8);
-        public Thickness ConfigSettingMargin => IsCompactConfigLayout ? new Thickness(0, 0, 0, 3) : new Thickness(0, 0, 0, 6);
-        public Thickness ConfigSettingPadding => IsCompactConfigLayout ? new Thickness(8, 5, 8, 5) : new Thickness(10);
-        public double ConfigControlMinHeight => IsCompactConfigLayout ? 28 : 32;
+        public bool ShowCompactConfigDescriptions => !HideDescriptions && IsCompactConfigLayout;
+        public bool ShowStackedConfigDescriptions => !HideDescriptions && !IsCompactConfigLayout;
+
+        // Keep the page's 16 px horizontal alignment grid in both layouts; compact mode only
+        // reduces vertical space so section titles and nested content do not shift sideways.
+        public Thickness ConfigSectionPadding => IsCompactConfigLayout
+            ? new Thickness(18, 12, 16, 12)
+            : new Thickness(18, 16, 16, 16);
+        public Thickness ConfigStickyHeaderPadding => IsCompactConfigLayout ? new Thickness(0, 4, 0, 4) : new Thickness(0, 8, 0, 8);
+        public Thickness ConfigToolbarMargin => IsCompactConfigLayout ? new Thickness(0, 0, 0, 4) : new Thickness(0, 0, 0, 15);
+        public Thickness ConfigCategoryMargin => IsCompactConfigLayout ? new Thickness(0, 12, 0, 4) : new Thickness(0, 15, 0, 8);
+        public Thickness ConfigSettingMargin => IsCompactConfigLayout ? new Thickness(0, 0, 0, 4) : new Thickness(0, 0, 0, 6);
+        public Thickness ConfigSettingPadding => IsCompactConfigLayout
+            ? new Thickness(18, 4, 12, 4)
+            : new Thickness(18, 10, 12, 10);
+        public double ConfigControlMinHeight => 32;
+
+        // ---------------------------------------------------------------------------------------
+        // Truncated body text budgets
+        //
+        // Long free-text fields are capped to a few rows with a trailing ellipsis so they cannot
+        // crowd out the controls beside them. The full text stays reachable through a tooltip.
+        // ---------------------------------------------------------------------------------------
+
+        /// <summary>Rows of the per-game note kept visible before the remainder is trimmed.</summary>
+        public int VisibleGameNoteLineCount => 3;
+
+        /// <summary>
+        /// Rows of an add-on description kept visible, so a long description cannot push the
+        /// add-on's buttons out of view.
+        /// </summary>
+        public int VisibleAddonDescriptionLineCount => 3;
+
+        /// <summary>
+        /// Rows of a configuration setting's description kept visible in the stacked layout. The
+        /// compact layout shows a single non-wrapping row instead.
+        /// </summary>
+        public int VisibleConfigDescriptionLineCount => 3;
 
         public bool IsAutoConfigView => _configViewMode == "Auto";
         public bool IsFullConfigView => _configViewMode == "Full";
@@ -348,7 +508,83 @@ namespace UltraPlusModManager.ViewModels
                 if (selectedGameChanged && value != null)
                 {
                     TrySaveLastSelectedGame(value.Name);
+                    QueueModEnablerNotice(value);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Parks the missing mod enabler warning for the newly selected game. The dialog cannot be
+        /// shown from here because the first selection happens while the view model is constructed,
+        /// before the main window and its XamlRoot exist, so the notice waits for a flush instead.
+        /// </summary>
+        private void QueueModEnablerNotice(Game game)
+        {
+            if (game?.RequiresModEnabler != true) return;
+            if (_modEnablerNoticesShown.Contains(game.Name)) return;
+
+            _pendingModEnablerNoticeGame = game;
+            TryFlushPendingModEnablerNotice();
+        }
+
+        /// <summary>
+        /// Shows the parked mod enabler notice once the UI can host a dialog. Safe to call
+        /// repeatedly and a no-op when nothing is pending, so it is called on selection, when the
+        /// page finishes loading, and from the status timer to retry a notice that was blocked by
+        /// another dialog.
+        /// </summary>
+        public void TryFlushPendingModEnablerNotice()
+        {
+            if (_pendingModEnablerNoticeGame == null || _isModEnablerNoticeVisible) return;
+
+            var dispatcherQueue = App.MainWindow?.DispatcherQueue;
+            if (dispatcherQueue == null) return;
+
+            // Low priority so the selection change or page load finishes rendering first.
+            dispatcherQueue.TryEnqueue(
+                DispatcherQueuePriority.Low,
+                async () => await ShowPendingModEnablerNoticeAsync());
+        }
+
+        private async Task ShowPendingModEnablerNoticeAsync()
+        {
+            var game = _pendingModEnablerNoticeGame;
+            if (game == null || _isModEnablerNoticeVisible) return;
+
+            // The user can move on between the notice being parked and this callback running.
+            if (!ReferenceEquals(SelectedGame, game))
+            {
+                _pendingModEnablerNoticeGame = null;
+                return;
+            }
+
+            // Leave the notice pending: the window exists but the page has not loaded yet.
+            var xamlRoot = App.MainWindow?.Content?.XamlRoot;
+            if (xamlRoot == null) return;
+
+            // Deferred so the file check stays off the selection change path.
+            if (!game.IsModEnablerMissing)
+            {
+                _pendingModEnablerNoticeGame = null;
+                return;
+            }
+
+            _isModEnablerNoticeVisible = true;
+            try
+            {
+                await Views.ModEnablerNoticeDialog.ShowAsync(game, xamlRoot);
+                // Cleared only after a successful show, so the notice is never lost.
+                _modEnablerNoticesShown.Add(game.Name);
+                _pendingModEnablerNoticeGame = null;
+            }
+            catch (Exception ex)
+            {
+                // Most likely another dialog owns the window. Stay pending and retry on the next tick.
+                Debug.WriteLine($"Deferring mod enabler notice for {game.Name}: {ex.Message}");
+            }
+            finally
+            {
+                _isModEnablerNoticeVisible = false;
             }
         }
 
@@ -634,25 +870,26 @@ namespace UltraPlusModManager.ViewModels
             // Setup status update timer
             _statusTimer = new DispatcherTimer();
             _statusTimer.Interval = TimeSpan.FromSeconds(2);
-            _statusTimer.Tick += (s, e) => UpdateGameStatuses();
+            _statusTimer.Tick += (s, e) =>
+            {
+                UpdateGameStatuses();
+                TryFlushPendingModEnablerNotice();
+            };
             _statusTimer.Start();
             
 
             
             // Load saved preferences
             var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
-            if (string.IsNullOrWhiteSpace(preferences.LastSelectedGameKey)
-                && !string.IsNullOrWhiteSpace(preferences.DefaultGameKey))
+            if (UserPreferencesMigration.Apply(preferences))
             {
-                preferences.LastSelectedGameKey = preferences.DefaultGameKey;
-                preferences.DefaultGameKey = null;
                 try
                 {
                     _dataService.SaveData("preferences.json", preferences);
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"Unable to migrate last selected game preference: {ex.Message}");
+                    Debug.WriteLine($"Unable to save migrated user preferences: {ex.Message}");
                 }
             }
             _showDefaults = preferences.ShowDefaults;
@@ -660,13 +897,14 @@ namespace UltraPlusModManager.ViewModels
             _showCategories = preferences.ShowCategories;
             _isAddonsCollapsed = !preferences.AddonsExpanded;
             _hideDescriptions = preferences.HideDescriptions;
+            _useFriendlySettingNames = preferences.UseFriendlySettingNames;
             _stickyConfigHeaderEnabled = preferences.StickyConfigHeaderEnabled;
             _isGameSidebarVisible = preferences.GameSidebarVisible;
             _configViewMode = preferences.ConfigViewMode switch
             {
                 "Comfortable" => "Full",
                 "Auto" or "Full" or "Compact" => preferences.ConfigViewMode,
-                _ => "Compact"
+                _ => "Full"
             };
             AppFontSize = preferences.FontSize > 0 ? preferences.FontSize : 14;
             
@@ -754,6 +992,12 @@ namespace UltraPlusModManager.ViewModels
                 {
                     try { await CheckDescriptionOverridesUpdateSilently(); }
                     catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Description overrides update check error: {ex.Message}"); }
+                });
+
+                await Task.Run(async () =>
+                {
+                    try { await CheckNameOverridesUpdateSilently(); }
+                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Name overrides update check error: {ex.Message}"); }
                 });
                 
                 // Check for UI categories update (Requirements 1.2, 1.3)
@@ -965,51 +1209,7 @@ namespace UltraPlusModManager.ViewModels
                         NotDetectedGames.Add(gameName);
                 }
                 
-                // Try to restore previous selection first
-                bool selectionRestored = false;
-                if (!string.IsNullOrEmpty(previouslySelectedGameName))
-                {
-                    var previousGame = _allGames.FirstOrDefault(g => g.Name.Equals(previouslySelectedGameName, StringComparison.OrdinalIgnoreCase));
-                    if (previousGame != null)
-                    {
-                        SelectedGame = previousGame;
-                        selectionRestored = true;
-                    }
-                }
-                
-                // Fall back to the last game selected in the previous app session.
-                if (!selectionRestored)
-                {
-                    try
-                    {
-                        var preferences = _dataService.LoadData<Models.UserPreferences>("preferences.json");
-                        Game lastSelectedGame = null;
-                        if (!string.IsNullOrEmpty(preferences.LastSelectedGameKey))
-                        {
-                            lastSelectedGame = _allGames.FirstOrDefault(g =>
-                                g.Name.Equals(preferences.LastSelectedGameKey, StringComparison.OrdinalIgnoreCase)
-                                || g.DisplayName.Equals(preferences.LastSelectedGameKey, StringComparison.OrdinalIgnoreCase));
-                            if (lastSelectedGame != null)
-                            {
-                                SelectedGame = lastSelectedGame;
-                            }
-                        }
-
-                        if (lastSelectedGame == null && _allGames.Any())
-                        {
-                            SelectedGame = _allGames.FirstOrDefault(g => g.HasUltraPlus) ?? _allGames.First();
-                        }
-                    }
-                    catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"Error restoring last selected game: {ex.Message}");
-                    // Fallback to first game if available
-                    if (_allGames.Any())
-                    {
-                        SelectedGame = _allGames.First();
-                    }
-                }
-                } // End of if (!selectionRestored)
+                RestoreGameSelection(previouslySelectedGameName);
                 
                 // Sync missing thumbnails after games are loaded (non-blocking background operation)
                 // Note: Initial thumbnail sync is handled by AppInitializer during startup
@@ -1034,6 +1234,53 @@ namespace UltraPlusModManager.ViewModels
             }
         }
 
+        /// <summary>
+        /// Reselects the game that was open before the refresh, falling back to the game from the
+        /// previous app session and then to the first game in the list.
+        /// </summary>
+        private void RestoreGameSelection(string previouslySelectedGameName)
+        {
+            if (!string.IsNullOrEmpty(previouslySelectedGameName))
+            {
+                var previousGame = _allGames.FirstOrDefault(g =>
+                    g.Name.Equals(previouslySelectedGameName, StringComparison.OrdinalIgnoreCase));
+                if (previousGame != null)
+                {
+                    SelectedGame = previousGame;
+                    return;
+                }
+            }
+
+            try
+            {
+                var preferences = _dataService.LoadData<Models.UserPreferences>("preferences.json");
+                Game lastSelectedGame = null;
+                if (!string.IsNullOrEmpty(preferences.LastSelectedGameKey))
+                {
+                    lastSelectedGame = _allGames.FirstOrDefault(g =>
+                        g.Name.Equals(preferences.LastSelectedGameKey, StringComparison.OrdinalIgnoreCase)
+                        || g.DisplayName.Equals(preferences.LastSelectedGameKey, StringComparison.OrdinalIgnoreCase));
+                    if (lastSelectedGame != null)
+                    {
+                        SelectedGame = lastSelectedGame;
+                    }
+                }
+
+                if (lastSelectedGame == null && _allGames.Any())
+                {
+                    SelectedGame = _allGames.FirstOrDefault(g => g.HasUltraPlus) ?? _allGames.First();
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Error restoring last selected game: {ex.Message}");
+                if (_allGames.Any())
+                {
+                    SelectedGame = _allGames.First();
+                }
+            }
+        }
+
         private async void InstallMod()
         {
             if (SelectedGame == null) return;
@@ -1049,7 +1296,7 @@ namespace UltraPlusModManager.ViewModels
                     if (success)
                     {
                         // Re-detect UltraPlus components
-                        var (hasPak, hasUE4SS, _) = _gameDetectionService.CheckUltraPlusComponents(SelectedGame.Path, SelectedGame.Config, SelectedGame.Platform, SelectedGame.Name);
+                        var (hasPak, hasUE4SS, _) = _gameDetectionService.CheckUltraPlusComponents(SelectedGame, SelectedGame.Name);
                         SelectedGame.UpdateUltraPlusStatus(hasPak, hasUE4SS);
                         
                         OnPropertyChanged(nameof(SelectedGame));
@@ -1090,7 +1337,7 @@ namespace UltraPlusModManager.ViewModels
                 if (success)
                 {
                     // Re-detect UltraPlus components
-                    var (hasPak, hasUE4SS, _) = _gameDetectionService.CheckUltraPlusComponents(SelectedGame.Path, SelectedGame.Config, SelectedGame.Platform, SelectedGame.Name);
+                    var (hasPak, hasUE4SS, _) = _gameDetectionService.CheckUltraPlusComponents(SelectedGame, SelectedGame.Name);
                     SelectedGame.UpdateUltraPlusStatus(hasPak, hasUE4SS);
                     
                     // Refresh UI properties
@@ -1125,7 +1372,7 @@ namespace UltraPlusModManager.ViewModels
                 if (success)
                 {
                     // Re-detect UltraPlus components
-                    var (hasPak, hasUE4SS, _) = _gameDetectionService.CheckUltraPlusComponents(SelectedGame.Path, SelectedGame.Config, SelectedGame.Platform, SelectedGame.Name);
+                    var (hasPak, hasUE4SS, _) = _gameDetectionService.CheckUltraPlusComponents(SelectedGame, SelectedGame.Name);
                     SelectedGame.UpdateUltraPlusStatus(hasPak, hasUE4SS);
                     
                     OnPropertyChanged(nameof(SelectedGame));
@@ -1228,7 +1475,7 @@ namespace UltraPlusModManager.ViewModels
                         }
                         else
                         {
-                            settings = settings.OrderBy(s => s.Key).ToList();
+                            settings = settings.OrderBy(s => s.DisplayName).ToList();
                         }
 
                         var enableKeybindsValue = settings
@@ -1237,6 +1484,7 @@ namespace UltraPlusModManager.ViewModels
                         foreach (var setting in settings)
                         {
                             setting.PropertyChanged += Setting_PropertyChanged;
+                            setting.UseFriendlyName = _useFriendlySettingNames;
                             setting.ShowDefaults = _showDefaults;
                             setting.ShowPerformanceCost = _showPerformanceCost;
                             setting.ShowKeybindIndicator = KeybindIndicatorPolicy.ShouldShow(
@@ -1280,6 +1528,7 @@ namespace UltraPlusModManager.ViewModels
             var query = ConfigSearchText.Trim();
             var hasQuery = query.Length > 0;
             bool Matches(ConfigSetting setting) => !hasQuery
+                || ContainsSearchText(setting.DisplayName, query)
                 || ContainsSearchText(setting.Key, query)
                 || ContainsSearchText(setting.Description, query)
                 || ContainsSearchText(setting.Category, query)
@@ -2251,28 +2500,52 @@ namespace UltraPlusModManager.ViewModels
             
             try
             {
-                var picker = new Windows.Storage.Pickers.FolderPicker();
+                var picker = new Windows.Storage.Pickers.FileOpenPicker();
                 picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder;
-                picker.FileTypeFilter.Add("*");
+                picker.FileTypeFilter.Add(".exe");
                 
                 var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
                 WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
 
-                var folder = await picker.PickSingleFolderAsync();
-                if (folder == null) return;
-                
+                var file = await picker.PickSingleFileAsync().AsTask();
+                if (file == null) return;
+
+                var executablePath = file.Path;
+                var platform = DetectManualGamePlatform(executablePath);
+                var gameDirectory = InferManualGameRoot(executablePath, game.Config, platform);
+                if (string.IsNullOrEmpty(gameDirectory) || !Directory.Exists(gameDirectory))
+                {
+                    await ShowManualGameError(
+                        "Invalid Game Executable",
+                        "Could not determine the game installation root from the selected executable.");
+                    return;
+                }
+
+                var resolvedExecutablePath = ValidateManualExecutable(gameDirectory, game.Config, platform, executablePath);
+                if (resolvedExecutablePath == null)
+                {
+                    await ShowManualGameError(
+                        "Invalid Game Executable",
+                        "The selected file is not a valid executable for this supported game.");
+                    return;
+                }
+
                 var manualGames = _dataService.LoadData<Dictionary<string, string>>("manual_games.json");
-                manualGames[game.Name] = folder.Path;
+                manualGames[game.Name] = gameDirectory;
                 _dataService.SaveData("manual_games.json", manualGames);
+
+                var manualExecutables = _dataService.LoadData<Dictionary<string, string>>("manual_game_executables.json");
+                manualExecutables[game.Name] = resolvedExecutablePath;
+                _dataService.SaveData("manual_game_executables.json", manualExecutables);
                 
                 // Update the game object's path immediately
-                game.Path = folder.Path;
-                game.Platform = "Manual";
-                game.CachedExecutablePath = null;
+                game.Path = gameDirectory;
+                game.Platform = platform;
+                game.CachedExecutablePath = resolvedExecutablePath;
                 game.CachedUE4SSPath = null;
                 
                 // Re-check UltraPlus components with new path
-                var (hasPak, hasUE4SS, winFolder) = _gameDetectionService.CheckUltraPlusComponents(folder.Path, game.Config, game.Platform, game.Name);
+                var (hasPak, hasUE4SS, winFolder) = _gameDetectionService.CheckUltraPlusComponents(game, game.Name);
                 game.UpdateUltraPlusStatus(hasPak, hasUE4SS);
                 if (winFolder != null)
                     game.CachedUE4SSPath = Path.Combine(winFolder, "ue4ss");
@@ -2302,6 +2575,11 @@ namespace UltraPlusModManager.ViewModels
                 if (manualGames.Remove(game.Name))
                 {
                     _dataService.SaveData("manual_games.json", manualGames);
+
+                    var manualExecutables = _dataService.LoadData<Dictionary<string, string>>("manual_game_executables.json");
+                    if (manualExecutables.Remove(game.Name))
+                        _dataService.SaveData("manual_game_executables.json", manualExecutables);
+
                     RefreshGames();
                 }
             }
@@ -2317,36 +2595,37 @@ namespace UltraPlusModManager.ViewModels
             
             try
             {
-                var picker = new Windows.Storage.Pickers.FolderPicker();
-                picker.FileTypeFilter.Add("*");
+                var picker = new Windows.Storage.Pickers.FileOpenPicker();
+                picker.FileTypeFilter.Add(".exe");
                 picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder;
                 
                 var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
                 WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
 
-                var folder = await picker.PickSingleFolderAsync().AsTask();
-                if (folder == null) return;
-                
-                var gameDir = folder.Path;
+                var file = await picker.PickSingleFileAsync().AsTask();
+                if (file == null) return;
                 
                 // Find the game config by the clicked game name
                 var matchedGame = GameDatabase.SupportedGames.FirstOrDefault(g => g.Value.game_name == gameName);
                     
                 if (matchedGame.Key != null)
                 {
-                    var platform = "Manual";
-                    
-                    // Detect if this is a GamePass game
-                    if (gameDir.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) ||
-                        gameDir.Contains("XboxGames", StringComparison.OrdinalIgnoreCase) ||
-                        File.Exists(Path.Combine(gameDir, "Content", "GameLaunchHelper.exe")))
+                    var selectedExecutablePath = file.Path;
+                    var platform = DetectManualGamePlatform(selectedExecutablePath);
+                    var gameDir = InferManualGameRoot(selectedExecutablePath, matchedGame.Value, platform);
+                    var exePath = ValidateManualExecutable(
+                        gameDir,
+                        matchedGame.Value,
+                        platform,
+                        selectedExecutablePath);
+
+                    if (string.IsNullOrEmpty(gameDir) || exePath == null)
                     {
-                        platform = "GamePass";
+                        await ShowManualGameError(
+                            "Invalid Game Executable",
+                            $"The selected file is not a valid executable for '{gameName}'.");
+                        return;
                     }
-                    
-                    // Find executable using GamePathService
-                    var tempGame = new Game { Path = gameDir, Config = matchedGame.Value, Platform = platform };
-                    var exePath = GamePathService.GetExecutablePath(tempGame);
                         
                     System.Diagnostics.Debug.WriteLine($"Selected game root: {gameDir}");
                     System.Diagnostics.Debug.WriteLine($"Found exe: {exePath}");
@@ -2389,6 +2668,10 @@ namespace UltraPlusModManager.ViewModels
                         var manualGames = dataService.LoadData<Dictionary<string, string>>("manual_games.json");
                         manualGames[matchedGame.Key] = gameDir;
                         dataService.SaveData("manual_games.json", manualGames);
+
+                        var manualExecutables = dataService.LoadData<Dictionary<string, string>>("manual_game_executables.json");
+                        manualExecutables[matchedGame.Key] = exePath;
+                        dataService.SaveData("manual_game_executables.json", manualExecutables);
                             
                         // Refresh games to load the manual game with proper config
                         RefreshGames();
@@ -2448,35 +2731,44 @@ namespace UltraPlusModManager.ViewModels
                 if (file == null) return;
                 
                 var exePath = file.Path;
-                var gameDir = System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(exePath)));
-                var gameName = System.IO.Path.GetFileName(gameDir);
-                var platform = "Manual";
-                
-                // Detect if this is a GamePass game
-                if (exePath.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) ||
-                    exePath.Contains("XboxGames", StringComparison.OrdinalIgnoreCase) ||
-                    File.Exists(Path.Combine(Path.GetDirectoryName(exePath), "GameLaunchHelper.exe")))
+                var platform = DetectManualGamePlatform(exePath);
+
+                // The executable name is a stronger identity signal than a fixed number of
+                // parent directories (UE store layouts vary between Win64, WinGDK, and WinGRTS).
+                var selectedExecutableName = Path.GetFileNameWithoutExtension(exePath);
+                var matchedGame = _gameDetectionService.FindMatchingGameByName(selectedExecutableName);
+                if (matchedGame == null)
                 {
-                    platform = "GamePass";
-                }
-                    
-                if (string.IsNullOrEmpty(gameDir) || string.IsNullOrEmpty(gameName))
-                {
-                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                    var currentDirectory = Path.GetDirectoryName(exePath);
+                    for (var depth = 0; depth < 6 && matchedGame == null && !string.IsNullOrEmpty(currentDirectory); depth++)
                     {
-                        Title = "Invalid Game Path",
-                        Content = "Could not determine the game directory from the selected executable. Please ensure you select the main game executable.",
-                        CloseButtonText = "OK",
-                        XamlRoot = App.MainWindow.Content.XamlRoot
-                    };
-                    await dialog.ShowAsync();
-                    return;
+                        matchedGame = _gameDetectionService.FindMatchingGameByName(Path.GetFileName(currentDirectory));
+                        currentDirectory = Path.GetDirectoryName(currentDirectory);
+                    }
                 }
-                    
-                // Try to match with supported games
-                var matchedGame = _gameDetectionService.FindMatchingGameByName(gameName);
+
                 if (matchedGame != null)
                 {
+                    var gameDir = InferManualGameRoot(exePath, matchedGame.Value.Value, platform);
+                    var resolvedExecutablePath = ValidateManualExecutable(
+                        gameDir,
+                        matchedGame.Value.Value,
+                        platform,
+                        exePath);
+
+                    if (string.IsNullOrEmpty(gameDir) || !Directory.Exists(gameDir) || resolvedExecutablePath == null)
+                    {
+                        var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                        {
+                            Title = "Invalid Game Path",
+                            Content = "Could not determine the game installation root from the selected executable.",
+                            CloseButtonText = "OK",
+                            XamlRoot = App.MainWindow.Content.XamlRoot
+                        };
+                        await dialog.ShowAsync();
+                        return;
+                    }
+
                     // Check if game already exists
                     if (_allGames.Any(g => g.Path.Equals(gameDir, StringComparison.OrdinalIgnoreCase)))
                     {
@@ -2494,14 +2786,16 @@ namespace UltraPlusModManager.ViewModels
                     var game = new Game
                     {
                         Name = matchedGame.Value.Key,
-                        DisplayName = !string.IsNullOrEmpty(matchedGame.Value.Value.full_name) ? matchedGame.Value.Value.full_name : (matchedGame.Value.Value.game_name ?? gameName),
+                        DisplayName = !string.IsNullOrEmpty(matchedGame.Value.Value.full_name)
+                            ? matchedGame.Value.Value.full_name
+                            : (matchedGame.Value.Value.game_name ?? selectedExecutableName),
                         Path = gameDir,
                         Platform = platform,
                         IsInstalled = true,
                         HasUltraPlus = false,
                         Config = matchedGame.Value.Value,
                         ThumbnailPath = $"ms-appx:///Assets/Thumbnails/{matchedGame.Value.Key}.jpg",
-                        CachedExecutablePath = exePath
+                        CachedExecutablePath = resolvedExecutablePath
                     };
                         
                     // Save manual game to persistence
@@ -2509,6 +2803,10 @@ namespace UltraPlusModManager.ViewModels
                     var manualGames = dataService.LoadData<Dictionary<string, string>>("manual_games.json");
                     manualGames[matchedGame.Value.Key] = gameDir;
                     dataService.SaveData("manual_games.json", manualGames);
+
+                    var manualExecutables = dataService.LoadData<Dictionary<string, string>>("manual_game_executables.json");
+                    manualExecutables[matchedGame.Value.Key] = resolvedExecutablePath;
+                    dataService.SaveData("manual_game_executables.json", manualExecutables);
                         
                     _allGames.Add(game);
                     FilterGames();
@@ -2528,7 +2826,7 @@ namespace UltraPlusModManager.ViewModels
                     var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                     {
                         Title = "Game Not Supported",
-                        Content = $"The selected game '{gameName}' is not in the supported games list. Please check that you selected the correct executable for a supported game.",
+                        Content = $"The selected executable '{selectedExecutableName}' is not in the supported games list. Please check that you selected the main executable for a supported game.",
                         CloseButtonText = "OK",
                         XamlRoot = App.MainWindow.Content.XamlRoot
                     };
@@ -2557,6 +2855,89 @@ namespace UltraPlusModManager.ViewModels
                 };
                 await dialog.ShowAsync();
             }
+        }
+
+        private static string DetectManualGamePlatform(string executablePath)
+        {
+            if (string.IsNullOrWhiteSpace(executablePath)) return "Manual";
+
+            var executableDirectory = Path.GetDirectoryName(executablePath);
+            if (executablePath.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) ||
+                executablePath.Contains("XboxGames", StringComparison.OrdinalIgnoreCase) ||
+                executablePath.Contains("Xbox Games", StringComparison.OrdinalIgnoreCase) ||
+                File.Exists(Path.Combine(executableDirectory ?? string.Empty, "MicrosoftGame.config")) ||
+                File.Exists(Path.Combine(executableDirectory ?? string.Empty, "GameLaunchHelper.exe")))
+            {
+                return "GamePass";
+            }
+
+            if (executablePath.Contains(@"steamapps\common", StringComparison.OrdinalIgnoreCase)) return "Steam";
+            if (executablePath.Contains("Epic Games", StringComparison.OrdinalIgnoreCase)) return "Epic";
+            if (executablePath.Contains("GOG Galaxy", StringComparison.OrdinalIgnoreCase)) return "GOG";
+            if (executablePath.Contains("EA Games", StringComparison.OrdinalIgnoreCase)) return "EA";
+            if (executablePath.Contains("Ubisoft", StringComparison.OrdinalIgnoreCase)) return "Ubisoft";
+            return "Manual";
+        }
+
+        private static string InferManualGameRoot(string executablePath, GameConfig config, string platform)
+        {
+            return GameExecutableResolver.InferInstallRootFromExecutable(new GameExecutableSearchOptions
+            {
+                ExplicitExecutablePath = executablePath,
+                Platform = platform,
+                ConfiguredExecutablePath = config?.exe_path,
+                GamePassExecutablePath = config?.gamepass_exe_path,
+                UnrealProjectPath = config?.ue_game_path
+            });
+        }
+
+        private static string ValidateManualExecutable(
+            string gameDirectory,
+            GameConfig config,
+            string platform,
+            string executablePath)
+        {
+            if (string.IsNullOrWhiteSpace(gameDirectory) || !Directory.Exists(gameDirectory) ||
+                string.IsNullOrWhiteSpace(executablePath) || !File.Exists(executablePath))
+            {
+                return null;
+            }
+
+            if (config?.install_root_only != true &&
+                string.IsNullOrEmpty(GameExecutableResolver.FindUnrealProjectPath(executablePath)))
+            {
+                return null;
+            }
+
+            var resolvedExecutablePath = GameExecutableResolver.Resolve(new GameExecutableSearchOptions
+            {
+                InstallRootPath = gameDirectory,
+                ExplicitExecutablePath = executablePath,
+                Platform = platform,
+                ConfiguredExecutablePath = config?.exe_path,
+                GamePassExecutablePath = config?.gamepass_exe_path,
+                UnrealProjectPath = config?.ue_game_path,
+                PreferredExecutableName = config?.executable_name
+            });
+
+            return string.Equals(
+                Path.GetFullPath(resolvedExecutablePath ?? string.Empty),
+                Path.GetFullPath(executablePath),
+                StringComparison.OrdinalIgnoreCase)
+                ? resolvedExecutablePath
+                : null;
+        }
+
+        private static async Task ShowManualGameError(string title, string message)
+        {
+            var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog
+            {
+                Title = title,
+                Content = message,
+                CloseButtonText = "OK",
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+            await dialog.ShowAsync();
         }
         
         private async Task DownloadAddon(GameAddon addon)
@@ -2990,6 +3371,46 @@ namespace UltraPlusModManager.ViewModels
                 }
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Description overrides update check error: {ex.Message}"); }
+        }
+
+        /// <summary>
+        /// Checks for updated friendly setting names and applies them without restarting the app.
+        /// </summary>
+        private async Task CheckNameOverridesUpdateSilently()
+        {
+            try
+            {
+                var hasUpdate = await _updateService.CheckForNameOverridesUpdate();
+                if (!hasUpdate) return;
+
+                System.Diagnostics.Debug.WriteLine("Name overrides update available, downloading automatically...");
+                var success = await _updateService.UpdateNameOverrides();
+                if (!success) return;
+
+                _configService.ReloadSettingNameOverrides();
+                App.MainWindow?.DispatcherQueue?.TryEnqueue(() =>
+                {
+                    _configService.ApplySettingNameOverrides(ConfigSettings);
+
+                    if (!_showCategories)
+                    {
+                        var sortedSettings = StandardSettings
+                            .OrderBy(setting => setting.DisplayName, StringComparer.OrdinalIgnoreCase)
+                            .ToList();
+                        StandardSettings.Clear();
+                        foreach (var setting in sortedSettings)
+                            StandardSettings.Add(setting);
+                    }
+
+                    RebuildConfigCategoryGroups();
+                });
+
+                System.Diagnostics.Debug.WriteLine("Name overrides updated and reloaded successfully.");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Name overrides update check error: {ex.Message}");
+            }
         }
 
         /// <summary>

@@ -12,6 +12,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -29,6 +30,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -53,6 +55,41 @@
       "gamepass_install_folder": "Avowed",
       "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
+    "BeastOfReincarnation": {
+      "game_name": "BeastOfReincarnation",
+      "full_name": "Beast of Reincarnation",
+      "ue_game_path": "BeastOfReincarnation",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/beastofreincarnation",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "bitfix/sig.lua",
+      "note": "Requires mod enabler: [Download from Nexus](https://www.nexusmods.com/beastofreincarnation/mods/14)",
+      "addons": [
+        {
+          "Name": "MoreShadows",
+          "FileName": "MoreShadows",
+          "Description": ""
+        },
+        {
+          "Name": "StopChangingEverything",
+          "FileName": "StopChangingEverything",
+          "Description": ""
+        },
+        {
+          "Name": "StopChangingGraphics",
+          "FileName": "StopChangingGraphics",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "exe_path": "BeastOfReincarnation/Binaries/Win64/BeastOfReincarnation-Win64-Shipping.exe",
+      "install_folder": "BeastOfReincarnation",
+      "dlss_dll_path": "Engine/Plugins/Marketplace/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
     "Bellwright": {
       "game_name": "Bellwright",
       "full_name": "Bellwright",
@@ -64,6 +101,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -82,6 +120,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -100,6 +139,7 @@
       "no_ue4ss": true,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -118,6 +158,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -136,11 +177,13 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
       "exe_path": "CodeVein/Binaries/Win64/CodeVein-Win64-Shipping.exe",
-      "install_folder": "CODE VEIN"
+      "install_folder": "CodeVein2",
+      "dlss_dll_path": "Engine/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "CodeVein2": {
       "game_name": "CodeVein2",
@@ -153,6 +196,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "Keybinds not working, must use AutoApplyConfig with UPM or set before launch",
       "addons": [
         {
@@ -217,6 +261,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -235,6 +280,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -253,6 +299,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -271,6 +318,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -292,6 +340,7 @@
         "Cyberpunk2077 Ultra Plus",
         "Cyberpunk2077 UltraPlus"
       ],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -315,6 +364,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -333,6 +383,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -351,6 +402,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -369,6 +421,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -387,6 +440,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -407,6 +461,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "Must remove the tm from the game folder name and launch with UPM",
       "addons": [],
       "launch_options": "",
@@ -425,6 +480,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -486,11 +542,13 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
       "exe_path": "SwGame/Binaries/Win64/SwGame-Win64-Shipping.exe",
-      "install_folder": "Jedi Fallen Order"
+      "install_folder": "Jedi Fallen Order",
+      "dlss_dll_path": "SwGame/Binaries/Win64/nvngx_dlss.dll"
     },
     "Fatekeeper": {
       "game_name": "Fatekeeper",
@@ -503,6 +561,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -521,6 +580,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -539,6 +599,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -557,6 +618,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -575,6 +637,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -604,6 +667,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -622,7 +686,8 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
-      "note": "",
+      "mod_enabler_path": "",
+      "note": "Suggest trying 0.45 reflection roughness with 0.25 roughness fade length combined with ReflectionHitLighting, HighQualityTracing, no SSR, and Nanite RT fix for optimal performance and visual balance. Always use ultra reflections in game. RT presets are for full RT package",
       "addons": [
         {
           "Name": "NaniteRayTracingFix",
@@ -646,6 +711,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -664,6 +730,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -682,6 +749,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -700,11 +768,12 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
       "exe_path": "x64/Windows/P3/Binaries/Win64/ImmortalsOfAveum-Win64-Shipping.exe",
-      "install_folder": "Immortals of Aveum",
+      "install_folder": "P3R",
       "dlss_dll_path": "x64/Windows/P3/Plugins/NVIDIA/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "IncursionRedRiver": {
@@ -718,6 +787,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -736,6 +806,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -760,6 +831,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -778,6 +850,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -802,6 +875,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "Requires disable EAC script to launch the game: [Download from Nexus](https://www.nexusmods.com/lordsofthefallen2023/mods/54)",
       "addons": [
         {
@@ -826,6 +900,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "Not currently working due to patch breaking UE4SS",
       "addons": [],
       "launch_options": "",
@@ -844,6 +919,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -862,6 +938,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -891,6 +968,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -909,6 +987,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "Mod enabler packaged with main mod",
       "addons": [
         {
@@ -933,6 +1012,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -951,6 +1031,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -969,6 +1050,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -987,6 +1069,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1000,9 +1083,10 @@
       "wiki_url": "https://theultraplace.com/games/oblivion",
       "gamepass": false,
       "no_pak": false,
-      "no_ue4ss": false,
+      "no_ue4ss": true,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -1032,6 +1116,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1050,6 +1135,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1068,6 +1154,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": {
@@ -1089,6 +1176,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -1117,6 +1205,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1134,6 +1223,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1152,6 +1242,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1170,6 +1261,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1188,6 +1280,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1206,6 +1299,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1224,6 +1318,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -1248,6 +1343,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1266,6 +1362,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -1295,6 +1392,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -1324,6 +1422,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -1353,6 +1452,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1370,6 +1470,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1387,6 +1488,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -1398,7 +1500,7 @@
       "launch_options": "",
       "exe_path": "Stalker2/Binaries/Win64/Stalker2-Win64-Shipping.exe",
       "install_folder": "S.T.A.L.K.E.R. 2 Heart of Chornobyl",
-      "dlss_dll_path": "Engine/Plugins/Marketplace/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+      "dlss_dll_path": "Stalker2/Plugins/Rendering/NVIDIA/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "StarRupture": {
       "game_name": "StarRupture",
@@ -1411,6 +1513,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1429,6 +1532,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -1453,6 +1557,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1471,6 +1576,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -1495,6 +1601,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1513,6 +1620,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1530,6 +1638,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1548,6 +1657,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -1582,6 +1692,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1600,6 +1711,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1618,6 +1730,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -1642,6 +1755,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1660,6 +1774,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1678,6 +1793,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1696,6 +1812,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1714,6 +1831,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1731,6 +1849,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1749,6 +1868,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "Must launch with dx12 to use Lumen",
       "addons": [],
       "launch_options": {
@@ -1770,6 +1890,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1788,6 +1909,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1806,6 +1928,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
       "launch_options": "",
@@ -1824,6 +1947,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "Hardware Lumen requires manual edits to config in appdata, see Wiki",
       "addons": [
         {
@@ -1860,6 +1984,7 @@
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "Requires mod enabler: [Download from Nexus](https://www.nexusmods.com/blackmythwukong/mods/133) - majority of lighting settings are for non RT - reflection quality, RayReconstruction, RayTracingCullingRadius and RTGI_Bounces are for RT",
       "addons": [
         {
@@ -1882,6 +2007,10 @@
     "Avowed": [
       "Avowed"
     ],
+    "BeastOfReincarnation": [
+      "Beast of Reincarnation",
+      "BeastOfReincarnation"
+    ],
     "Bellwright": [
       "Bellwright"
     ],
@@ -1900,7 +2029,8 @@
     ],
     "CodeVein": [
       "CODE VEIN",
-      "CODEVEIN"
+      "CODEVEIN",
+      "CodeVein2"
     ],
     "CodeVein2": [
       "CODE VEIN 2",
@@ -2021,7 +2151,8 @@
     "IncursionRedRiver": [
       "IncursionRedRiver",
       "PROJECT QUARANTINE",
-      "PROJECTQUARANTINE"
+      "PROJECTQUARANTINE",
+      "ROMEO IS A DEAD MAN"
     ],
     "INDUSTRIA2": [
       "INDUSTRIA 2",
@@ -2185,6 +2316,7 @@
       "Subnautica2"
     ],
     "Survivor": [
+      "Jedi Survivor",
       "Star Wars Jedi Survivor",
       "Star Wars Jedi- Survivor",
       "Star Wars Jedi: Survivor",

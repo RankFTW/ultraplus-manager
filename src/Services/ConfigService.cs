@@ -15,6 +15,7 @@ namespace UltraPlusModManager.Services
     {
         private readonly ConfigCategoryService _categoryService;
         private readonly IDescriptionOverrideService _descriptionOverrideService;
+        private readonly ISettingNameOverrideService _settingNameOverrideService;
         private readonly Dictionary<string, Dictionary<string, string>> _performanceCosts;
         private readonly IPathResolutionService _pathService;
         
@@ -34,18 +35,33 @@ namespace UltraPlusModManager.Services
             return value;
         }
 
-        public ConfigService() : this(new PathResolutionService(), new DescriptionOverrideService())
+        public ConfigService() : this(
+            new PathResolutionService(),
+            new DescriptionOverrideService(),
+            new SettingNameOverrideService())
         {
         }
 
-        public ConfigService(IPathResolutionService pathService) : this(pathService, new DescriptionOverrideService())
+        public ConfigService(IPathResolutionService pathService) : this(
+            pathService,
+            new DescriptionOverrideService(),
+            new SettingNameOverrideService())
         {
         }
 
         public ConfigService(IPathResolutionService pathService, IDescriptionOverrideService descriptionOverrideService)
+            : this(pathService, descriptionOverrideService, new SettingNameOverrideService())
+        {
+        }
+
+        public ConfigService(
+            IPathResolutionService pathService,
+            IDescriptionOverrideService descriptionOverrideService,
+            ISettingNameOverrideService settingNameOverrideService)
         {
             _categoryService = new ConfigCategoryService();
             _descriptionOverrideService = descriptionOverrideService ?? new DescriptionOverrideService();
+            _settingNameOverrideService = settingNameOverrideService ?? new SettingNameOverrideService();
             _performanceCosts = LoadPerformanceCosts();
             _pathService = pathService ?? new PathResolutionService();
         }
@@ -110,6 +126,7 @@ namespace UltraPlusModManager.Services
                 var setting = new ConfigSetting
                 {
                     Key = parserSetting.Key,
+                    FriendlyName = _settingNameOverrideService.GetDisplayName(parserSetting.Key),
                     // Set Type, Min, Max, Step BEFORE Value so numeric normalization works
                     Type = parserSetting.Type,
                     Min = parserSetting.Min,
@@ -720,6 +737,23 @@ namespace UltraPlusModManager.Services
         public void ReloadDescriptionOverrides()
         {
             _descriptionOverrideService.Reload();
+        }
+
+        /// <summary>
+        /// Reloads setting name overrides and applies them to settings already in memory.
+        /// </summary>
+        public void ReloadSettingNameOverrides()
+        {
+            _settingNameOverrideService.Reload();
+        }
+
+        public void ApplySettingNameOverrides(IEnumerable<ConfigSetting> settings)
+        {
+            if (settings == null) return;
+            foreach (var setting in settings)
+            {
+                setting.FriendlyName = _settingNameOverrideService.GetDisplayName(setting.Key);
+            }
         }
 
         /// <summary>

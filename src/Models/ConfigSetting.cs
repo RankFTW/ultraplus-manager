@@ -14,8 +14,35 @@ namespace UltraPlusModManager.Models
         private bool _showKeybindIndicator;
         private bool _isHighlighted;
         private string _performanceCost;
+        private string _friendlyName;
+        private bool _useFriendlyName = true;
         
         public string Key { get; set; }
+        public string FriendlyName
+        {
+            get => _friendlyName;
+            set
+            {
+                if (_friendlyName == value) return;
+                _friendlyName = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(DisplayName));
+            }
+        }
+        public bool UseFriendlyName
+        {
+            get => _useFriendlyName;
+            set
+            {
+                if (_useFriendlyName == value) return;
+                _useFriendlyName = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(DisplayName));
+            }
+        }
+        public string DisplayName => UseFriendlyName && !string.IsNullOrWhiteSpace(FriendlyName)
+            ? FriendlyName
+            : Key;
         public string Value 
         { 
             get => _value; 
@@ -146,6 +173,8 @@ namespace UltraPlusModManager.Models
             return new ConfigSetting
             {
                 Key = Key,
+                FriendlyName = FriendlyName,
+                UseFriendlyName = UseFriendlyName,
                 Options = Options,
                 Description = Description,
                 Keybind = Keybind,

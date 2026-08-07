@@ -18,7 +18,7 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                <TextBlock Text="{Binding Key}" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"/>
                 <TextBlock Text="{Binding Description}" Opacity="0.7" TextWrapping="Wrap"
                            FontSize="{ThemeResource NormalFontSize}"
                            Visibility="{Binding Description, Converter={StaticResource StringToVisibilityConverter}}"/>

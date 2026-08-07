@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**;linux\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**;linux\**;RHI-main\**</DefaultItemExcludes>
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <UseWinUI>true</UseWinUI>
@@ -13,8 +13,8 @@
     <AssemblyName>UltraPlusManager</AssemblyName>
 	<ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\Icon\U_LOGO_3.ico</ApplicationIcon>
-    <AssemblyVersion>1.9.1.0</AssemblyVersion>
-    <FileVersion>1.9.1.0</FileVersion>
+    <AssemblyVersion>1.9.7.0</AssemblyVersion>
+    <FileVersion>1.9.7.0</FileVersion>
 	<EnableMsixTooling>true</EnableMsixTooling>
     <Platforms>x64</Platforms>
   </PropertyGroup>
@@ -67,6 +67,7 @@
     </Content>
     <EmbeddedResource Include="src/Data/UltraPlusSettings_UI.json" />
     <EmbeddedResource Include="src/Data/UltraPlusSettings_description_overrides.json" />
+    <EmbeddedResource Include="src/Data/UltraPlusSettings_name_overrides.json" />
     <EmbeddedResource Include="src/Data/UltraPlusSettings_performance.json" />
     <EmbeddedResource Include="src/Data/UltraPlusSettings_FAQ.json" />
   </ItemGroup>

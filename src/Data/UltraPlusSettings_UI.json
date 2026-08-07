@@ -4,8 +4,10 @@
     "EnableKeybinds",
     "DLSSAutoExposure",
     "DLSSFrameGeneration",
+    "FSRFrameGeneration",
     "DLAAFix",
     "DLAA",
+    "DLSS",
     "DLSSFrameGen",
     "DLSSPreset",
     "Denoiser",
@@ -16,7 +18,8 @@
     "HDR",
     "DynamicFPS",
     "ScreenPercentage",
-    "Upscaler"
+    "Upscaler",
+    "UltrawideFix"
   ],
   "U+ Custom": [
     "FGCutscenes",
@@ -59,13 +62,15 @@
     "EnableLumen",
     "DisableCutsceneFG",
     "CustomLocalExposure",
-    "AddMoreAssetsToRT"
+    "AddMoreAssetsToRT",
+    "MoreShadows"
   ],
   "Lighting": [
     "DynamicLighting",
     "HardwareLumen",
     "HighQualityTracing",
     "LightingAO",
+    "LightingCompatibility",
     "LightingDownsampleFactorOverride",
     "LightingMode",
     "LightingPreset",
@@ -110,7 +115,9 @@
     "TranslucentReflections",
     "ReflectionMaxRoughness",
     "ReflectionHitLighting",
-    "ReflectionRoughnessFadeLength"
+    "ReflectionRoughnessFadeLength",
+    "ReflectionRadianceCache",
+    "WaterReflections"
   ],
   "Postprocessing": [
     "Bloom",
@@ -171,7 +178,12 @@
     "LODDistanceScale",
     "ViewDistanceScale",
     "ExtendedViewDistance",
-    "ExtendedDrawDistance"
+    "ExtendedDrawDistance",
+    "OcclusionCulling",
+    "FixDisocclusionArtifacts",
+    "WorldPartitionLoadingRange",
+    "WorldPartitionLoadingRangeScale",
+    "WorldPartitionDetailLoadingRangeScale"
   ],
   "Atmospherics": [
     "FixFoliageAgainstSky",
@@ -181,12 +193,14 @@
     "Fog",
     "FogDOF",
     "FogLightShafts",
+    "FogIntensity",
     "VolumetricFog",
     "FogQuality",
     "FogScattering",
     "VolumetricFogDistance",
     "ExtendedCloudQuality",
-    "RemoveDistantFog"
+    "RemoveDistantFog",
+    "FogStartDistance"
   ],
   "Scalability": [
     "ScalabilityAntiAliasingQuality",

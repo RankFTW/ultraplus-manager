@@ -56,21 +56,15 @@ namespace UltraPlusModManager.Services
         {
             try
             {
-                if (string.IsNullOrEmpty(game.CachedUE4SSPath)) return false;
-                
-                var logPath = Path.Combine(game.CachedUE4SSPath, "ue4ss.log");
-                if (!File.Exists(logPath)) return false;
-                
-                var fileInfo = new FileInfo(logPath);
-                
+                var logPath = GamePathService.FindUE4SSLogPath(game);
+                if (logPath == null) return false;
+
                 // Check if log was modified after process started
+                var fileInfo = new FileInfo(logPath);
                 if (processStartTime.HasValue && fileInfo.LastWriteTime < processStartTime.Value)
                     return false;
-                
-                using var stream = new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                using var reader = new StreamReader(stream);
-                var logContent = reader.ReadToEnd();
-                return logContent.Contains("[UltraExtensions]");
+
+                return GamePathService.ReadSharedLogText(logPath).Contains("[UltraExtensions]");
             }
             catch
             {

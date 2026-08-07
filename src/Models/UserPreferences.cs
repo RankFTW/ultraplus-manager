@@ -15,7 +15,9 @@ namespace UltraPlusModManager.Models
         public bool AddonsExpanded { get; set; } = true; // Expand add-ons section by default when add-ons are available
         public bool ShowCategories { get; set; } = true; // Show category headers
         public bool HideDescriptions { get; set; } = false; // Hide descriptions, show on mouseover
-        public string ConfigViewMode { get; set; } = "Compact"; // Auto, Full, Compact
+        public bool UseFriendlySettingNames { get; set; } = true;
+        public string ConfigViewMode { get; set; } = "Full"; // Auto, Full, Compact
+        public int ConfigViewModeMigrationVersion { get; set; }
         public bool StickyConfigHeaderEnabled { get; set; } = true;
         public bool GameSidebarVisible { get; set; } = true;
         public double FontSize { get; set; } = 14; // Base font size

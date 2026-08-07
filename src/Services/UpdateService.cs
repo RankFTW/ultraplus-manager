@@ -19,6 +19,7 @@ namespace UltraPlusModManager.Services
         private readonly string _gamesTableUrl = "https://d25cpafae92g0h.cloudfront.net/GAMES_TABLE.html";
         private readonly string _versionUrl = "https://d25cpafae92g0h.cloudfront.net/version.json";
         private readonly string _descriptionOverridesUrl = "https://d25cpafae92g0h.cloudfront.net/description_overrides.json";
+        private readonly string _nameOverridesUrl = "https://d25cpafae92g0h.cloudfront.net/name_overrides.json";
         private readonly string _uiCategoriesUrl = "https://d25cpafae92g0h.cloudfront.net/ui_categories.json";
         private readonly string _faqUrl = "https://d25cpafae92g0h.cloudfront.net/faq.json";
         private readonly string _modsManifestFile = "mods_manifest.json";
@@ -125,6 +126,38 @@ namespace UltraPlusModManager.Services
         }
 
         /// <summary>
+        /// Checks whether a newer name_overrides.json is available on CloudFront.
+        /// </summary>
+        public async Task<bool> CheckForNameOverridesUpdate(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(RequestTimeout);
+
+                var url = $"{_nameOverridesUrl}?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+                var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token);
+                if (!response.IsSuccessStatusCode) return false;
+
+                var lastModified = response.Content.Headers.LastModified?.DateTime;
+                if (!lastModified.HasValue) return false;
+
+                var localPath = GetLocalNameOverridesPath();
+                if (!File.Exists(localPath)) return true;
+
+                return lastModified.Value > File.GetLastWriteTimeUtc(localPath);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
         /// Checks if a newer version of ui_categories.json is available on CloudFront.
         /// Uses GET request to check Last-Modified header and compares with local file timestamp.
         /// </summary>
@@ -205,6 +238,39 @@ namespace UltraPlusModManager.Services
                 JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, string>>(content, options);
                 
                 var path = GetLocalDescriptionOverridesPath();
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                await File.WriteAllTextAsync(path, content, timeoutCts.Token);
+                return true;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Downloads and validates the latest name_overrides.json from CloudFront.
+        /// </summary>
+        public async Task<bool> UpdateNameOverrides(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(RequestTimeout);
+
+                var url = $"{_nameOverridesUrl}?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+                var content = await _httpClient.GetStringAsync(url, timeoutCts.Token);
+
+                var options = new JsonSerializerOptions { AllowTrailingCommas = true };
+                var overrides = JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, string>>(content, options);
+                if (overrides == null)
+                    return false;
+
+                var path = GetLocalNameOverridesPath();
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 await File.WriteAllTextAsync(path, content, timeoutCts.Token);
                 return true;
@@ -487,6 +553,14 @@ namespace UltraPlusModManager.Services
         private string GetLocalDescriptionOverridesPath()
         {
             return Path.Combine(PathService.GetDataPath(), "description_overrides.json");
+        }
+
+        /// <summary>
+        /// Gets the local file path for the cached name_overrides.json file.
+        /// </summary>
+        private string GetLocalNameOverridesPath()
+        {
+            return Path.Combine(PathService.GetDataPath(), "name_overrides.json");
         }
 
         /// <summary>

@@ -33,7 +33,7 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="150"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding Key}" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
                             <ComboBox Grid.Column="1" 
                                       ItemsSource="{Binding Options}" 
                                       SelectedItem="{Binding Value, Mode=TwoWay}"

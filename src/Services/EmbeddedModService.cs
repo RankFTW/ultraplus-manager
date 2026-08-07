@@ -11,6 +11,20 @@ namespace UltraPlusModManager.Services
 {
     public class EmbeddedModService
     {
+        /// <summary>
+        /// Files the user edits and expects to survive an install. They are extracted under
+        /// <see cref="StagedFileSuffix"/> and reconciled once every archive file is safely on disk,
+        /// so a failed or interrupted install can never overwrite or truncate the user's own copy.
+        /// </summary>
+        private static readonly string[] UserOwnedFileNames =
+        {
+            "UltraPlusConfig.ini",
+            "keybinds.ini"
+        };
+
+        private const string ConfigFileName = "UltraPlusConfig.ini";
+        private const string StagedFileSuffix = ".incoming";
+
         private readonly IPathResolutionService _pathService;
         private bool _skipUE4SS = false;
 
@@ -259,73 +273,39 @@ namespace UltraPlusModManager.Services
             try
             {
                 System.Diagnostics.Debug.WriteLine($"Starting InstallModFromFile from {zipFilePath}...");
-                
-                var result = await Task.Run(() => {
-                    var configPath = game.GetConfigPath();
-                    var hasExistingConfig = configPath != null && File.Exists(configPath);
-                    string backupContent = null;
-                    string backupKeybinds = null;
-                    
-                    if (hasExistingConfig)
-                    {
-                        backupContent = File.ReadAllText(configPath);
-                        var keybindsPath = Path.Combine(Path.GetDirectoryName(configPath), "keybinds.ini");
-                        if (File.Exists(keybindsPath))
-                        {
-                            backupKeybinds = File.ReadAllText(keybindsPath);
-                        }
-                    }
-                    
-                    System.Diagnostics.Debug.WriteLine("Installing files...");
-                    var success = InstallModFiles(game, zipFilePath, version);
-                    System.Diagnostics.Debug.WriteLine($"Install result: {success}");
-                    
-                    if (success)
-                    {
-                        var newConfigPath = game.GetConfigPath();
-                        if (newConfigPath != null && File.Exists(newConfigPath))
-                        {
-                            var defaultPath = newConfigPath.Replace(".ini", ".default");
-                            File.Copy(newConfigPath, defaultPath, true);
-                            
-                            if (hasExistingConfig)
-                            {
-                                var tempBackupPath = newConfigPath + ".temp";
-                                File.WriteAllText(tempBackupPath, backupContent);
-                                MergeConfigs(tempBackupPath, newConfigPath);
-                                File.Delete(tempBackupPath);
-                                
-                                if (backupKeybinds != null)
-                                {
-                                    var keybindsPath = Path.Combine(Path.GetDirectoryName(newConfigPath), "keybinds.ini");
-                                    File.WriteAllText(keybindsPath, backupKeybinds);
-                                }
-                            }
-                        }
-                    }
-                    
-                    return success;
-                });
-                
-                System.Diagnostics.Debug.WriteLine("InstallModFromFile complete");
+
+                // The user's config and keybinds are staged and merged inside InstallModFiles, so
+                // there is nothing to back up here and nothing to put back on failure.
+                var result = await Task.Run(() => InstallModFiles(game, zipFilePath, version));
+
+                System.Diagnostics.Debug.WriteLine($"InstallModFromFile complete, result: {result}");
                 return result;
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"InstallModFromFile error: {ex.Message}\n{ex.StackTrace}");
-                App.MainWindow.DispatcherQueue.TryEnqueue(async () =>
-                {
-                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
-                    {
-                        Title = "Installation Failed",
-                        Content = ex.Message,
-                        CloseButtonText = "OK",
-                        XamlRoot = App.MainWindow.Content.XamlRoot
-                    };
-                    await dialog.ShowAsync();
-                });
+                ShowInstallationFailedDialog(ex.Message);
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Surfaces an install failure on the UI thread. The caller keeps ownership of the return
+        /// value; this only reports, so the message is shown exactly once per failed install.
+        /// </summary>
+        private void ShowInstallationFailedDialog(string message)
+        {
+            App.MainWindow.DispatcherQueue.TryEnqueue(async () =>
+            {
+                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                {
+                    Title = "Installation Failed",
+                    Content = message,
+                    CloseButtonText = "OK",
+                    XamlRoot = App.MainWindow.Content.XamlRoot
+                };
+                await dialog.ShowAsync();
+            });
         }
 
         private async Task<bool> InstallModFromData(Game game, byte[] zipData, string version)
@@ -336,71 +316,15 @@ namespace UltraPlusModManager.Services
             {
                 System.Diagnostics.Debug.WriteLine("Starting InstallModFromData...");
                 await File.WriteAllBytesAsync(tempFile, zipData);
-                
-                var result = await Task.Run(() => {
-                    var configPath = game.GetConfigPath();
-                    var hasExistingConfig = configPath != null && File.Exists(configPath);
-                    string backupContent = null;
-                    string backupKeybinds = null;
-                    
-                    if (hasExistingConfig)
-                    {
-                        backupContent = File.ReadAllText(configPath);
-                        var keybindsPath = Path.Combine(Path.GetDirectoryName(configPath), "keybinds.ini");
-                        if (File.Exists(keybindsPath))
-                        {
-                            backupKeybinds = File.ReadAllText(keybindsPath);
-                        }
-                    }
-                    
-                    System.Diagnostics.Debug.WriteLine("Installing files...");
-                    var success = InstallModFiles(game, tempFile, version);
-                    System.Diagnostics.Debug.WriteLine($"Install result: {success}");
-                    
-                    if (success)
-                    {
-                        var newConfigPath = game.GetConfigPath();
-                        if (newConfigPath != null && File.Exists(newConfigPath))
-                        {
-                            var defaultPath = newConfigPath.Replace(".ini", ".default");
-                            File.Copy(newConfigPath, defaultPath, true);
-                            
-                            if (hasExistingConfig)
-                            {
-                                var tempBackupPath = newConfigPath + ".temp";
-                                File.WriteAllText(tempBackupPath, backupContent);
-                                MergeConfigs(tempBackupPath, newConfigPath);
-                                File.Delete(tempBackupPath);
-                                
-                                if (backupKeybinds != null)
-                                {
-                                    var keybindsPath = Path.Combine(Path.GetDirectoryName(newConfigPath), "keybinds.ini");
-                                    File.WriteAllText(keybindsPath, backupKeybinds);
-                                }
-                            }
-                        }
-                    }
-                    
-                    return success;
-                });
-                
-                System.Diagnostics.Debug.WriteLine("InstallModFromData complete");
-                return result;
+
+                // Installing from the temp file keeps a single install path, so staging and merging
+                // of the user's files behaves identically however the archive arrived.
+                return await InstallModFromFile(game, tempFile, version);
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"InstallModFromData error: {ex.Message}\n{ex.StackTrace}");
-                App.MainWindow.DispatcherQueue.TryEnqueue(async () =>
-                {
-                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
-                    {
-                        Title = "Installation Failed",
-                        Content = ex.Message,
-                        CloseButtonText = "OK",
-                        XamlRoot = App.MainWindow.Content.XamlRoot
-                    };
-                    await dialog.ShowAsync();
-                });
+                ShowInstallationFailedDialog(ex.Message);
                 return false;
             }
             finally
@@ -581,10 +505,26 @@ namespace UltraPlusModManager.Services
             try
             {
                 var basePath = GamePathService.GetInstallPath(game, _pathService);
+                var projectPath = game.Config?.install_root_only == true
+                    ? null
+                    : GamePathService.GetGameContentPath(game, _pathService);
+                var executablePath = game.Config?.install_root_only == true
+                    ? null
+                    : GamePathService.GetExecutablePath(game, _pathService);
                 
                 if (basePath == null)
                 {
                     throw new Exception($"Could not resolve game install path. The path may be a broken symlink.");
+                }
+
+                if (game.Config?.install_root_only != true && string.IsNullOrEmpty(executablePath))
+                {
+                    throw new Exception("Could not locate the true game executable. UE4SS was not installed to avoid deploying it to the wrong folder.");
+                }
+
+                if (game.Config?.install_root_only != true && string.IsNullOrEmpty(projectPath))
+                {
+                    throw new Exception("Could not locate the Unreal project directory for this game.");
                 }
                 
                 if (!Directory.Exists(basePath))
@@ -592,10 +532,26 @@ namespace UltraPlusModManager.Services
                     throw new Exception($"Game directory not found: {basePath}");
                 }
                 
-                // Verify the path is writable
-                if (!_pathService.IsWritable(basePath))
+                var destinationDirectories = new List<string> { basePath };
+                if (game.Config?.install_root_only != true)
                 {
-                    throw new Exception($"Cannot write to game directory: {basePath}. Check permissions or if the path is on a different drive via symlink.");
+                    destinationDirectories.Add(projectPath);
+                    destinationDirectories.Add(Path.GetDirectoryName(executablePath));
+                }
+
+                foreach (var destinationDirectory in destinationDirectories
+                             .Where(path => !string.IsNullOrWhiteSpace(path))
+                             .Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    if (!Directory.Exists(destinationDirectory))
+                    {
+                        throw new Exception($"Installation destination not found: {destinationDirectory}");
+                    }
+
+                    if (!_pathService.IsWritable(destinationDirectory))
+                    {
+                        throw new Exception($"Cannot write to installation destination: {destinationDirectory}. Check permissions or if the path is on a different drive via symlink.");
+                    }
                 }
                 
                 System.Diagnostics.Debug.WriteLine($"Installing to base path: {basePath}");
@@ -605,22 +561,22 @@ namespace UltraPlusModManager.Services
                     if (entry.FullName.EndsWith("/")) return null;
                     
                     var relativePath = entry.FullName;
-                    // Strip Windows/ prefix for Steam games with Windows folder structure
-                    if (game.Platform == "Steam" &&
-                        game.Config?.exe_path?.StartsWith("Windows/", StringComparison.OrdinalIgnoreCase) == true &&
-                        relativePath.StartsWith("Windows/", StringComparison.OrdinalIgnoreCase))
-                    {
-                        relativePath = relativePath.Substring(8); // Remove "Windows/"
-                    }
-                    
+
                     // Skip UE4SS files if user manages their own
                     if (_skipUE4SS &&
                         !UltraPlusArchiveFileFilter.ShouldInstallWithUserManagedUE4SS(relativePath))
                     {
                         return null;
                     }
-                    
-                    return Path.Combine(basePath, relativePath);
+
+                    var destinationPath = ModArchivePathMapper.ResolveDestinationPath(
+                        relativePath,
+                        basePath,
+                        projectPath,
+                        executablePath,
+                        game.Config?.install_root_only == true);
+
+                    return RedirectUserOwnedFileToStaging(destinationPath);
                 }
 
                 var incomingUE4SSSignatureFiles = GetArchiveUE4SSSignaturePaths(zipFilePath, ResolveInstallPath);
@@ -641,7 +597,10 @@ namespace UltraPlusModManager.Services
                     System.Diagnostics.Debug.WriteLine(
                         $"Removed {deletedCount} file(s) not included in the new UE4SS signatures.");
                 }
-                
+
+                // Reconciled last, once nothing else can fail and delete files out from under it.
+                installedFiles = ApplyStagedUserOwnedFiles(installedFiles);
+
                 // Save install metadata
                 SaveInstallMetadata(game, installedFiles, version);
                 return true;
@@ -826,77 +785,92 @@ namespace UltraPlusModManager.Services
             return installedFiles;
         }
 
-        private void BackupConfig(Game game)
+        /// <summary>
+        /// Sends a user-owned file to a staging name so extraction never writes over the copy the
+        /// user has been editing. Every other archive file installs straight to its destination.
+        /// </summary>
+        private static string RedirectUserOwnedFileToStaging(string destinationPath)
         {
-            try
-            {
-                var configPath = game.GetConfigPath();
-                if (configPath != null && File.Exists(configPath))
-                {
-                    var backupPath = configPath + ".backup";
-                    File.Copy(configPath, backupPath, true);
-                    System.Diagnostics.Debug.WriteLine($"Backup created: {backupPath}, exists: {File.Exists(backupPath)}");
-                }
-                else
-                {
-                    System.Diagnostics.Debug.WriteLine($"Config not found: {configPath}");
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Backup failed: {ex.Message}");
-            }
+            if (string.IsNullOrEmpty(destinationPath)) return destinationPath;
+
+            var fileName = Path.GetFileName(destinationPath);
+            var isUserOwned = UserOwnedFileNames.Any(
+                userOwnedName => fileName.Equals(userOwnedName, StringComparison.OrdinalIgnoreCase));
+
+            return isUserOwned ? destinationPath + StagedFileSuffix : destinationPath;
         }
 
-        private void RestoreConfig(Game game)
+        /// <summary>
+        /// Folds every staged file into the user's copy and reports the paths that actually landed,
+        /// so install metadata records the real files rather than the staging names.
+        /// </summary>
+        private List<string> ApplyStagedUserOwnedFiles(List<string> installedFiles)
         {
-            try
+            var appliedFiles = new List<string>(installedFiles.Count);
+
+            foreach (var installedFile in installedFiles)
             {
-                var configPath = game.GetConfigPath();
-                if (configPath != null)
+                if (!installedFile.EndsWith(StagedFileSuffix, StringComparison.OrdinalIgnoreCase))
                 {
-                    var backupPath = configPath + ".backup";
-                    System.Diagnostics.Debug.WriteLine($"Looking for backup: {backupPath}, exists: {File.Exists(backupPath)}");
-                    
-                    if (File.Exists(backupPath))
-                    {
-                        if (File.Exists(configPath))
-                        {
-                            MergeConfigs(backupPath, configPath);
-                        }
-                        File.Delete(backupPath);
-                    }
+                    appliedFiles.Add(installedFile);
+                    continue;
                 }
+
+                appliedFiles.AddRange(ApplyStagedUserOwnedFile(installedFile));
             }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Restore failed: {ex.Message}");
-            }
+
+            return appliedFiles;
         }
 
-        private void MergeConfigs(string backupPath, string currentPath)
+        /// <summary>
+        /// Merges one staged file over the user's copy, or adopts it wholesale on a first install.
+        /// The staged file is only removed once the merged result is in place.
+        /// </summary>
+        private IEnumerable<string> ApplyStagedUserOwnedFile(string stagedPath)
         {
-            if (!currentPath.EndsWith("UltraPlusConfig.ini", StringComparison.OrdinalIgnoreCase))
-                return;
+            var targetPath = stagedPath.Substring(0, stagedPath.Length - StagedFileSuffix.Length);
+            var appliedFiles = new List<string> { targetPath };
 
-            var backupLines = File.ReadAllLines(backupPath);
-            var currentLines = File.ReadAllLines(currentPath).ToList();
-            
-            foreach (var line in backupLines)
+            // The pristine shipped config is what "restore defaults" and the settings UI read to
+            // show a setting's default, so it is refreshed from the staged copy before merging.
+            if (Path.GetFileName(targetPath).Equals(ConfigFileName, StringComparison.OrdinalIgnoreCase))
             {
-                if (line.Contains("=") && !line.TrimStart().StartsWith(";"))
-                {
-                    var key = line.Split('=')[0];
-                    var existingIndex = currentLines.FindIndex(l => l.StartsWith(key + "="));
-                    if (existingIndex >= 0)
-                    {
-                        currentLines[existingIndex] = line;
-                    }
-                }
+                var defaultPath = Path.ChangeExtension(targetPath, ".default");
+                File.Copy(stagedPath, defaultPath, true);
+                appliedFiles.Add(defaultPath);
             }
-            
-            File.WriteAllLines(currentPath, currentLines);
+
+            if (File.Exists(targetPath))
+            {
+                var mergedLines = UltraPlusConfigMerge.Merge(
+                    File.ReadAllLines(stagedPath),
+                    File.ReadAllLines(targetPath));
+
+                WriteAllLinesAtomically(targetPath, mergedLines);
+                File.Delete(stagedPath);
+
+                System.Diagnostics.Debug.WriteLine($"Merged user settings into: {targetPath}");
+            }
+            else
+            {
+                File.Move(stagedPath, targetPath, overwrite: true);
+                System.Diagnostics.Debug.WriteLine($"Installed shipped defaults to: {targetPath}");
+            }
+
+            return appliedFiles;
         }
+
+        /// <summary>
+        /// Writes through a sibling temp file and swaps it in, so an interrupted write cannot leave
+        /// the user with a truncated config.
+        /// </summary>
+        private static void WriteAllLinesAtomically(string targetPath, IReadOnlyList<string> lines)
+        {
+            var tempPath = targetPath + ".tmp";
+            File.WriteAllLines(tempPath, lines);
+            File.Move(tempPath, targetPath, overwrite: true);
+        }
+
         
         public Task<bool> RestoreDefaults(Game game)
         {

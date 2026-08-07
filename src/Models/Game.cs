@@ -137,6 +137,23 @@ namespace UltraPlusModManager.Models
         public bool HasNexusUrl => !string.IsNullOrEmpty(NexusUrl);
         public bool HasWikiUrl => !string.IsNullOrEmpty(WikiUrl);
         public bool HasNote => !string.IsNullOrEmpty(Config?.note);
+
+        /// <summary>
+        /// True when the game's config declares a third-party mod enabler prerequisite.
+        /// </summary>
+        public bool RequiresModEnabler => !string.IsNullOrWhiteSpace(Config?.mod_enabler_path);
+
+        /// <summary>
+        /// True when a declared mod enabler file was found in the game install. Always false for
+        /// games that declare no enabler, so it is only meaningful alongside RequiresModEnabler.
+        /// </summary>
+        public bool IsModEnablerInstalled => GamePathService.FindModEnablerPath(this) != null;
+
+        /// <summary>
+        /// True when the game needs a mod enabler and its file is not present yet. Touches disk,
+        /// so call it from selection or status updates rather than from bindings on the hot path.
+        /// </summary>
+        public bool IsModEnablerMissing => RequiresModEnabler && !IsModEnablerInstalled;
         
         public void UpdateStatus()
         {
@@ -282,6 +299,13 @@ namespace UltraPlusModManager.Models
         public string install_folder { get; set; }
         public string gamepass_install_folder { get; set; }
         public string dlss_dll_path { get; set; }
+
+        /// <summary>
+        /// Path of a third-party mod enabler file, relative to the game executable's folder.
+        /// Empty or null when the game needs no enabler.
+        /// </summary>
+        public string mod_enabler_path { get; set; }
+
         public List<GameAddon> addons { get; set; } = new();
         
         [JsonConverter(typeof(LaunchOptionsConverter))]
