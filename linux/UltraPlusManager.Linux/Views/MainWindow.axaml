@@ -88,14 +88,17 @@
             <Grid RowDefinitions="Auto,0.3*,Auto,Auto,Auto,0.7*">
                 
                 <!-- Row 0: Buttons -->
-                <Grid Grid.Row="0" Margin="0,0,0,10" ColumnDefinitions="*,Auto">
-                    <Button Grid.Column="0" Content="Refresh Games" 
-                            Command="{Binding RefreshGamesCommand}" 
+                <Grid Grid.Row="0" Margin="0,0,0,10" ColumnDefinitions="*,Auto,Auto">
+                    <Button Grid.Column="0" Content="Refresh Games"
+                            Command="{Binding RefreshGamesCommand}"
                             HorizontalAlignment="Stretch"
                             Margin="0,0,8,0"/>
-                    <Button Grid.Column="1" Content="Sync Database" 
+                    <Button Grid.Column="1" Content="Sync Database"
                             Command="{Binding SyncDatabaseCommand}"
-                            Classes="secondary"/>
+                            Classes="secondary"
+                            Margin="0,0,8,0"/>
+                    <Button Grid.Column="2" Content="FAQ"
+                            Command="{Binding ShowFaqCommand}"/>
                 </Grid>
                 
                 <!-- Row 1: Game Thumbnail -->

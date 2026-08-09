@@ -13,6 +13,10 @@
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Data\UltraPlusSettings_FAQ.json" LogicalName="UltraPlusManager.Linux.Data.UltraPlusSettings_FAQ.json" />
+  </ItemGroup>
+
   <!-- Include thumbnails from main project Assets folder -->
   <ItemGroup>
     <Content Include="..\..\Assets\Thumbnails\**\*">

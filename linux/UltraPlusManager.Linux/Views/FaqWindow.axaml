@@ -1,0 +1,25 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="500"
+        x:Class="UltraPlusManager.Linux.Views.FaqWindow"
+        Title="Ultra+ FAQ"
+        Width="600" Height="500"
+        WindowStartupLocation="CenterOwner"
+        Background="#1E1E1E">
+
+    <Window.Styles>
+        <Style Selector="TextBlock">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+    </Window.Styles>
+
+    <Grid Margin="20" RowDefinitions="Auto,*">
+        <TextBlock Grid.Row="0" Text="Frequently Asked Questions"
+                   FontSize="18" FontWeight="Bold" Margin="0,0,0,12"/>
+        <ScrollViewer Grid.Row="1">
+            <StackPanel x:Name="EntriesPanel" Spacing="16"/>
+        </ScrollViewer>
+    </Grid>
+</Window>

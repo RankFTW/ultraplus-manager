@@ -27,6 +27,7 @@ public partial class MainWindow : Window
             viewModel.RequestZipFilePicker += OnRequestZipFilePicker;
             viewModel.ShowPresetShareCode += OnShowPresetShareCode;
             viewModel.RequestPresetImportCode += OnRequestPresetImportCode;
+            viewModel.RequestShowFaq += OnRequestShowFaq;
         }
     }
     
@@ -89,4 +90,12 @@ public partial class MainWindow : Window
     private Task OnShowPresetShareCode(string code) => PresetShareWindow.ShowShareCodeAsync(this, code);
 
     private Task<string?> OnRequestPresetImportCode() => PresetShareWindow.ShowImportPromptAsync(this);
+
+    private void OnRequestShowFaq()
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            FaqWindow.Show(this, viewModel.FaqEntries);
+        }
+    }
 }

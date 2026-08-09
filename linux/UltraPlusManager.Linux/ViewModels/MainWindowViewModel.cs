@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
@@ -29,6 +30,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly IPresetSharingService _presetSharingService;
     private readonly IUE4SSUpdateService _ue4ssUpdateService;
     private readonly IAddonService _addonService;
+    private readonly IFaqService _faqService;
 
     [ObservableProperty]
     private ObservableCollection<Game> _games = new();
@@ -77,6 +79,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     private ObservableCollection<GameAddon> _addons = new();
+
+    /// <summary>Static FAQ content, loaded once at startup.</summary>
+    public IReadOnlyList<FaqEntry> FaqEntries => _faqService.GetEntries();
     
     /// <summary>
     /// Event raised when a folder picker dialog should be shown.
@@ -102,6 +107,11 @@ public partial class MainWindowViewModel : ViewModelBase
     /// </summary>
     public event Func<Task<string?>>? RequestPresetImportCode;
 
+    /// <summary>
+    /// Event raised to show the FAQ dialog. The view subscribes to this to show the window.
+    /// </summary>
+    public event Action? RequestShowFaq;
+
     public MainWindowViewModel(
         IGameDatabaseService gameDatabaseService,
         ISteamDetectionService steamDetectionService,
@@ -114,7 +124,8 @@ public partial class MainWindowViewModel : ViewModelBase
         IAutoSaveService autoSaveService,
         IPresetSharingService presetSharingService,
         IUE4SSUpdateService ue4ssUpdateService,
-        IAddonService addonService)
+        IAddonService addonService,
+        IFaqService faqService)
     {
         _gameDatabaseService = gameDatabaseService;
         _steamDetectionService = steamDetectionService;
@@ -128,6 +139,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _presetSharingService = presetSharingService;
         _ue4ssUpdateService = ue4ssUpdateService;
         _addonService = addonService;
+        _faqService = faqService;
 
         // Subscribe to thumbnail updates
         _thumbnailService.ThumbnailsUpdated += OnThumbnailsUpdated;
@@ -152,7 +164,8 @@ public partial class MainWindowViewModel : ViewModelBase
         new AutoSaveService(new ConfigService(new PathService())),
         new PresetSharingService(),
         new UE4SSUpdateService(new PathService()),
-        new AddonService(new PathService()))
+        new AddonService(new PathService()),
+        new FaqService(new PathService()))
     {
     }
     
@@ -645,6 +658,15 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             StatusMessage = "Cannot delete built-in preset";
         }
+    }
+
+    /// <summary>
+    /// Shows the FAQ dialog.
+    /// </summary>
+    [RelayCommand]
+    private void ShowFaq()
+    {
+        RequestShowFaq?.Invoke();
     }
 
     /// <summary>
