@@ -22,6 +22,8 @@ public class ConfigSetting : INotifyPropertyChanged
     private double? _min;
     private double? _max;
     private double? _step;
+    private string? _friendlyName;
+    private bool _useFriendlyName = true;
 
     /// <summary>
     /// Setting key/name.
@@ -31,6 +33,37 @@ public class ConfigSetting : INotifyPropertyChanged
         get => _key;
         set => SetProperty(ref _key, value);
     }
+
+    /// <summary>
+    /// Friendlier display name from the setting name overrides data, if any.
+    /// </summary>
+    public string? FriendlyName
+    {
+        get => _friendlyName;
+        set
+        {
+            if (SetProperty(ref _friendlyName, value))
+                OnPropertyChanged(nameof(DisplayName));
+        }
+    }
+
+    /// <summary>
+    /// Whether to show FriendlyName instead of the raw Key.
+    /// </summary>
+    public bool UseFriendlyName
+    {
+        get => _useFriendlyName;
+        set
+        {
+            if (SetProperty(ref _useFriendlyName, value))
+                OnPropertyChanged(nameof(DisplayName));
+        }
+    }
+
+    /// <summary>
+    /// The name to show in the UI: FriendlyName when available and enabled, else Key.
+    /// </summary>
+    public string DisplayName => UseFriendlyName && !string.IsNullOrWhiteSpace(FriendlyName) ? FriendlyName! : Key;
 
     /// <summary>
     /// Current value of the setting.

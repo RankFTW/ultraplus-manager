@@ -23,22 +23,36 @@ public partial class App : Application
     private IModService? _modService;
     private IModVersionService? _modVersionService;
     private IAutoSaveService? _autoSaveService;
+    private IPresetSharingService? _presetSharingService;
+    private IUE4SSUpdateService? _ue4ssUpdateService;
+    private IAddonService? _addonService;
+    private IFaqService? _faqService;
+    private IConfigCategoryService? _configCategoryService;
+    private ISettingNameOverrideService? _nameOverrideService;
+    private IDescriptionOverrideService? _descriptionOverrideService;
 
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
-        
+
         // Initialize services
         _pathService = new PathService();
         _manualOverrideService = new ManualOverrideService(_pathService);
         _gameDatabaseService = new GameDatabaseService(_pathService);
         _steamDetectionService = new SteamDetectionService(_pathService, _manualOverrideService);
-        _configService = new ConfigService(_pathService);
+        _nameOverrideService = new SettingNameOverrideService(_pathService);
+        _descriptionOverrideService = new DescriptionOverrideService(_pathService);
+        _configService = new ConfigService(_pathService, _nameOverrideService, _descriptionOverrideService);
         _presetService = new PresetService();
         _thumbnailService = new ThumbnailService(_pathService);
         _modVersionService = new ModVersionService(_pathService);
         _modService = new ModService(_pathService, _modVersionService);
         _autoSaveService = new AutoSaveService(_configService);
+        _presetSharingService = new PresetSharingService();
+        _ue4ssUpdateService = new UE4SSUpdateService(_pathService);
+        _addonService = new AddonService(_pathService);
+        _faqService = new FaqService(_pathService);
+        _configCategoryService = new ConfigCategoryService(_pathService);
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -58,7 +72,12 @@ public partial class App : Application
                 _thumbnailService!,
                 _modService!,
                 _modVersionService!,
-                _autoSaveService!);
+                _autoSaveService!,
+                _presetSharingService!,
+                _ue4ssUpdateService!,
+                _addonService!,
+                _faqService!,
+                _configCategoryService!);
             
             desktop.MainWindow = new MainWindow
             {
@@ -91,6 +110,14 @@ public partial class App : Application
                 viewModel.StatusMessage = "No game data available. Check network connection.";
             }
         }
+
+        // Refresh the remaining CloudFront-backed content (description/name overrides,
+        // UI categories, FAQ). Each already has cache-or-embedded data loaded at
+        // construction time, so a failure here just means staying on that data.
+        _ = _descriptionOverrideService?.SyncFromCloudAsync();
+        _ = _nameOverrideService?.SyncFromCloudAsync();
+        _ = _configCategoryService?.SyncFromCloudAsync();
+        _ = _faqService?.SyncFromCloudAsync();
     }
 
     private void DisableAvaloniaDataAnnotationValidation()

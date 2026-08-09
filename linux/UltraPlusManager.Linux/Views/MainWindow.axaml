@@ -88,14 +88,17 @@
             <Grid RowDefinitions="Auto,0.3*,Auto,Auto,Auto,0.7*">
                 
                 <!-- Row 0: Buttons -->
-                <Grid Grid.Row="0" Margin="0,0,0,10" ColumnDefinitions="*,Auto">
-                    <Button Grid.Column="0" Content="Refresh Games" 
-                            Command="{Binding RefreshGamesCommand}" 
+                <Grid Grid.Row="0" Margin="0,0,0,10" ColumnDefinitions="*,Auto,Auto">
+                    <Button Grid.Column="0" Content="Refresh Games"
+                            Command="{Binding RefreshGamesCommand}"
                             HorizontalAlignment="Stretch"
                             Margin="0,0,8,0"/>
-                    <Button Grid.Column="1" Content="Sync Database" 
+                    <Button Grid.Column="1" Content="Sync Database"
                             Command="{Binding SyncDatabaseCommand}"
-                            Classes="secondary"/>
+                            Classes="secondary"
+                            Margin="0,0,8,0"/>
+                    <Button Grid.Column="2" Content="FAQ"
+                            Command="{Binding ShowFaqCommand}"/>
                 </Grid>
                 
                 <!-- Row 1: Game Thumbnail -->
@@ -358,64 +361,129 @@
                                           PlaceholderText="Select a preset..."
                                           HorizontalAlignment="Stretch"
                                           Margin="0,0,8,0"/>
-                                <Button Grid.Column="1" 
-                                        Content="Delete" 
+                                <Button Grid.Column="1"
+                                        Content="Delete"
                                         Command="{Binding DeletePresetCommand}"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*" Margin="0,8,0,0">
+                                <Button Grid.Column="0" Content="Share Preset"
+                                        Command="{Binding SharePresetCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        Margin="0,0,4,0"/>
+                                <Button Grid.Column="1" Content="Import Preset"
+                                        Command="{Binding ImportPresetCommand}"
+                                        Classes="secondary"
+                                        HorizontalAlignment="Stretch"
+                                        Margin="4,0,0,0"/>
                             </Grid>
                         </StackPanel>
                     </Border>
                     
-                    <!-- Configuration Card -->
-                    <Border Background="#3C3C3C" CornerRadius="8" Padding="16">
+                    <!-- Addons Card -->
+                    <Border Background="#3C3C3C" CornerRadius="8" Padding="16" Margin="0,0,0,20"
+                            IsVisible="{Binding !!Addons.Count}">
                         <StackPanel>
-                            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,15">
-                                <TextBlock Grid.Column="0" Text="Ultra+ Configuration" 
-                                           FontSize="20" FontWeight="Bold"/>
-                                <!-- Auto-saving indicator -->
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" 
-                                            VerticalAlignment="Center"
-                                            IsVisible="{Binding IsAutoSaving}">
-                                    <ProgressBar IsIndeterminate="True" 
-                                                 Width="16" Height="16" 
-                                                 Margin="0,0,6,0"/>
-                                    <TextBlock Text="Saving..." 
-                                               FontSize="12" 
-                                               Opacity="0.7"
-                                               VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Grid>
-                            
-                            <ItemsControl ItemsSource="{Binding ConfigSettings}">
+                            <TextBlock Text="Addons" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                            <ItemsControl ItemsSource="{Binding Addons}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="models:ConfigSetting">
-                                        <Border Background="#2D2D30" CornerRadius="4" 
+                                    <DataTemplate x:DataType="models:GameAddon">
+                                        <Border Background="#2D2D30" CornerRadius="4"
                                                 Padding="10" Margin="0,0,0,6">
                                             <Grid ColumnDefinitions="*,Auto">
                                                 <StackPanel Grid.Column="0">
-                                                    <TextBlock Text="{Binding Key}" 
+                                                    <TextBlock Text="{Binding Name}"
                                                                FontWeight="SemiBold" FontSize="13"/>
-                                                    <TextBlock Text="{Binding Description}" 
-                                                               Opacity="0.7" TextWrapping="Wrap" 
+                                                    <TextBlock Text="{Binding Description}"
+                                                               Opacity="0.7" TextWrapping="Wrap"
                                                                FontSize="11"
                                                                IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                    <TextBlock Text="Update available"
+                                                               Foreground="#8C55F4" FontSize="11"
+                                                               IsVisible="{Binding HasVersionMismatch}"/>
                                                 </StackPanel>
-                                                
-                                                <!-- ComboBox for settings with options -->
-                                                <ComboBox Grid.Column="1" 
-                                                          ItemsSource="{Binding Options}"
-                                                          SelectedItem="{Binding Value}"
-                                                          Width="160"
-                                                          VerticalAlignment="Center"
-                                                          IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-                                                
-                                                <!-- TextBox for settings without options -->
-                                                <TextBox Grid.Column="1"
-                                                         Text="{Binding Value}"
-                                                         Width="160"
-                                                         VerticalAlignment="Center"
-                                                         IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                                <Button Grid.Column="1" Content="Install"
+                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).InstallAddonCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        IsVisible="{Binding !IsInstalled}"/>
+                                                <Button Grid.Column="1" Content="Uninstall"
+                                                        Classes="secondary"
+                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).UninstallAddonCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        IsVisible="{Binding IsInstalled}"/>
                                             </Grid>
                                         </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Configuration Card -->
+                    <Border Background="#3C3C3C" CornerRadius="8" Padding="16">
+                        <StackPanel>
+                            <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,15">
+                                <TextBlock Grid.Column="0" Text="Ultra+ Configuration"
+                                           FontSize="20" FontWeight="Bold"/>
+                                <!-- Auto-saving indicator -->
+                                <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                            VerticalAlignment="Center"
+                                            IsVisible="{Binding IsAutoSaving}">
+                                    <ProgressBar IsIndeterminate="True"
+                                                 Width="16" Height="16"
+                                                 Margin="0,0,6,0"/>
+                                    <TextBlock Text="Saving..."
+                                               FontSize="12"
+                                               Opacity="0.7"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <Button Grid.Column="2" Content="Reset to Defaults"
+                                        Command="{Binding ResetToDefaultsCommand}"
+                                        Margin="12,0,0,0"/>
+                            </Grid>
+
+                            <ItemsControl ItemsSource="{Binding ConfigCategories}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ConfigCategoryGroup">
+                                        <Expander Header="{Binding HeaderText}"
+                                                  IsExpanded="{Binding IsExpanded}"
+                                                  Margin="0,0,0,6"
+                                                  HorizontalAlignment="Stretch"
+                                                  HorizontalContentAlignment="Stretch">
+                                            <ItemsControl ItemsSource="{Binding Settings}" Margin="0,8,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="models:ConfigSetting">
+                                                        <Border Background="#2D2D30" CornerRadius="4"
+                                                                Padding="10" Margin="0,0,0,6">
+                                                            <Grid ColumnDefinitions="*,Auto">
+                                                                <StackPanel Grid.Column="0">
+                                                                    <TextBlock Text="{Binding DisplayName}"
+                                                                               FontWeight="SemiBold" FontSize="13"/>
+                                                                    <TextBlock Text="{Binding Description}"
+                                                                               Opacity="0.7" TextWrapping="Wrap"
+                                                                               FontSize="11"
+                                                                               IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                                </StackPanel>
+
+                                                                <!-- ComboBox for settings with options -->
+                                                                <ComboBox Grid.Column="1"
+                                                                          ItemsSource="{Binding Options}"
+                                                                          SelectedItem="{Binding Value}"
+                                                                          Width="160"
+                                                                          VerticalAlignment="Center"
+                                                                          IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+
+                                                                <!-- TextBox for settings without options -->
+                                                                <TextBox Grid.Column="1"
+                                                                         Text="{Binding Value}"
+                                                                         Width="160"
+                                                                         VerticalAlignment="Center"
+                                                                         IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Expander>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
