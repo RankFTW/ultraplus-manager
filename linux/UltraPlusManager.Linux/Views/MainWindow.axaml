@@ -376,6 +376,45 @@
                         </StackPanel>
                     </Border>
                     
+                    <!-- Addons Card -->
+                    <Border Background="#3C3C3C" CornerRadius="8" Padding="16" Margin="0,0,0,20"
+                            IsVisible="{Binding !!Addons.Count}">
+                        <StackPanel>
+                            <TextBlock Text="Addons" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                            <ItemsControl ItemsSource="{Binding Addons}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:GameAddon">
+                                        <Border Background="#2D2D30" CornerRadius="4"
+                                                Padding="10" Margin="0,0,0,6">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="{Binding Name}"
+                                                               FontWeight="SemiBold" FontSize="13"/>
+                                                    <TextBlock Text="{Binding Description}"
+                                                               Opacity="0.7" TextWrapping="Wrap"
+                                                               FontSize="11"
+                                                               IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                    <TextBlock Text="Update available"
+                                                               Foreground="#8C55F4" FontSize="11"
+                                                               IsVisible="{Binding HasVersionMismatch}"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Content="Install"
+                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).InstallAddonCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        IsVisible="{Binding !IsInstalled}"/>
+                                                <Button Grid.Column="1" Content="Uninstall"
+                                                        Classes="secondary"
+                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).UninstallAddonCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        IsVisible="{Binding IsInstalled}"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Configuration Card -->
                     <Border Background="#3C3C3C" CornerRadius="8" Padding="16">
                         <StackPanel>

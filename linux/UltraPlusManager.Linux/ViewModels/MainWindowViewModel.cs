@@ -28,6 +28,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly IAutoSaveService _autoSaveService;
     private readonly IPresetSharingService _presetSharingService;
     private readonly IUE4SSUpdateService _ue4ssUpdateService;
+    private readonly IAddonService _addonService;
 
     [ObservableProperty]
     private ObservableCollection<Game> _games = new();
@@ -73,6 +74,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     private ModVersion? _selectedModVersion;
+
+    [ObservableProperty]
+    private ObservableCollection<GameAddon> _addons = new();
     
     /// <summary>
     /// Event raised when a folder picker dialog should be shown.
@@ -109,7 +113,8 @@ public partial class MainWindowViewModel : ViewModelBase
         IModVersionService modVersionService,
         IAutoSaveService autoSaveService,
         IPresetSharingService presetSharingService,
-        IUE4SSUpdateService ue4ssUpdateService)
+        IUE4SSUpdateService ue4ssUpdateService,
+        IAddonService addonService)
     {
         _gameDatabaseService = gameDatabaseService;
         _steamDetectionService = steamDetectionService;
@@ -122,6 +127,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _autoSaveService = autoSaveService;
         _presetSharingService = presetSharingService;
         _ue4ssUpdateService = ue4ssUpdateService;
+        _addonService = addonService;
 
         // Subscribe to thumbnail updates
         _thumbnailService.ThumbnailsUpdated += OnThumbnailsUpdated;
@@ -145,7 +151,8 @@ public partial class MainWindowViewModel : ViewModelBase
         new ModVersionService(new PathService()),
         new AutoSaveService(new ConfigService(new PathService())),
         new PresetSharingService(),
-        new UE4SSUpdateService(new PathService()))
+        new UE4SSUpdateService(new PathService()),
+        new AddonService(new PathService()))
     {
     }
     
@@ -196,6 +203,7 @@ public partial class MainWindowViewModel : ViewModelBase
             LoadPresets(value);
             LoadModVersionsAsync(value);
             UpdateInstalledModVersion(value);
+            _ = LoadAddonsAsync(value);
         }
         else
         {
@@ -204,6 +212,7 @@ public partial class MainWindowViewModel : ViewModelBase
             ConfigSettings.Clear();
             AvailablePresets.Clear();
             AvailableModVersions.Clear();
+            Addons.Clear();
             SelectedPreset = null;
             InstalledModVersion = null;
         }
@@ -321,6 +330,54 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             AvailablePresets.Add(preset);
         }
+    }
+
+    /// <summary>
+    /// Loads the selected game's configured addons, enriched with install/version state.
+    /// </summary>
+    private async Task LoadAddonsAsync(Game game)
+    {
+        var addons = await _addonService.GetAddonsAsync(game);
+        if (SelectedGame != game) return; // selection changed while awaiting
+
+        Addons.Clear();
+        foreach (var addon in addons)
+        {
+            Addons.Add(addon);
+        }
+    }
+
+    /// <summary>
+    /// Installs the latest version of an addon for the selected game.
+    /// </summary>
+    [RelayCommand]
+    private async Task InstallAddonAsync(GameAddon? addon)
+    {
+        if (SelectedGame == null || addon == null) return;
+
+        StatusMessage = $"Installing addon {addon.Name}...";
+        var success = await _addonService.InstallAddonAsync(SelectedGame, addon);
+        StatusMessage = success
+            ? $"Installed addon {addon.Name}"
+            : $"Failed to install addon {addon.Name}";
+
+        await LoadAddonsAsync(SelectedGame);
+    }
+
+    /// <summary>
+    /// Uninstalls an addon from the selected game.
+    /// </summary>
+    [RelayCommand]
+    private async Task UninstallAddonAsync(GameAddon? addon)
+    {
+        if (SelectedGame == null || addon == null) return;
+
+        var success = await _addonService.UninstallAddonAsync(SelectedGame, addon);
+        StatusMessage = success
+            ? $"Uninstalled addon {addon.Name}"
+            : $"Failed to uninstall addon {addon.Name}";
+
+        await LoadAddonsAsync(SelectedGame);
     }
 
     /// <summary>

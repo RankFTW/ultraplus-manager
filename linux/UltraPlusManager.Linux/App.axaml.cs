@@ -25,6 +25,7 @@ public partial class App : Application
     private IAutoSaveService? _autoSaveService;
     private IPresetSharingService? _presetSharingService;
     private IUE4SSUpdateService? _ue4ssUpdateService;
+    private IAddonService? _addonService;
 
     public override void Initialize()
     {
@@ -43,6 +44,7 @@ public partial class App : Application
         _autoSaveService = new AutoSaveService(_configService);
         _presetSharingService = new PresetSharingService();
         _ue4ssUpdateService = new UE4SSUpdateService(_pathService);
+        _addonService = new AddonService(_pathService);
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -64,7 +66,8 @@ public partial class App : Application
                 _modVersionService!,
                 _autoSaveService!,
                 _presetSharingService!,
-                _ue4ssUpdateService!);
+                _ue4ssUpdateService!,
+                _addonService!);
             
             desktop.MainWindow = new MainWindow
             {

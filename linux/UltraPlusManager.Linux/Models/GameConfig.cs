@@ -71,11 +71,50 @@ public class LaunchOptionsConverter : JsonConverter<LaunchOptions>
 }
 
 /// <summary>
-/// Addon configuration for a game.
+/// Addon configuration for a game, enriched at runtime with install/version state
+/// by AddonService (Name/FileName/Description come from gamedata.json; the rest
+/// is populated when the addon list is loaded for the selected game).
 /// </summary>
 public class GameAddon
 {
     public string? Name { get; set; }
     public string? FileName { get; set; }
     public string? Description { get; set; }
+
+    /// <summary>Whether this addon is currently installed for the selected game.</summary>
+    public bool IsInstalled { get; set; }
+
+    /// <summary>The version currently installed, if any.</summary>
+    public string? InstalledVersion { get; set; }
+
+    /// <summary>The latest version available from the addon manifest, if any.</summary>
+    public string? AvailableVersion { get; set; }
+
+    /// <summary>Whether AvailableVersion is newer than InstalledVersion.</summary>
+    public bool HasVersionMismatch
+    {
+        get
+        {
+            if (!IsInstalled || string.IsNullOrEmpty(AvailableVersion))
+                return false;
+            return IsNewerVersion(AvailableVersion, InstalledVersion);
+        }
+    }
+
+    private static bool IsNewerVersion(string available, string? installed)
+    {
+        if (string.IsNullOrEmpty(installed))
+            return true;
+
+        var availableParts = available.TrimStart('v').Split('_');
+        var installedParts = installed.TrimStart('v').Split('_');
+        if (availableParts[0] != installedParts[0])
+            return true;
+        if (installedParts.Length == 1)
+            return false;
+        if (availableParts.Length == 1)
+            return true;
+
+        return string.Compare(availableParts[1], installedParts[1], StringComparison.OrdinalIgnoreCase) > 0;
+    }
 }
