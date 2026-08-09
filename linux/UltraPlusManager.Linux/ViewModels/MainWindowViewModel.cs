@@ -26,6 +26,8 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly IModService _modService;
     private readonly IModVersionService _modVersionService;
     private readonly IAutoSaveService _autoSaveService;
+    private readonly IPresetSharingService _presetSharingService;
+    private readonly IUE4SSUpdateService _ue4ssUpdateService;
 
     [ObservableProperty]
     private ObservableCollection<Game> _games = new();
@@ -84,6 +86,18 @@ public partial class MainWindowViewModel : ViewModelBase
     /// </summary>
     public event Func<Task<string?>>? RequestZipFilePicker;
 
+    /// <summary>
+    /// Event raised once a preset has been shared, so the view can display the code
+    /// to the user (e.g. in a dialog with a copy-to-clipboard button).
+    /// </summary>
+    public event Func<string, Task>? ShowPresetShareCode;
+
+    /// <summary>
+    /// Event raised to prompt the user for a preset share code to import.
+    /// The view subscribes to this to show an input dialog; returns null if cancelled.
+    /// </summary>
+    public event Func<Task<string?>>? RequestPresetImportCode;
+
     public MainWindowViewModel(
         IGameDatabaseService gameDatabaseService,
         ISteamDetectionService steamDetectionService,
@@ -93,7 +107,9 @@ public partial class MainWindowViewModel : ViewModelBase
         IThumbnailService thumbnailService,
         IModService modService,
         IModVersionService modVersionService,
-        IAutoSaveService autoSaveService)
+        IAutoSaveService autoSaveService,
+        IPresetSharingService presetSharingService,
+        IUE4SSUpdateService ue4ssUpdateService)
     {
         _gameDatabaseService = gameDatabaseService;
         _steamDetectionService = steamDetectionService;
@@ -104,7 +120,9 @@ public partial class MainWindowViewModel : ViewModelBase
         _modService = modService;
         _modVersionService = modVersionService;
         _autoSaveService = autoSaveService;
-        
+        _presetSharingService = presetSharingService;
+        _ue4ssUpdateService = ue4ssUpdateService;
+
         // Subscribe to thumbnail updates
         _thumbnailService.ThumbnailsUpdated += OnThumbnailsUpdated;
         
@@ -125,7 +143,9 @@ public partial class MainWindowViewModel : ViewModelBase
         new ThumbnailService(new PathService()),
         new ModService(new PathService(), new ModVersionService(new PathService())),
         new ModVersionService(new PathService()),
-        new AutoSaveService(new ConfigService(new PathService())))
+        new AutoSaveService(new ConfigService(new PathService())),
+        new PresetSharingService(),
+        new UE4SSUpdateService(new PathService()))
     {
     }
     
@@ -571,6 +591,69 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     /// <summary>
+    /// Uploads the current config settings as a shareable preset and shows the resulting code.
+    /// </summary>
+    [RelayCommand]
+    private async Task SharePresetAsync()
+    {
+        if (SelectedGame == null || ConfigSettings.Count == 0) return;
+
+        try
+        {
+            StatusMessage = "Sharing preset...";
+            var code = await _presetSharingService.SharePresetAsync(ConfigSettings.ToList(), SelectedGame.Name);
+            StatusMessage = $"Preset shared: {code}";
+
+            if (ShowPresetShareCode != null)
+                await ShowPresetShareCode.Invoke(code);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Failed to share preset: {ex.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Prompts for a share code and applies the imported settings to the current game.
+    /// </summary>
+    [RelayCommand]
+    private async Task ImportPresetAsync()
+    {
+        if (SelectedGame == null) return;
+
+        var code = RequestPresetImportCode != null
+            ? await RequestPresetImportCode.Invoke()
+            : null;
+        if (string.IsNullOrWhiteSpace(code)) return;
+
+        try
+        {
+            StatusMessage = "Importing preset...";
+            var imported = await _presetSharingService.ImportPresetAsync(code.Trim());
+
+            var appliedCount = 0;
+            foreach (var kvp in imported)
+            {
+                var setting = ConfigSettings.FirstOrDefault(s => s.Key == kvp.Key);
+                if (setting == null) continue;
+                if (setting.Options != null && setting.Options.Length > 0 && !setting.Options.Contains(kvp.Value))
+                    continue;
+
+                setting.Value = kvp.Value;
+                appliedCount++;
+            }
+
+            StatusMessage = appliedCount > 0
+                ? $"Imported preset: {appliedCount} setting(s) applied"
+                : "Imported preset had no matching settings for this game";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Failed to import preset: {ex.Message}";
+        }
+    }
+
+    /// <summary>
     /// Opens a folder picker to manually set a game's install path.
     /// </summary>
     [RelayCommand]
@@ -722,6 +805,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 LoadPresets(SelectedGame);
                 
                 StatusMessage = $"Successfully installed mod for {SelectedGame.DisplayName}";
+                _ = UpdateUE4SSInBackgroundAsync(SelectedGame);
             }
             else
             {
@@ -785,6 +869,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 LoadPresets(SelectedGame);
                 
                 StatusMessage = $"Successfully installed mod for {SelectedGame.DisplayName}";
+                _ = UpdateUE4SSInBackgroundAsync(SelectedGame);
             }
             else
             {
@@ -801,6 +886,30 @@ public partial class MainWindowViewModel : ViewModelBase
             InstallModCommand.NotifyCanExecuteChanged();
             InstallFromFileCommand.NotifyCanExecuteChanged();
             UninstallModCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    /// <summary>
+    /// Updates UE4SS.dll to the latest release after a successful mod install.
+    /// Runs invisibly in the background; failures are silent by design since this
+    /// is a best-effort convenience, not part of the install itself.
+    /// </summary>
+    private async Task UpdateUE4SSInBackgroundAsync(Game game)
+    {
+        try
+        {
+            var result = await _ue4ssUpdateService.UpdateGameAsync(game);
+            if (result.Success)
+            {
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    StatusMessage = $"Successfully installed mod for {game.DisplayName} (UE4SS updated)";
+                });
+            }
+        }
+        catch
+        {
+            // Best-effort background update; failures are silent by design.
         }
     }
 

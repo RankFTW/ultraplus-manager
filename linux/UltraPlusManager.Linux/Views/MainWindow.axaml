@@ -358,9 +358,20 @@
                                           PlaceholderText="Select a preset..."
                                           HorizontalAlignment="Stretch"
                                           Margin="0,0,8,0"/>
-                                <Button Grid.Column="1" 
-                                        Content="Delete" 
+                                <Button Grid.Column="1"
+                                        Content="Delete"
                                         Command="{Binding DeletePresetCommand}"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*" Margin="0,8,0,0">
+                                <Button Grid.Column="0" Content="Share Preset"
+                                        Command="{Binding SharePresetCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        Margin="0,0,4,0"/>
+                                <Button Grid.Column="1" Content="Import Preset"
+                                        Command="{Binding ImportPresetCommand}"
+                                        Classes="secondary"
+                                        HorizontalAlignment="Stretch"
+                                        Margin="4,0,0,0"/>
                             </Grid>
                         </StackPanel>
                     </Border>

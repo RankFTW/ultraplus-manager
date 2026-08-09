@@ -23,6 +23,8 @@ public partial class App : Application
     private IModService? _modService;
     private IModVersionService? _modVersionService;
     private IAutoSaveService? _autoSaveService;
+    private IPresetSharingService? _presetSharingService;
+    private IUE4SSUpdateService? _ue4ssUpdateService;
 
     public override void Initialize()
     {
@@ -39,6 +41,8 @@ public partial class App : Application
         _modVersionService = new ModVersionService(_pathService);
         _modService = new ModService(_pathService, _modVersionService);
         _autoSaveService = new AutoSaveService(_configService);
+        _presetSharingService = new PresetSharingService();
+        _ue4ssUpdateService = new UE4SSUpdateService(_pathService);
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -58,7 +62,9 @@ public partial class App : Application
                 _thumbnailService!,
                 _modService!,
                 _modVersionService!,
-                _autoSaveService!);
+                _autoSaveService!,
+                _presetSharingService!,
+                _ue4ssUpdateService!);
             
             desktop.MainWindow = new MainWindow
             {
