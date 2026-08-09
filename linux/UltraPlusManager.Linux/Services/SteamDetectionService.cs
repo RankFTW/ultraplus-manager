@@ -43,7 +43,9 @@ public class SteamDetectionService : ISteamDetectionService
 
         var libraryPaths = GetSteamLibraryPaths();
         var manualOverrides = _manualOverrideService?.LoadOverrides() ?? new Dictionary<string, string>();
-        
+        var installedDirsByNormalizedName = IndexInstalledDirectories(libraryPaths);
+        var searchTerms = gameData.GameSearchTerms ?? new Dictionary<string, string[]>();
+
         Console.WriteLine($"Found {libraryPaths.Count} Steam library paths");
         Console.WriteLine($"Found {manualOverrides.Count} manual overrides");
 
@@ -84,6 +86,16 @@ public class SteamDetectionService : ISteamDetectionService
             else if (!string.IsNullOrEmpty(config.InstallFolder))
             {
                 var gamePath = FindGamePath(config.InstallFolder, libraryPaths);
+
+                // Deep-search fallback: the exact install_folder name wasn't found as an
+                // installed directory (e.g. regional/re-released builds ship under a
+                // different folder name). Try matching by any of the game's known
+                // search-term aliases against actually-installed directory names instead.
+                if (gamePath == null && searchTerms.TryGetValue(gameKey, out var aliases))
+                {
+                    gamePath = FindGamePathByAliases(aliases, installedDirsByNormalizedName);
+                }
+
                 if (gamePath != null)
                 {
                     game.Path = gamePath;
@@ -186,6 +198,70 @@ public class SteamDetectionService : ISteamDetectionService
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Builds a lookup of every installed Steam directory across all libraries, keyed by
+    /// alphanumeric-normalized directory name, so alias matching doesn't have to re-scan
+    /// the filesystem once per game.
+    /// </summary>
+    private Dictionary<string, string> IndexInstalledDirectories(List<string> libraryPaths)
+    {
+        var index = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var libraryPath in libraryPaths)
+        {
+            var commonDir = _pathService.CombinePath(libraryPath, "common");
+            if (!_pathService.DirectoryExists(commonDir))
+                continue;
+
+            try
+            {
+                foreach (var dir in Directory.GetDirectories(commonDir))
+                {
+                    var normalized = NormalizeName(Path.GetFileName(dir));
+                    if (normalized.Length == 0)
+                        continue;
+
+                    // First library wins on collision, matching Steam's own library priority.
+                    if (!index.ContainsKey(normalized))
+                        index[normalized] = dir.Replace("\\", "/");
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error indexing {commonDir}: {ex.Message}");
+            }
+        }
+        return index;
+    }
+
+    /// <summary>
+    /// Matches an installed directory by any of a game's known search-term aliases.
+    /// Requires a minimum normalized length to avoid short-term false positives
+    /// (e.g. an alias like "Ark" matching an unrelated "Arkane" install).
+    /// </summary>
+    private static string? FindGamePathByAliases(string[] aliases, Dictionary<string, string> installedDirsByNormalizedName)
+    {
+        foreach (var alias in aliases)
+        {
+            var normalizedAlias = NormalizeName(alias);
+            if (normalizedAlias.Length <= 5)
+                continue;
+
+            if (installedDirsByNormalizedName.TryGetValue(normalizedAlias, out var path))
+                return path;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Reduces a name to lowercase alphanumeric characters only, for alias comparison.
+    /// </summary>
+    private static string NormalizeName(string name)
+    {
+        if (string.IsNullOrEmpty(name))
+            return string.Empty;
+        return new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
     }
 
     /// <summary>

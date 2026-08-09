@@ -180,20 +180,140 @@ public class SteamDetectionTests
     }
 
     /// <summary>
+    /// Deep-search property: a game whose installed directory name doesn't exactly (or
+    /// case-insensitively) match its configured install_folder - e.g. "Stellar Blade" on
+    /// disk vs. "StellarBlade" in gamedata.json - is still matched via GameSearchTerms
+    /// aliases, using a real temp directory since the alias scan reads the filesystem
+    /// directly rather than through IPathService.
+    /// </summary>
+    [Fact]
+    public void DetectInstalledGames_MatchesByAliasWhenInstallFolderNameDiffers()
+    {
+        var tempRoot = Directory.CreateTempSubdirectory("uplus_test_");
+        try
+        {
+            var steamRoot = tempRoot.FullName;
+            var steamappsPath = Path.Combine(steamRoot, "steamapps");
+            var commonPath = Path.Combine(steamappsPath, "common");
+            var actualInstallDir = Path.Combine(commonPath, "Stellar Blade");
+            Directory.CreateDirectory(actualInstallDir);
+
+            var gameData = new GameData
+            {
+                Version = "1.0.0",
+                SupportedGames = new Dictionary<string, GameConfig>
+                {
+                    ["StellarBlade"] = new GameConfig
+                    {
+                        game_name = "StellarBlade",
+                        full_name = "Stellar Blade",
+                        install_folder = "StellarBlade"
+                    }
+                },
+                GameSearchTerms = new Dictionary<string, string[]>
+                {
+                    ["StellarBlade"] = new[] { "Stellar Blade", "StellarBlade" }
+                }
+            };
+
+            var mockPathService = new MockPathService(
+                new Dictionary<string, bool>
+                {
+                    [steamRoot] = true,
+                    [steamappsPath] = true,
+                    [commonPath] = true
+                },
+                new Dictionary<string, string>
+                {
+                    ["~/.steam/steam"] = steamRoot
+                });
+
+            var service = new SteamDetectionService(mockPathService);
+            var games = service.DetectInstalledGames(gameData);
+
+            Assert.Single(games);
+            Assert.True(games[0].IsInstalled);
+            Assert.Equal(actualInstallDir, games[0].Path);
+        }
+        finally
+        {
+            Directory.Delete(tempRoot.FullName, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// A short alias (normalized length &lt;= 5) must not be used for matching, to avoid
+    /// false positives like a generic term matching an unrelated install.
+    /// </summary>
+    [Fact]
+    public void DetectInstalledGames_IgnoresShortAliasesToAvoidFalsePositives()
+    {
+        var tempRoot = Directory.CreateTempSubdirectory("uplus_test_");
+        try
+        {
+            var steamRoot = tempRoot.FullName;
+            var steamappsPath = Path.Combine(steamRoot, "steamapps");
+            var commonPath = Path.Combine(steamappsPath, "common");
+            Directory.CreateDirectory(Path.Combine(commonPath, "Ark"));
+
+            var gameData = new GameData
+            {
+                Version = "1.0.0",
+                SupportedGames = new Dictionary<string, GameConfig>
+                {
+                    ["SomeOtherGame"] = new GameConfig
+                    {
+                        game_name = "SomeOtherGame",
+                        install_folder = "SomeOtherGameFolder"
+                    }
+                },
+                GameSearchTerms = new Dictionary<string, string[]>
+                {
+                    ["SomeOtherGame"] = new[] { "Ark" }
+                }
+            };
+
+            var mockPathService = new MockPathService(
+                new Dictionary<string, bool>
+                {
+                    [steamRoot] = true,
+                    [steamappsPath] = true,
+                    [commonPath] = true
+                },
+                new Dictionary<string, string>
+                {
+                    ["~/.steam/steam"] = steamRoot
+                });
+
+            var service = new SteamDetectionService(mockPathService);
+            var games = service.DetectInstalledGames(gameData);
+
+            Assert.Single(games);
+            Assert.False(games[0].IsInstalled);
+        }
+        finally
+        {
+            Directory.Delete(tempRoot.FullName, recursive: true);
+        }
+    }
+
+    /// <summary>
     /// Mock PathService for testing without filesystem access.
     /// </summary>
     private class MockPathService : IPathService
     {
         private readonly Dictionary<string, bool> _existingPaths;
+        private readonly Dictionary<string, string> _expandOverrides;
 
-        public MockPathService(Dictionary<string, bool> existingPaths)
+        public MockPathService(Dictionary<string, bool> existingPaths, Dictionary<string, string>? expandOverrides = null)
         {
             _existingPaths = existingPaths;
+            _expandOverrides = expandOverrides ?? new Dictionary<string, string>();
         }
 
         public string GetDataPath() => "/mock/data";
         public string GetGameDatabasePath() => "/mock/data/gamedata.json";
-        
+
         public string CombinePath(params string[] paths)
         {
             return string.Join("/", paths).Replace("//", "/");
@@ -213,6 +333,10 @@ public class SteamDetectionTests
 
         public string ExpandPath(string path)
         {
+            if (_expandOverrides.TryGetValue(path, out var overridden))
+            {
+                return overridden;
+            }
             if (path.StartsWith("~/"))
             {
                 return path; // Keep as-is for mock
