@@ -1,3 +1,5 @@
+using System.Threading.Tasks;
+
 namespace UltraPlusManager.Linux.Services;
 
 /// <summary>
@@ -11,4 +13,11 @@ public interface IDescriptionOverrideService
     /// override exists (missing, ignored via a leading '!', or blank).
     /// </summary>
     string? GetOverride(string settingKey);
+
+    /// <summary>
+    /// Downloads the latest description_overrides.json from CloudFront, caches it
+    /// locally, and reloads the in-memory overrides. Returns false (leaving the
+    /// existing cache/embedded data in place) on any network or validation failure.
+    /// </summary>
+    Task<bool> SyncFromCloudAsync();
 }

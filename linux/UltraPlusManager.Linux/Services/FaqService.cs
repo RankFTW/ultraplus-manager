@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net.Http;
 using System.Reflection;
 using System.Text.Json;
+using System.Threading.Tasks;
 using UltraPlusManager.Linux.Models;
 
 namespace UltraPlusManager.Linux.Services;
@@ -10,12 +12,14 @@ namespace UltraPlusManager.Linux.Services;
 /// <inheritdoc cref="IFaqService"/>
 /// <remarks>
 /// Loads entries from a local cache file (priority 1, so content can be updated without
-/// shipping a new build) or the embedded resource (priority 2/fallback).
+/// shipping a new build) or the embedded resource (priority 2/fallback). The cache file
+/// can now be refreshed at runtime via <see cref="SyncFromCloudAsync"/>.
 /// </remarks>
 public class FaqService : IFaqService
 {
     private const string CacheFileName = "faq.json";
     private const string EmbeddedResourceName = "UltraPlusManager.Linux.Data.UltraPlusSettings_FAQ.json";
+    private const string CloudFrontUrl = "https://d25cpafae92g0h.cloudfront.net/faq.json";
 
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
@@ -24,19 +28,48 @@ public class FaqService : IFaqService
     };
 
     private readonly IPathService _pathService;
+    private readonly HttpClient _httpClient;
     private List<FaqEntry> _entries = new();
 
     public FaqService(IPathService pathService)
     {
         _pathService = pathService;
+        _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        _httpClient.DefaultRequestHeaders.Add("User-Agent", "UltraPlusManager.Linux/1.0");
         LoadEntries();
     }
 
     public IReadOnlyList<FaqEntry> GetEntries() => _entries;
 
+    public async Task<bool> SyncFromCloudAsync()
+    {
+        try
+        {
+            var response = await _httpClient.GetAsync(CloudFrontUrl);
+            if (!response.IsSuccessStatusCode)
+                return false;
+
+            var json = await response.Content.ReadAsStringAsync();
+            var loaded = JsonSerializer.Deserialize<List<FaqEntry>>(json, SerializerOptions);
+            if (!AssignIfValid(loaded))
+                return false;
+
+            var cachePath = GetCachePath();
+            Directory.CreateDirectory(Path.GetDirectoryName(cachePath)!);
+            await File.WriteAllTextAsync(cachePath, json);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private string GetCachePath() => Path.Combine(_pathService.GetDataPath(), CacheFileName);
+
     private void LoadEntries()
     {
-        var cachePath = Path.Combine(_pathService.GetDataPath(), CacheFileName);
+        var cachePath = GetCachePath();
         if (File.Exists(cachePath) && TryLoadFromFile(cachePath))
             return;
 
