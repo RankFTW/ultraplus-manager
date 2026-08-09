@@ -31,6 +31,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly IUE4SSUpdateService _ue4ssUpdateService;
     private readonly IAddonService _addonService;
     private readonly IFaqService _faqService;
+    private readonly IConfigCategoryService _configCategoryService;
 
     [ObservableProperty]
     private ObservableCollection<Game> _games = new();
@@ -80,6 +81,9 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private ObservableCollection<GameAddon> _addons = new();
 
+    [ObservableProperty]
+    private ObservableCollection<ConfigCategoryGroup> _configCategories = new();
+
     /// <summary>Static FAQ content, loaded once at startup.</summary>
     public IReadOnlyList<FaqEntry> FaqEntries => _faqService.GetEntries();
     
@@ -125,7 +129,8 @@ public partial class MainWindowViewModel : ViewModelBase
         IPresetSharingService presetSharingService,
         IUE4SSUpdateService ue4ssUpdateService,
         IAddonService addonService,
-        IFaqService faqService)
+        IFaqService faqService,
+        IConfigCategoryService configCategoryService)
     {
         _gameDatabaseService = gameDatabaseService;
         _steamDetectionService = steamDetectionService;
@@ -140,6 +145,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _ue4ssUpdateService = ue4ssUpdateService;
         _addonService = addonService;
         _faqService = faqService;
+        _configCategoryService = configCategoryService;
 
         // Subscribe to thumbnail updates
         _thumbnailService.ThumbnailsUpdated += OnThumbnailsUpdated;
@@ -165,7 +171,8 @@ public partial class MainWindowViewModel : ViewModelBase
         new PresetSharingService(),
         new UE4SSUpdateService(new PathService()),
         new AddonService(new PathService()),
-        new FaqService(new PathService()))
+        new FaqService(new PathService()),
+        new ConfigCategoryService(new PathService()))
     {
     }
     
@@ -223,6 +230,7 @@ public partial class MainWindowViewModel : ViewModelBase
             // Unsubscribe from settings before clearing
             UnsubscribeFromSettingChanges();
             ConfigSettings.Clear();
+            ConfigCategories.Clear();
             AvailablePresets.Clear();
             AvailableModVersions.Clear();
             Addons.Clear();
@@ -276,9 +284,58 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             ConfigSettings.Add(setting);
         }
-        
+
         // Subscribe to changes on all settings for auto-save
         SubscribeToSettingChanges();
+
+        RebuildConfigCategories();
+    }
+
+    private static readonly string[] DefaultExpandedCategories = { "System", "U+ Custom" };
+
+    /// <summary>
+    /// Groups the currently loaded ConfigSettings into display categories, expanding
+    /// the most commonly-used ones by default.
+    /// </summary>
+    private void RebuildConfigCategories()
+    {
+        ConfigCategories.Clear();
+        foreach (var group in _configCategoryService.CategorizeSettings(ConfigSettings))
+        {
+            group.IsExpanded = DefaultExpandedCategories.Contains(group.Name);
+            ConfigCategories.Add(group);
+        }
+    }
+
+    /// <summary>
+    /// Restores the selected game's config to its shipped defaults by copying the
+    /// .default backup over the live config, then reloading through the normal pipeline.
+    /// </summary>
+    [RelayCommand]
+    private void ResetToDefaults()
+    {
+        if (SelectedGame == null) return;
+
+        var configPath = _configService.GetConfigPath(SelectedGame);
+        if (configPath == null) return;
+
+        var defaultPath = configPath.Replace(".ini", ".default");
+        if (!System.IO.File.Exists(defaultPath))
+        {
+            StatusMessage = "No default configuration found to restore";
+            return;
+        }
+
+        try
+        {
+            System.IO.File.Copy(defaultPath, configPath, overwrite: true);
+            LoadGameConfig(SelectedGame);
+            StatusMessage = "Configuration reset to defaults";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Failed to reset configuration: {ex.Message}";
+        }
     }
     
     /// <summary>

@@ -421,54 +421,69 @@
                     <!-- Configuration Card -->
                     <Border Background="#3C3C3C" CornerRadius="8" Padding="16">
                         <StackPanel>
-                            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,15">
-                                <TextBlock Grid.Column="0" Text="Ultra+ Configuration" 
+                            <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,15">
+                                <TextBlock Grid.Column="0" Text="Ultra+ Configuration"
                                            FontSize="20" FontWeight="Bold"/>
                                 <!-- Auto-saving indicator -->
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" 
+                                <StackPanel Grid.Column="1" Orientation="Horizontal"
                                             VerticalAlignment="Center"
                                             IsVisible="{Binding IsAutoSaving}">
-                                    <ProgressBar IsIndeterminate="True" 
-                                                 Width="16" Height="16" 
+                                    <ProgressBar IsIndeterminate="True"
+                                                 Width="16" Height="16"
                                                  Margin="0,0,6,0"/>
-                                    <TextBlock Text="Saving..." 
-                                               FontSize="12" 
+                                    <TextBlock Text="Saving..."
+                                               FontSize="12"
                                                Opacity="0.7"
                                                VerticalAlignment="Center"/>
                                 </StackPanel>
+                                <Button Grid.Column="2" Content="Reset to Defaults"
+                                        Command="{Binding ResetToDefaultsCommand}"
+                                        Margin="12,0,0,0"/>
                             </Grid>
-                            
-                            <ItemsControl ItemsSource="{Binding ConfigSettings}">
+
+                            <ItemsControl ItemsSource="{Binding ConfigCategories}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="models:ConfigSetting">
-                                        <Border Background="#2D2D30" CornerRadius="4" 
-                                                Padding="10" Margin="0,0,0,6">
-                                            <Grid ColumnDefinitions="*,Auto">
-                                                <StackPanel Grid.Column="0">
-                                                    <TextBlock Text="{Binding Key}" 
-                                                               FontWeight="SemiBold" FontSize="13"/>
-                                                    <TextBlock Text="{Binding Description}" 
-                                                               Opacity="0.7" TextWrapping="Wrap" 
-                                                               FontSize="11"
-                                                               IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                                                </StackPanel>
-                                                
-                                                <!-- ComboBox for settings with options -->
-                                                <ComboBox Grid.Column="1" 
-                                                          ItemsSource="{Binding Options}"
-                                                          SelectedItem="{Binding Value}"
-                                                          Width="160"
-                                                          VerticalAlignment="Center"
-                                                          IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-                                                
-                                                <!-- TextBox for settings without options -->
-                                                <TextBox Grid.Column="1"
-                                                         Text="{Binding Value}"
-                                                         Width="160"
-                                                         VerticalAlignment="Center"
-                                                         IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNull}}"/>
-                                            </Grid>
-                                        </Border>
+                                    <DataTemplate x:DataType="models:ConfigCategoryGroup">
+                                        <Expander Header="{Binding HeaderText}"
+                                                  IsExpanded="{Binding IsExpanded}"
+                                                  Margin="0,0,0,6"
+                                                  HorizontalAlignment="Stretch"
+                                                  HorizontalContentAlignment="Stretch">
+                                            <ItemsControl ItemsSource="{Binding Settings}" Margin="0,8,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="models:ConfigSetting">
+                                                        <Border Background="#2D2D30" CornerRadius="4"
+                                                                Padding="10" Margin="0,0,0,6">
+                                                            <Grid ColumnDefinitions="*,Auto">
+                                                                <StackPanel Grid.Column="0">
+                                                                    <TextBlock Text="{Binding DisplayName}"
+                                                                               FontWeight="SemiBold" FontSize="13"/>
+                                                                    <TextBlock Text="{Binding Description}"
+                                                                               Opacity="0.7" TextWrapping="Wrap"
+                                                                               FontSize="11"
+                                                                               IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                                </StackPanel>
+
+                                                                <!-- ComboBox for settings with options -->
+                                                                <ComboBox Grid.Column="1"
+                                                                          ItemsSource="{Binding Options}"
+                                                                          SelectedItem="{Binding Value}"
+                                                                          Width="160"
+                                                                          VerticalAlignment="Center"
+                                                                          IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+
+                                                                <!-- TextBox for settings without options -->
+                                                                <TextBox Grid.Column="1"
+                                                                         Text="{Binding Value}"
+                                                                         Width="160"
+                                                                         VerticalAlignment="Center"
+                                                                         IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Expander>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

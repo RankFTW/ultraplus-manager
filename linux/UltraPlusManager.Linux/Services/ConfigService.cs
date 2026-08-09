@@ -15,10 +15,22 @@ namespace UltraPlusManager.Linux.Services;
 public class ConfigService : IConfigService
 {
     private readonly IPathService _pathService;
+    private readonly ISettingNameOverrideService _nameOverrideService;
+    private readonly IDescriptionOverrideService _descriptionOverrideService;
 
     public ConfigService(IPathService pathService)
+        : this(pathService, new SettingNameOverrideService(pathService), new DescriptionOverrideService(pathService))
+    {
+    }
+
+    public ConfigService(
+        IPathService pathService,
+        ISettingNameOverrideService nameOverrideService,
+        IDescriptionOverrideService descriptionOverrideService)
     {
         _pathService = pathService;
+        _nameOverrideService = nameOverrideService;
+        _descriptionOverrideService = descriptionOverrideService;
     }
 
     /// <inheritdoc/>
@@ -53,7 +65,8 @@ public class ConfigService : IConfigService
                     var setting = new ConfigSetting
                     {
                         Key = parserSetting.Key,
-                        Description = parserSetting.Description,
+                        FriendlyName = _nameOverrideService.GetDisplayName(parserSetting.Key),
+                        Description = _descriptionOverrideService.GetOverride(parserSetting.Key) ?? parserSetting.Description,
                         DefaultValue = parserSetting.DefaultValue ?? defaultValues.GetValueOrDefault(parserSetting.Key, ""),
                         Category = parserSetting.Category,
                         // Set numeric properties first
@@ -79,6 +92,8 @@ public class ConfigService : IConfigService
                     settings.Add(new ConfigSetting
                     {
                         Key = kvp.Key,
+                        FriendlyName = _nameOverrideService.GetDisplayName(kvp.Key),
+                        Description = _descriptionOverrideService.GetOverride(kvp.Key),
                         Value = kvp.Value,
                         DefaultValue = defaultValues.GetValueOrDefault(kvp.Key, "")
                     });
