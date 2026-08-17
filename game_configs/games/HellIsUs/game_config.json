@@ -1,0 +1,18 @@
+{
+  "name": "HellIsUs",
+  "full_name": "Hell is Us",
+  "version": "1.0.1",
+  "ue_game_path": "HellIsUs",
+  "nexus_url": "",
+  "wiki_url": "https://theultraplace.com/games/hellisus",
+  "flags": {
+    "gamepass": false,
+    "no_console": false,
+    "no_ue4ss": false,
+    "no_pak": false,
+    "without_ue4ss": false
+  },
+  "custom_repak": null,
+  "ue4ss_version": null,
+  "extensions_v2": true
+}

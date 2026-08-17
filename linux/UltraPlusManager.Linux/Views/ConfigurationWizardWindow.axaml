@@ -1,0 +1,183 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:models="using:UltraPlusManager.Linux.Models"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="820" d:DesignHeight="700"
+        x:Class="UltraPlusManager.Linux.Views.ConfigurationWizardWindow"
+        Title="Configuration Wizard"
+        Width="820" Height="700"
+        MinWidth="480" MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        Background="#1E1E1E">
+
+    <Window.Styles>
+        <Style Selector="TextBlock">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="Background" Value="#3C3C3C"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#4D4D4D"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="Background" Value="#3C3C3C"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#4D4D4D"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="Button">
+            <Setter Property="Background" Value="#3C3C3C"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#4D4D4D"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="Button.accent">
+            <Setter Property="Background" Value="#8C55F4"/>
+            <Setter Property="BorderBrush" Value="#8C55F4"/>
+        </Style>
+        <Style Selector="Button:disabled">
+            <Setter Property="Opacity" Value="0.4"/>
+        </Style>
+        <Style Selector="TabItem">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="CheckBox, RadioButton">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+    </Window.Styles>
+
+    <Grid Margin="20" RowDefinitions="Auto,*,Auto">
+        <TextBlock Grid.Row="0" Text="Configuration Wizard" FontSize="18" FontWeight="Bold" Margin="0,0,0,12"/>
+
+        <TabControl Grid.Row="1" x:Name="WizardTabs" SelectionChanged="WizardTabs_SelectionChanged">
+            <TabItem Header="Presets">
+                <ScrollViewer>
+                    <StackPanel Spacing="16" Margin="4">
+                        <Border x:Name="ResetSection" Background="#2D2D30" CornerRadius="4" Padding="12">
+                            <CheckBox x:Name="ResetSettingsCheckBox" Content="Reset all settings to shipped defaults first"/>
+                        </Border>
+
+                        <Border x:Name="DefaultsSection" Background="#2D2D30" CornerRadius="4" Padding="12">
+                            <CheckBox x:Name="ApplyDefaultsCheckBox" Content="Apply recommended baseline defaults" IsChecked="True"/>
+                        </Border>
+
+                        <Border x:Name="QualitySection" Background="#2D2D30" CornerRadius="4" Padding="12">
+                            <StackPanel>
+                                <TextBlock Text="Quality preset (optional)" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <StackPanel x:Name="QualityPresetOptions" Spacing="4"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="OtherPresetsSection" Background="#2D2D30" CornerRadius="4" Padding="12">
+                            <StackPanel>
+                                <TextBlock Text="Additional presets (optional)" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <StackPanel x:Name="OtherPresetOptions" Spacing="4"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem x:Name="SystemTab" Header="System">
+                <ScrollViewer>
+                    <StackPanel Spacing="8" Margin="4">
+                        <Border x:Name="HdrOptionRecommendation" IsVisible="False" Background="#2D2D30" CornerRadius="4" Padding="12">
+                            <TextBlock TextWrapping="Wrap"
+                                       Text="This game has an HDR option - consider enabling it if your display supports HDR."/>
+                        </Border>
+
+                        <Border x:Name="DenoiserSection" IsVisible="False" Background="#2D2D30" CornerRadius="4" Padding="12">
+                            <StackPanel>
+                                <TextBlock x:Name="DenoiserQuestion" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="DenoiserAnswer" Opacity="0.8" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="SystemSettingsSection" Background="Transparent">
+                            <ItemsControl x:Name="SystemSettingsItems">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ConfigSetting">
+                                        <Border Background="#2D2D30" CornerRadius="4" Padding="10" Margin="0,0,0,6">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13"/>
+                                                    <TextBlock Text="{Binding Description}" Opacity="0.7" TextWrapping="Wrap" FontSize="11"
+                                                               IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                </StackPanel>
+                                                <ComboBox Grid.Column="1" ItemsSource="{Binding Options}" SelectedItem="{Binding Value}"
+                                                          Width="160" VerticalAlignment="Center"
+                                                          IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                                <TextBox Grid.Column="1" Text="{Binding Value}" Width="160" VerticalAlignment="Center"
+                                                         IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem x:Name="CustomTab" Header="U+ Custom">
+                <ScrollViewer>
+                    <ItemsControl x:Name="CustomSettingsItems" Margin="4">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:ConfigSetting">
+                                <Border Background="#2D2D30" CornerRadius="4" Padding="10" Margin="0,0,0,6">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13"/>
+                                            <TextBlock Text="{Binding Description}" Opacity="0.7" TextWrapping="Wrap" FontSize="11"
+                                                       IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" ItemsSource="{Binding Options}" SelectedItem="{Binding Value}"
+                                                  Width="160" VerticalAlignment="Center"
+                                                  IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                        <TextBox Grid.Column="1" Text="{Binding Value}" Width="160" VerticalAlignment="Center"
+                                                 IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem x:Name="PostProcessingTab" Header="Postprocessing">
+                <ScrollViewer>
+                    <ItemsControl x:Name="PostProcessingSettingsItems" Margin="4">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:ConfigSetting">
+                                <Border Background="#2D2D30" CornerRadius="4" Padding="10" Margin="0,0,0,6">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13"/>
+                                            <TextBlock Text="{Binding Description}" Opacity="0.7" TextWrapping="Wrap" FontSize="11"
+                                                       IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" ItemsSource="{Binding Options}" SelectedItem="{Binding Value}"
+                                                  Width="160" VerticalAlignment="Center"
+                                                  IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                        <TextBox Grid.Column="1" Text="{Binding Value}" Width="160" VerticalAlignment="Center"
+                                                 IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="0,16,0,0">
+            <Button Grid.Column="0" x:Name="PrevTabButton" Content="◀ Prev" Click="PrevTab_Click"/>
+            <Button Grid.Column="1" x:Name="NextTabButton" Content="Next ▶" Click="NextTab_Click" Margin="8,0,0,0"/>
+            <Button Grid.Column="3" x:Name="CancelButton" Content="Cancel" Click="OnCancelClick" Margin="0,0,8,0"/>
+            <Button Grid.Column="4" x:Name="ApplyButton" Content="Apply" Classes="accent" Click="OnApplyClick"/>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,529 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:UltraPlusManager.Linux.ViewModels"
+        xmlns:models="using:UltraPlusManager.Linux.Models"
+        xmlns:converters="using:UltraPlusManager.Linux.Converters"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="700"
+        x:Class="UltraPlusManager.Linux.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="Ultra+ Manager (Linux)"
+        Icon="/Assets/Icon/U_LOGO_3.ico"
+        Width="1200" Height="700"
+        MinWidth="800" MinHeight="500"
+        FontSize="{Binding FontSize}">
+
+    <Design.DataContext>
+        <vm:MainWindowViewModel/>
+    </Design.DataContext>
+
+    <Window.Resources>
+        <SolidColorBrush x:Key="AccentBrushPurple" Color="#8C55F4"/>
+        <SolidColorBrush x:Key="AccentBrushBlue" Color="#3C64E8"/>
+        <SolidColorBrush x:Key="AccentBrushGreen" Color="#419947"/>
+        <SolidColorBrush x:Key="LayerFillColor" Color="#2D2D30"/>
+        <SolidColorBrush x:Key="CardBackgroundColor" Color="#3C3C3C"/>
+        <SolidColorBrush x:Key="PageBackgroundColor" Color="#1E1E1E"/>
+        <SolidColorBrush x:Key="DividerColor" Color="#4D4D4D"/>
+        <converters:FilePathToImageConverter x:Key="FilePathToImageConverter"/>
+    </Window.Resources>
+
+    <Window.Styles>
+        <Style Selector="TextBlock">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="Background" Value="#3C3C3C"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#4D4D4D"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="Button">
+            <Setter Property="Background" Value="#3C3C3C"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#4D4D4D"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="Button:pointerover">
+            <Setter Property="Background" Value="#4D4D4D"/>
+        </Style>
+        <Style Selector="Button.accent">
+            <Setter Property="Background" Value="#8C55F4"/>
+            <Setter Property="BorderBrush" Value="#8C55F4"/>
+        </Style>
+        <Style Selector="Button.accent:pointerover">
+            <Setter Property="Background" Value="#9D6FF5"/>
+        </Style>
+        <Style Selector="Button.secondary">
+            <Setter Property="Background" Value="#3C64E8"/>
+            <Setter Property="BorderBrush" Value="#3C64E8"/>
+        </Style>
+        <Style Selector="Button.secondary:pointerover">
+            <Setter Property="Background" Value="#4D75F9"/>
+        </Style>
+        <Style Selector="ListBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+        <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="Background" Value="#3C3C3C"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#4D4D4D"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+    </Window.Styles>
+
+    <Grid ColumnDefinitions="400,*" Background="#1E1E1E">
+        
+        <!-- Left Sidebar - Game List -->
+        <Border Grid.Column="0" Background="#2D2D30" Padding="10">
+            <Grid RowDefinitions="Auto,0.3*,Auto,Auto,Auto,0.7*">
+                
+                <!-- Row 0: Buttons -->
+                <Grid Grid.Row="0" Margin="0,0,0,10" ColumnDefinitions="*,Auto,Auto,Auto">
+                    <Button Grid.Column="0" Content="Refresh Games"
+                            Command="{Binding RefreshGamesCommand}"
+                            HorizontalAlignment="Stretch"
+                            Margin="0,0,8,0"/>
+                    <Button Grid.Column="1" Content="Sync Database"
+                            Command="{Binding SyncDatabaseCommand}"
+                            Classes="secondary"
+                            Margin="0,0,8,0"/>
+                    <Button Grid.Column="2" Content="FAQ"
+                            Command="{Binding ShowFaqCommand}"
+                            Margin="0,0,8,0"/>
+                    <Button Grid.Column="3" Content="⚙" ToolTip.Tip="Settings"
+                            Click="Settings_Click"/>
+                </Grid>
+                
+                <!-- Row 1: Game Thumbnail -->
+                <Border Grid.Row="1" Background="#3C3C3C" CornerRadius="8" Margin="0,0,0,10"
+                        ClipToBounds="True">
+                    <Grid>
+                        <Image Source="{Binding SelectedGame.ThumbnailPath, Converter={StaticResource FilePathToImageConverter}}"
+                               Stretch="Uniform"/>
+                        <TextBlock Text="No Image" 
+                                   HorizontalAlignment="Center" 
+                                   VerticalAlignment="Center" 
+                                   Opacity="0.6"
+                                   IsVisible="{Binding SelectedGame.ThumbnailPath, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
+                    </Grid>
+                </Border>
+                
+                <!-- Row 2: Search Box -->
+                <TextBox Grid.Row="2" 
+                         Watermark="Search games..." 
+                         Text="{Binding SearchText}" 
+                         Margin="0,0,0,10"
+                         Padding="10,8"/>
+                
+                <!-- Row 3: Game Title -->
+                <Grid Grid.Row="3" Margin="0,0,0,5">
+                    <TextBlock Text="{Binding SelectedGame.DisplayName}" 
+                               FontSize="16" FontWeight="Bold"
+                               VerticalAlignment="Center"/>
+                </Grid>
+                
+                <!-- Row 4: Separator -->
+                <Border Grid.Row="4" Height="1" Background="#4D4D4D" Margin="0,5,0,10"/>
+                
+                <!-- Row 5: Game List -->
+                <ScrollViewer Grid.Row="5" Padding="0,0,12,0">
+                    <StackPanel>
+                        <!-- Detected Games -->
+                        <ListBox ItemsSource="{Binding InstalledGames}" 
+                                 SelectedItem="{Binding SelectedGame}"
+                                 IsVisible="{Binding InstalledGames.Count}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:Game">
+                                    <Border Background="#3C3C3C" 
+                                            Margin="12,2,2,2" Padding="12,8" CornerRadius="4">
+                                        <Border.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="Remove Manual Override"
+                                                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveOverrideCommand}"
+                                                          CommandParameter="{Binding}"
+                                                          IsVisible="{Binding HasManualOverride}"/>
+                                            </ContextMenu>
+                                        </Border.ContextMenu>
+                                        <Grid ColumnDefinitions="40,*,Auto,Auto">
+                                            <!-- Thumbnail -->
+                                            <Border Grid.Column="0" Width="32" Height="32" 
+                                                    CornerRadius="4" Background="#2D2D30" Margin="0,0,8,0"
+                                                    ClipToBounds="True">
+                                                <Image Source="{Binding ThumbnailPath, Converter={StaticResource FilePathToImageConverter}}"
+                                                       Stretch="UniformToFill"/>
+                                            </Border>
+                                            <!-- Game Info -->
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding DisplayName}" 
+                                                           FontWeight="SemiBold" FontSize="13"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Platform}" 
+                                                               FontSize="11" Opacity="0.8"/>
+                                                    <TextBlock Text=" (Manual)" 
+                                                               FontSize="11" Opacity="0.6"
+                                                               IsVisible="{Binding HasManualOverride}"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <!-- U+ Badge -->
+                                            <Border Grid.Column="2" 
+                                                    Background="#8C55F4" 
+                                                    CornerRadius="8" 
+                                                    Padding="6,1,6,2"
+                                                    VerticalAlignment="Center"
+                                                    Margin="4,0,0,0"
+                                                    IsVisible="{Binding HasUltraPlus}">
+                                                <TextBlock Text="U+" FontSize="10" FontWeight="Bold"/>
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        
+                        <!-- Not Detected Header -->
+                        <TextBlock Text="Not Detected" 
+                                   FontWeight="SemiBold" 
+                                   Margin="0,10,0,5" 
+                                   Opacity="0.7" 
+                                   FontSize="12"
+                                   IsVisible="{Binding NotInstalledGames.Count}"/>
+                        
+                        <!-- Not Detected Games - Click to set path manually -->
+                        <ItemsControl ItemsSource="{Binding NotInstalledGames}"
+                                      IsVisible="{Binding NotInstalledGames.Count}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:Game">
+                                    <Button Background="#3C3C3C" 
+                                            Margin="12,2,6,2" Padding="12,8" 
+                                            CornerRadius="4" Opacity="0.6"
+                                            HorizontalAlignment="Stretch" 
+                                            HorizontalContentAlignment="Left"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectGamePathCommand}"
+                                            CommandParameter="{Binding}"
+                                            ToolTip.Tip="Click to select game install folder">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="📁" FontSize="12" Margin="0,0,6,0"/>
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="12"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+        
+        <!-- Right Panel - Game Details -->
+        <Border Grid.Column="1" Background="#1E1E1E" Padding="20">
+            <ScrollViewer Padding="0,0,16,0">
+                <StackPanel IsVisible="{Binding SelectedGame, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    
+                    <!-- Game Information Card -->
+                    <Border Background="#3C3C3C" CornerRadius="8" Padding="16" Margin="0,0,0,20">
+                        <StackPanel>
+                            <!-- Title -->
+                            <TextBlock Text="{Binding SelectedGame.DisplayName}" 
+                                       FontSize="28" FontWeight="Bold" Margin="0,0,0,8"/>
+                            
+                            <Grid ColumnDefinitions="*,*">
+                                <!-- Left Column -->
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock FontSize="14" Margin="0,2">
+                                        <Run Text="Platform: "/>
+                                        <Run Text="{Binding SelectedGame.Platform}"/>
+                                    </TextBlock>
+                                    <TextBlock FontSize="14" Margin="0,2" TextWrapping="Wrap">
+                                        <Run Text="Path: "/>
+                                        <Run Text="{Binding SelectedGame.Path}"/>
+                                    </TextBlock>
+                                </StackPanel>
+                                
+                                <!-- Right Column -->
+                                <Grid Grid.Column="1" Margin="12,0,0,0" 
+                                      ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Status: " Margin="0,2"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Margin="8,2,0,2">
+                                        <Run Text="{Binding SelectedGame.IsInstalled}"/>
+                                    </TextBlock>
+                                    
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Components: " Margin="0,2"/>
+                                    <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="8,2,0,2">
+                                        <Border Background="#8C55F4" CornerRadius="4" Padding="4,2" Margin="0,0,8,0"
+                                                IsVisible="{Binding SelectedGame.HasUltraPlus}">
+                                            <TextBlock Text="MOD" FontSize="12"/>
+                                        </Border>
+                                        <TextBlock Text="None" Opacity="0.6" 
+                                                   IsVisible="{Binding !SelectedGame.HasUltraPlus}"/>
+                                    </StackPanel>
+                                    
+                                    <!-- Installed Mod Version -->
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Mod Version: " Margin="0,2"
+                                               IsVisible="{Binding SelectedGame.HasUltraPlus}"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Margin="8,2,0,2"
+                                               IsVisible="{Binding SelectedGame.HasUltraPlus}"
+                                               Text="{Binding InstalledModVersion, FallbackValue='Unknown'}"/>
+                                </Grid>
+                            </Grid>
+                            
+                            <!-- Mod Installation Actions -->
+                            <Border Height="1" Background="#4D4D4D" Margin="0,12,0,12"/>
+                            
+                            <!-- Mod Status Row -->
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                <TextBlock Text="Mod Status: " FontSize="14" Opacity="0.8"/>
+                                <TextBlock Text="Installed" FontSize="14" Foreground="#419947"
+                                           IsVisible="{Binding SelectedGame.HasUltraPlus}"/>
+                                <TextBlock Text="Not Installed" FontSize="14" Opacity="0.6"
+                                           IsVisible="{Binding !SelectedGame.HasUltraPlus}"/>
+                            </StackPanel>
+                            
+                            <!-- Install/Update Section -->
+                            <Border Background="#2D2D30" CornerRadius="6" Padding="12" Margin="0,0,0,12"
+                                    IsVisible="{Binding SelectedGame.IsInstalled}">
+                                <StackPanel>
+                                    <TextBlock Text="Install / Update" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                    
+                                    <!-- Version Selection + Install Button Row -->
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                                        <ComboBox Grid.Column="0" 
+                                                  ItemsSource="{Binding AvailableModVersions}"
+                                                  SelectedItem="{Binding SelectedModVersion}"
+                                                  PlaceholderText="Select version (latest if empty)"
+                                                  HorizontalAlignment="Stretch"
+                                                  Margin="0,0,8,0">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="models:ModVersion">
+                                                    <TextBlock>
+                                                        <Run Text="v"/>
+                                                        <Run Text="{Binding Version}"/>
+                                                        <Run Text=" ("/>
+                                                        <Run Text="{Binding LastModified, StringFormat='{}{0:yyyy-MM-dd}'}"/>
+                                                        <Run Text=")"/>
+                                                    </TextBlock>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <Button Grid.Column="1" 
+                                                Command="{Binding InstallModCommand}"
+                                                Classes="accent"
+                                                MinWidth="100">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="Update" IsVisible="{Binding SelectedGame.HasUltraPlus}"/>
+                                                <TextBlock Text="Install" IsVisible="{Binding !SelectedGame.HasUltraPlus}"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                    
+                                    <!-- Or install from file -->
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Or install from file: " FontSize="12" Opacity="0.7" 
+                                                   VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <Button Content="Browse ZIP..."
+                                                Command="{Binding InstallFromFileCommand}"
+                                                FontSize="12"
+                                                Padding="8,4"
+                                                ToolTip.Tip="Install mod from a local ZIP file"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            
+                            <!-- Uninstall Button - visible when mod is installed -->
+                            <Button Content="Uninstall Mod" 
+                                    Command="{Binding UninstallModCommand}"
+                                    IsVisible="{Binding SelectedGame.HasUltraPlus}"
+                                    HorizontalAlignment="Left"/>
+                            
+                            <!-- Loading Indicator for Install/Uninstall -->
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
+                                        IsVisible="{Binding IsLoading}">
+                                <ProgressBar IsIndeterminate="True" Width="100" Height="4" Margin="0,0,8,0"/>
+                                <TextBlock Text="Processing..." FontSize="12" Opacity="0.8"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    
+                    <!-- Presets Card -->
+                    <Border Background="#3C3C3C" CornerRadius="8" Padding="16" Margin="0,0,0,20">
+                        <StackPanel>
+                            <TextBlock Text="Presets" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <ComboBox Grid.Column="0" 
+                                          ItemsSource="{Binding AvailablePresets}"
+                                          SelectedItem="{Binding SelectedPreset}"
+                                          PlaceholderText="Select a preset..."
+                                          HorizontalAlignment="Stretch"
+                                          Margin="0,0,8,0"/>
+                                <Button Grid.Column="1"
+                                        Content="Delete"
+                                        Command="{Binding DeletePresetCommand}"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*" Margin="0,8,0,0">
+                                <Button Grid.Column="0" Content="Share Preset"
+                                        Command="{Binding SharePresetCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        Margin="0,0,4,0"/>
+                                <Button Grid.Column="1" Content="Import Preset"
+                                        Command="{Binding ImportPresetCommand}"
+                                        Classes="secondary"
+                                        HorizontalAlignment="Stretch"
+                                        Margin="4,0,0,0"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                    
+                    <!-- Addons Card -->
+                    <Border Background="#3C3C3C" CornerRadius="8" Padding="16" Margin="0,0,0,20"
+                            IsVisible="{Binding !!Addons.Count}">
+                        <StackPanel>
+                            <TextBlock Text="Addons" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                            <ItemsControl ItemsSource="{Binding Addons}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:GameAddon">
+                                        <Border Background="#2D2D30" CornerRadius="4"
+                                                Padding="10" Margin="0,0,0,6">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="{Binding Name}"
+                                                               FontWeight="SemiBold" FontSize="13"/>
+                                                    <TextBlock Text="{Binding Description}"
+                                                               Opacity="0.7" TextWrapping="Wrap"
+                                                               FontSize="11"
+                                                               IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                    <TextBlock Text="Update available"
+                                                               Foreground="#8C55F4" FontSize="11"
+                                                               IsVisible="{Binding HasVersionMismatch}"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Content="Install"
+                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).InstallAddonCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        IsVisible="{Binding !IsInstalled}"/>
+                                                <Button Grid.Column="1" Content="Uninstall"
+                                                        Classes="secondary"
+                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).UninstallAddonCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        IsVisible="{Binding IsInstalled}"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Configuration Card -->
+                    <Border Background="#3C3C3C" CornerRadius="8" Padding="16">
+                        <StackPanel>
+                            <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,15">
+                                <TextBlock Grid.Column="0" Text="Ultra+ Configuration"
+                                           FontSize="20" FontWeight="Bold"/>
+                                <!-- Auto-saving indicator -->
+                                <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                            VerticalAlignment="Center"
+                                            IsVisible="{Binding IsAutoSaving}">
+                                    <ProgressBar IsIndeterminate="True"
+                                                 Width="16" Height="16"
+                                                 Margin="0,0,6,0"/>
+                                    <TextBlock Text="Saving..."
+                                               FontSize="12"
+                                               Opacity="0.7"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <Button Grid.Column="2" Content="Setup Wizard"
+                                        Click="SetupWizard_Click"
+                                        Margin="12,0,0,0"/>
+                                <Button Grid.Column="3" Content="Reset to Defaults"
+                                        Command="{Binding ResetToDefaultsCommand}"
+                                        Margin="8,0,0,0"/>
+                            </Grid>
+
+                            <ItemsControl ItemsSource="{Binding ConfigCategories}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ConfigCategoryGroup">
+                                        <Expander Header="{Binding HeaderText}"
+                                                  IsExpanded="{Binding IsExpanded}"
+                                                  Margin="0,0,0,6"
+                                                  HorizontalAlignment="Stretch"
+                                                  HorizontalContentAlignment="Stretch">
+                                            <ItemsControl ItemsSource="{Binding Settings}" Margin="0,8,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="models:ConfigSetting">
+                                                        <Border Background="#2D2D30" CornerRadius="4"
+                                                                Padding="10" Margin="0,0,0,6">
+                                                            <Grid ColumnDefinitions="*,Auto">
+                                                                <StackPanel Grid.Column="0">
+                                                                    <TextBlock Text="{Binding DisplayName}"
+                                                                               FontWeight="SemiBold"/>
+                                                                    <TextBlock Text="{Binding Description}"
+                                                                               Opacity="0.7" TextWrapping="Wrap"
+                                                                               IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                                </StackPanel>
+
+                                                                <!-- ComboBox for settings with options -->
+                                                                <ComboBox Grid.Column="1"
+                                                                          ItemsSource="{Binding Options}"
+                                                                          SelectedItem="{Binding Value}"
+                                                                          Width="160"
+                                                                          VerticalAlignment="Center"
+                                                                          IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+
+                                                                <!-- TextBox for settings without options -->
+                                                                <TextBox Grid.Column="1"
+                                                                         Text="{Binding Value}"
+                                                                         Width="160"
+                                                                         VerticalAlignment="Center"
+                                                                         IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Expander>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+        
+        <!-- Status Bar -->
+        <Border Grid.ColumnSpan="2" VerticalAlignment="Bottom" 
+                Background="#252526" Padding="16,8" Height="36">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" 
+                           Text="{Binding StatusMessage}" 
+                           Foreground="#888888"
+                           VerticalAlignment="Center"
+                           FontSize="12"/>
+                <ProgressBar Grid.Column="1" 
+                             IsIndeterminate="True" 
+                             IsVisible="{Binding IsLoading}"
+                             Width="100"
+                             Height="4"/>
+            </Grid>
+        </Border>
+        
+        <!-- Loading Overlay -->
+        <Border Grid.ColumnSpan="2" 
+                Background="#80000000" 
+                IsVisible="{Binding IsLoading}">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ProgressBar IsIndeterminate="True" Width="40" Height="40"/>
+                <TextBlock Text="Processing..." HorizontalAlignment="Center" Margin="0,10,0,0"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

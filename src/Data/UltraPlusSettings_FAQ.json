@@ -1,0 +1,34 @@
+[
+  {
+    "question": "Do I need to change a bunch of settings or increase things to get benefit from U+?",
+    "answer": "No. The defaults already provide baseline U+ functionality."
+  },
+  {
+    "question": "What is a preset?",
+    "answer": "A preset is a premade configuration for Ultra+. The uplus_defaults preset is a recommended baseline for all users. The built-in quality presets (Low through Epic) trade visual quality for performance. Games with raytracing have special raytracing presets"
+  },
+  {
+    "question": "Which preset should I choose?",
+    "answer": "Apply uplus_defaults first. Start around Medium or High. Very High and Epic look better but are usually much more demanding than the vanilla game and can noticeably lower your frame rate. Move up only if you have performance to spare."
+  },
+  {
+    "question": "What settings cost the most performance?",
+    "answer": "Lighting settings are generally the most expensive, in particular LightingQuality, LightingResolution, and HighQualityTracing. ReflectionQuality and BetterReflectionSDFs are also expensive. ExtendedShadowQuality and ExtendedFogQuality are expensive and intended for when you have performance headroom. LOD and ViewDistance settings may be expensive in some games."
+  },
+  {
+    "question": "What are the denoiser options? Should I enable Ray Reconstruction?",
+    "answer": "DLSS 4.5 users should always use none_temporalgihigh. We typically recommend preset M. FSR users may want to test none versus standard temporal setting. RayReconstruction is not recommended unless you have a major issue with some noise in a game that only it can resolve. It generally looks worse and costs more."
+  },
+  {
+    "question": "What settings do you recommend for X GPU?",
+    "answer": "There is not a standard answer. It is highly dependent on your resolution, upscaling, FG, and FPS/latency tolerance. If you have a mid-tier system, do not crank settings up to epic, or use more upscaling (DLSS 4.5 performance looks great)."
+  },
+  {
+    "question": "Is ReduceInputLatency just Reflex?",
+    "answer": "No, this setting eliminates an additional frame from being queued which removes a frame of latency. In some games it can cause CPU bottlenecks or more stuttering."
+  },
+  {
+    "question": "What is the difference between Restore Defaults and uplus_defaults?",
+    "answer": "Restore Defaults restores the shipped configuration of U+ which leaves most settings set to \"game\". uplus_defaults preset applies our baseline recommended settings."
+  }
+]

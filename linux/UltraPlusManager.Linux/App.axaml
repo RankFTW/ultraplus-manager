@@ -1,0 +1,47 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="UltraPlusManager.Linux.App"
+             xmlns:local="using:UltraPlusManager.Linux"
+             RequestedThemeVariant="Dark">
+
+    <Application.DataTemplates>
+        <local:ViewLocator/>
+    </Application.DataTemplates>
+  
+    <Application.Styles>
+        <FluentTheme />
+        
+        <!-- Global Dark Theme Overrides -->
+        <Style Selector="Window">
+            <Setter Property="Background" Value="#0f0f23"/>
+        </Style>
+        
+        <!-- Accent Colors -->
+        <!-- Purple: #8C55F4 -->
+        <!-- Blue: #3C64E8 -->
+        <!-- Green: #419947 -->
+        
+    </Application.Styles>
+    
+    <Application.Resources>
+        <!-- Theme Colors -->
+        <Color x:Key="AccentPurple">#8C55F4</Color>
+        <Color x:Key="AccentBlue">#3C64E8</Color>
+        <Color x:Key="AccentGreen">#419947</Color>
+        <Color x:Key="BackgroundDark">#0f0f23</Color>
+        <Color x:Key="BackgroundMedium">#16213e</Color>
+        <Color x:Key="BackgroundLight">#1a1a2e</Color>
+        <Color x:Key="BorderColor">#3c3c5c</Color>
+        <Color x:Key="TextPrimary">#FFFFFF</Color>
+        <Color x:Key="TextSecondary">#888888</Color>
+        <Color x:Key="TextMuted">#666666</Color>
+        
+        <!-- Brushes -->
+        <SolidColorBrush x:Key="AccentPurpleBrush" Color="#8C55F4"/>
+        <SolidColorBrush x:Key="AccentBlueBrush" Color="#3C64E8"/>
+        <SolidColorBrush x:Key="AccentGreenBrush" Color="#419947"/>
+        <SolidColorBrush x:Key="BackgroundDarkBrush" Color="#0f0f23"/>
+        <SolidColorBrush x:Key="BackgroundMediumBrush" Color="#16213e"/>
+        <SolidColorBrush x:Key="BackgroundLightBrush" Color="#1a1a2e"/>
+    </Application.Resources>
+</Application>

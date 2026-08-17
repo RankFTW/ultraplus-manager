@@ -1,0 +1,16 @@
+<ContentDialog x:Class="UltraPlusModManager.Views.FaqDialog"
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               Title="Frequently Asked Questions"
+               FontSize="{ThemeResource TextControlFontSize}"
+               CloseButtonText="Close"
+               DefaultButton="Close">
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">720</x:Double>
+    </ContentDialog.Resources>
+    <ScrollViewer MaxHeight="760" VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="FaqItemsPanel" Spacing="10" Width="620">
+            <!-- Entries are populated at runtime from FaqService (cache or embedded faq.json) -->
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

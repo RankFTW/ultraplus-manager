@@ -1,0 +1,147 @@
+<Page x:Class="UltraPlusModManager.Views.SettingsPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:converters="using:UltraPlusModManager.Converters"
+    FontSize="{Binding FontSize}"
+      x:Name="SettingsPageRoot">
+    <Page.Resources>
+        <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+    </Page.Resources>
+    <ScrollViewer Padding="20">
+        <StackPanel>
+            <!-- Settings Header -->
+            <Grid Margin="0,0,0,20">
+                <TextBlock Text="Ultra+ Manager Settings" FontSize="{ThemeResource PageTitleFontSize}" FontWeight="Bold"/>
+                <Button Content="Back" HorizontalAlignment="Right" Command="{Binding BackCommand}" 
+                        Height="32" Padding="16,4"/>
+            </Grid>
+            
+            <!-- User Preferences Card -->
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" 
+                    CornerRadius="8" Padding="16" Margin="0,0,0,20">
+                <StackPanel>
+                    <TextBlock Text="User Preferences" FontSize="{ThemeResource LargeFontSize}" FontWeight="SemiBold" Margin="0,0,0,15"/>
+                    
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Hide Descriptions" FontWeight="SemiBold"/>
+                            <TextBlock Text="Hide setting descriptions and show them on mouse hover" 
+                                       Opacity="0.7" FontSize="{ThemeResource NormalFontSize}"/>
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" IsOn="{Binding HideDescriptions, Mode=TwoWay}" 
+                                      OnContent="Hidden" OffContent="Visible"/>
+                    </Grid>
+                    
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="200"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Font Size" FontWeight="SemiBold"/>
+                            <TextBlock Text="Adjust the base font size for the application" 
+                                       Opacity="0.7" FontSize="{ThemeResource NormalFontSize}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                            <Slider Value="{Binding FontSize, Mode=TwoWay}" Minimum="10" Maximum="20" 
+                                    Width="140" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding FontSize}" VerticalAlignment="Center" Width="30"/>
+                        </StackPanel>
+                    </Grid>
+                    
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Overlay Hotkey" FontWeight="SemiBold"/>
+                            <TextBlock Text="Enable global hotkey (default Ctrl+Shift+F11) to toggle overlay window" 
+                                       Opacity="0.7" FontSize="{ThemeResource NormalFontSize}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                            <ToggleSwitch IsOn="{Binding OverlayHotkeyEnabled, Mode=TwoWay}" 
+                                          OnContent="Enabled" OffContent="Disabled"/>
+                            <Button Content="{Binding OverlayHotkeyText}" Command="{Binding ChangeHotkeyCommand}" 
+                                    Height="32" Padding="12,4" IsEnabled="{Binding OverlayHotkeyEnabled}"/>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+            
+            <!-- Data Management Card -->
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" 
+                    CornerRadius="8" Padding="16" Margin="0,0,0,20">
+                <StackPanel>
+                    <TextBlock Text="Data Management" FontSize="{ThemeResource LargeFontSize}" FontWeight="SemiBold" Margin="0,0,0,15"/>
+                    
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Clear Cache" FontWeight="SemiBold"/>
+                            <TextBlock Text="Remove all cached data including manual games and preferences" 
+                                       Opacity="0.7" FontSize="{ThemeResource NormalFontSize}"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Clear Cache" Command="{Binding ClearCacheCommand}" 
+                                Height="32" Padding="16,4"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+            
+            <!-- UE4SS Management Card -->
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" 
+                    CornerRadius="8" Padding="16" Margin="0,0,0,20">
+                <StackPanel>
+                    <TextBlock Text="UE4SS Management" FontSize="{ThemeResource LargeFontSize}" FontWeight="SemiBold" Margin="0,0,0,15"/>
+                    
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Update UE4SS for All Games" FontWeight="SemiBold"/>
+                            <TextBlock Text="Updates UE4SS.dll with the latest experimental build for every detected game that has UltraPlus installed with UE4SS." 
+                                       Opacity="0.7" FontSize="{ThemeResource NormalFontSize}" TextWrapping="Wrap"/>
+                            <TextBlock Text="⚠ This has not been verified to work with every game and may cause issues in some older games or versions of U+." 
+                                       Foreground="#E8A33C" FontSize="{ThemeResource NormalFontSize}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Update All" Command="{Binding UpdateAllUE4SSCommand}" 
+                                Height="32" Padding="16,4" VerticalAlignment="Top"
+                                IsEnabled="{Binding CanUpdateUE4SS}"/>
+                    </Grid>
+                    
+                    <StackPanel Margin="0,12,0,0" 
+                                Visibility="{Binding IsUpdatingUE4SS, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding UE4SSUpdateProgress}" Height="6"/>
+                        <TextBlock Text="{Binding UE4SSUpdateStatus}" Opacity="0.7" FontSize="{ThemeResource NormalFontSize}" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            
+            <!-- Version Information Card -->
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" 
+                    CornerRadius="8" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="Version Information" FontSize="{ThemeResource LargeFontSize}" FontWeight="SemiBold" Margin="0,0,0,15"/>
+                    
+                    <TextBlock Margin="0,2">
+                        <Run Text="Ultra+ Manager: "/>
+                        <Run Text="{Binding AppVersion}"/>
+                    </TextBlock>
+                    <TextBlock Margin="0,2">
+                        <Run Text="Build Date: "/>
+                        <Run Text="{Binding BuildDate}"/>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

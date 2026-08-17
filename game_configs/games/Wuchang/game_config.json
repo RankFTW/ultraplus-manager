@@ -1,0 +1,17 @@
+{
+  "name": "Wuchang",
+  "full_name": "Wuchang: Fallen Feathers",
+  "version": "0.3.2",
+  "ue_game_path": "Project_Plague",
+  "nexus_url": "",
+  "wiki_url": "https://theultraplace.com/games/wuchang",
+  "flags": {
+    "gamepass": true,
+    "no_console": false,
+    "no_ue4ss": false,
+    "no_pak": false
+  },
+  "custom_repak": null,
+  "ue4ss_version": "",
+  "note": "Hardware Lumen requires manual edits to config in appdata, see Wiki"
+}

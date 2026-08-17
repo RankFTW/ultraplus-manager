@@ -1,0 +1,17 @@
+{
+  "name": "Wukong",
+  "full_name": "Black Myth: Wukong",
+  "version": "0.1.0",
+  "ue_game_path": "b1",
+  "nexus_url": "",
+  "flags": {
+    "gamepass": false,
+    "no_console": false,
+    "no_ue4ss": false,
+    "no_pak": false
+  },
+  "custom_repak": "--version V11",
+  "ue4ss_version": "",
+  "note": "Requires mod enabler: [Download from Nexus](https://www.nexusmods.com/blackmythwukong/mods/133)",
+  "wiki_url": "https://theultraplace.com/games/wukong"
+}

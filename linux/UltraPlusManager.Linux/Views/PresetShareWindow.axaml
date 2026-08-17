@@ -1,0 +1,50 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="420" d:DesignHeight="220"
+        x:Class="UltraPlusManager.Linux.Views.PresetShareWindow"
+        Title="Share Preset"
+        Width="420" Height="220"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="#1E1E1E">
+
+    <Window.Styles>
+        <Style Selector="TextBlock">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="Background" Value="#3C3C3C"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#4D4D4D"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="Button">
+            <Setter Property="Background" Value="#3C3C3C"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#4D4D4D"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="Button.accent">
+            <Setter Property="Background" Value="#8C55F4"/>
+            <Setter Property="BorderBrush" Value="#8C55F4"/>
+        </Style>
+    </Window.Styles>
+
+    <Grid Margin="20" RowDefinitions="Auto,Auto,Auto,*,Auto">
+        <TextBlock Grid.Row="0" x:Name="TitleText" Text="Share Preset"
+                    FontSize="18" FontWeight="Bold" Margin="0,0,0,8"/>
+        <TextBlock Grid.Row="1" x:Name="MessageText" Text=""
+                    TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,12"/>
+        <TextBox Grid.Row="2" x:Name="CodeBox" Text="" Padding="10,8"
+                    Watermark="Enter share code..."/>
+        <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto" Margin="0,16,0,0">
+            <Button Grid.Column="1" x:Name="SecondaryButton" Content="Cancel"
+                    Margin="0,0,8,0" Click="OnSecondaryClick"/>
+            <Button Grid.Column="2" x:Name="PrimaryButton" Content="Copy"
+                    Classes="accent" Click="OnPrimaryClick"/>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,5 @@
+{
+  "game_install_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\ofAshAndSteel",
+  "executable_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\ofAshAndSteel\\ofAshAndSteelGame\\Binaries\\Win64\\ofAshAndSteelGame-Win64-Shipping.exe",
+  "dlss_dll_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\ofAshAndSteel\\ofAshAndSteelGame\\Plugins\\DLSS\\Binaries\\ThirdParty\\Win64\\nvngx_dlss.dll"
+}

@@ -1,0 +1,5 @@
+{
+  "game_install_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\BlackMythWukong",
+  "executable_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\BlackMythWukong\\b1\\Binaries\\Win64\\b1-Win64-Shipping.exe",
+  "dlss_dll_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\BlackMythWukong\\Engine\\Plugins\\Runtime\\Nvidia\\DLSS\\Binaries\\ThirdParty\\Win64\\nvngx_dlss.dll"
+}

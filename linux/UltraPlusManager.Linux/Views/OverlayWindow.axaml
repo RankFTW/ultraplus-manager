@@ -1,0 +1,71 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:UltraPlusManager.Linux.ViewModels"
+        xmlns:models="using:UltraPlusManager.Linux.Models"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="420" d:DesignHeight="640"
+        x:Class="UltraPlusManager.Linux.Views.OverlayWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="Ultra+ Overlay"
+        Width="420" Height="640"
+        CanResize="False"
+        ShowInTaskbar="False"
+        SystemDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        Topmost="True"
+        WindowStartupLocation="Manual">
+
+    <Window.Styles>
+        <Style Selector="TextBlock">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="Background" Value="#3C3C3C"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#4D4D4D"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="Button">
+            <Setter Property="Background" Value="#3C3C3C"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#4D4D4D"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+    </Window.Styles>
+
+    <Border Background="#CC1E1E1E" CornerRadius="10" Padding="16">
+        <Grid RowDefinitions="Auto,*,Auto">
+            <TextBlock Grid.Row="0" Text="{Binding SelectedGame.DisplayName}"
+                       FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12"/>
+
+            <ScrollViewer Grid.Row="1" Margin="0,0,0,12">
+                <ItemsControl ItemsSource="{Binding ConfigSettings}" FontSize="{Binding FontSize}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:ConfigSetting">
+                            <Grid ColumnDefinitions="*,150" Margin="0,4">
+                                <TextBlock Grid.Column="0" Text="{Binding DisplayName}" VerticalAlignment="Center"
+                                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding Options}" SelectedItem="{Binding Value}"
+                                          HorizontalAlignment="Stretch"
+                                          IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                <TextBox Grid.Column="1" Text="{Binding Value}"
+                                         IsVisible="{Binding Options, Converter={x:Static ObjectConverters.IsNull}}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <Grid Grid.Row="2" ColumnDefinitions="*,*" >
+                <Button Grid.Column="0" Content="Restore Defaults" Command="{Binding ResetToDefaultsCommand}"
+                        HorizontalAlignment="Stretch" Margin="0,0,6,0"/>
+                <ComboBox Grid.Column="1" ItemsSource="{Binding AvailablePresets}"
+                          SelectedItem="{Binding SelectedPreset}"
+                          PlaceholderText="Presets" HorizontalAlignment="Stretch" Margin="6,0,0,0"/>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

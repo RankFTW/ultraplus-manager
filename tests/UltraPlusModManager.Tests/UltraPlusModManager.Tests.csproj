@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <Platforms>x64;AnyCPU</Platforms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="coverlet.collector" Version="6.0.2">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="FsCheck" Version="2.16.6" />
+    <PackageReference Include="FsCheck.Xunit" Version="2.16.6" />
+  </ItemGroup>
+
+  <!-- Include source files from main project that don't have WinUI dependencies -->
+  <ItemGroup>
+    <Compile Include="..\..\src\Services\Initialization\InitializationPhase.cs" Link="Initialization\InitializationPhase.cs" />
+    <Compile Include="..\..\src\Services\Initialization\InitializationState.cs" Link="Initialization\InitializationState.cs" />
+    <Compile Include="..\..\src\Services\Initialization\InitializationResult.cs" Link="Initialization\InitializationResult.cs" />
+    <Compile Include="..\..\src\Services\Initialization\InitializationError.cs" Link="Initialization\InitializationError.cs" />
+    <Compile Include="..\..\src\Services\Initialization\InitializationLog.cs" Link="Initialization\InitializationLog.cs" />
+    <Compile Include="..\..\src\Services\Initialization\InitializationConfig.cs" Link="Initialization\InitializationConfig.cs" />
+    <Compile Include="..\..\src\Services\IPathResolutionService.cs" Link="Services\IPathResolutionService.cs" />
+    <Compile Include="..\..\src\Services\PathResolutionService.cs" Link="Services\PathResolutionService.cs" />
+    <Compile Include="..\..\src\Services\PathErrorMessages.cs" Link="Services\PathErrorMessages.cs" />
+    <Compile Include="..\..\src\Models\PathResolutionResult.cs" Link="Models\PathResolutionResult.cs" />
+    <Compile Include="..\..\src\Models\PathIssue.cs" Link="Models\PathIssue.cs" />
+  </ItemGroup>
+
+</Project>

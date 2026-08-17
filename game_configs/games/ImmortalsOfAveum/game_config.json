@@ -1,0 +1,17 @@
+{
+  "name": "ImmortalsOfAveum",
+  "full_name": "Immortals of Aveum",
+  "version": "0.1.0",
+  "ue_game_path": "P3",
+  "nexus_url": "",
+  "flags": {
+    "gamepass": true,
+    "no_console": false,
+    "no_ue4ss": false,
+    "no_pak": false,
+    "without_ue4ss": false
+  },
+  "custom_repak": null,
+  "ue4ss_version": null,
+  "wiki_url": "https://theultraplace.com/games/immortalsofaveum"
+}

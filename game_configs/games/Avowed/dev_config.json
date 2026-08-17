@@ -1,0 +1,8 @@
+{
+  "game_install_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Avowed",
+  "executable_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Avowed\\Alabama\\Binaries\\Win64\\Avowed-Win64-Shipping.exe",
+  "dlss_dll_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Avowed\\Engine\\Plugins\\Runtime\\Nvidia\\DLSS\\Binaries\\ThirdParty\\Win64\\nvngx_dlss.dll",
+  "gamepass_executable_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Avowed\\Alabama\\Binaries\\Win64\\Avowed-Win64-Shipping.exe",
+  "gamepass_dlss_dll_path": "C:\\XboxGames\\Avowed\\Content\\Engine\\Plugins\\Runtime\\Nvidia\\DLSS\\Binaries\\ThirdParty\\Win64\\nvngx_dlss.dll",
+  "gamepass_install_path": "C:\\XboxGames\\Avowed"
+}

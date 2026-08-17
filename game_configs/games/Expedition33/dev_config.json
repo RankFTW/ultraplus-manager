@@ -1,0 +1,8 @@
+{
+  "game_install_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Expedition 33",
+  "executable_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Expedition 33\\Sandfall\\Binaries\\Win64\\Sandfall-Win64-Shipping.exe",
+  "dlss_dll_path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Expedition 33\\Sandfall\\Plugins\\NVIDIA\\DLSS\\Binaries\\ThirdParty\\Win64\\nvngx_dlss.dll",
+  "gamepass_executable_path": "C:\\XboxGames\\Clair Obscur- Expedition 33\\Content\\Sandfall\\Binaries\\WinGDK\\Sandfall-WinGDK-Shipping.exe",
+  "gamepass_dlss_dll_path": "C:\\XboxGames\\Clair Obscur- Expedition 33\\Content\\Sandfall\\Plugins\\NVIDIA\\DLSS\\Binaries\\ThirdParty\\Win64\\nvngx_dlss.dll",
+  "gamepass_install_path": "C:\\XboxGames\\Clair Obscur- Expedition 33"
+}

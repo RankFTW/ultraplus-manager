@@ -1,0 +1,17 @@
+{
+  "name": "Bloodlines2",
+  "full_name": "Bloodlines 2",
+  "version": "0.1.8",
+  "ue_game_path": "Bloodlines2",
+  "nexus_url": "https://www.nexusmods.com/vtmbloodlines2/mods/56",
+  "wiki_url": "https://theultraplace.com/games/bloodlines2",
+  "flags": {
+    "gamepass": false,
+    "no_console": false,
+    "no_ue4ss": false,
+    "no_pak": false,
+    "extensions_v2": true
+  },
+  "custom_repak": null,
+  "ue4ss_version": ""
+}

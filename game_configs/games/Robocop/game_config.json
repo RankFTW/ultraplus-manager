@@ -1,0 +1,17 @@
+{
+  "name": "Robocop",
+  "full_name": "RoboCop: Rogue City",
+  "version": "5.0.0",
+  "ue_game_path": "Game",
+  "nexus_url": "https://www.nexusmods.com/robocoproguecity/mods/2",
+  "flags": {
+    "gamepass": true,
+    "no_console": false,
+    "no_ue4ss": false,
+    "no_pak": false
+  },
+  "extensions_v2": true,
+  "custom_repak": null,
+  "ue4ss_version": "",
+  "wiki_url": "https://theultraplace.com/games/robocop"
+}

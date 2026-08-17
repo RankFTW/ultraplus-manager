@@ -1,0 +1,16 @@
+{
+  "name": "FallenOrder",
+  "full_name": "Star Wars Jedi: Fallen Order",
+  "version": "3.0.1",
+  "ue_game_path": "SwGame",
+  "nexus_url": "https://www.nexusmods.com/starwarsjedifallenorder/mods/778",
+  "flags": {
+    "gamepass": false,
+    "no_console": false,
+    "no_ue4ss": false,
+    "no_pak": false
+  },
+  "custom_repak": "--version V6",
+  "ue4ss_version": "",
+  "wiki_url": "https://theultraplace.com/games/fallenorder"
+}

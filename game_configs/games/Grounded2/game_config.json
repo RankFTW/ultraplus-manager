@@ -1,0 +1,19 @@
+{
+  "name": "Grounded2",
+  "full_name": "Grounded 2",
+  "version": "1.0.0_beta1",
+  "ue_game_path": "Augusta",
+  "nexus_url": "",
+  "flags": {
+    "gamepass": true,
+    "no_console": false,
+    "no_ue4ss": false,
+    "no_pak": true
+  },
+  "custom_repak": "",
+  "ue4ss_version": "",
+  "custom_binary_path": "WinGRTS",
+  "ue_version": "GAME_Grounded2",
+  "extensions_v2": true,
+  "wiki_url": "https://theultraplace.com/games/grounded2"
+}

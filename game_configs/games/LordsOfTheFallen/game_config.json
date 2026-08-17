@@ -1,0 +1,18 @@
+{
+  "name": "LordsOfTheFallen",
+  "full_name": "Lords of the Fallen",
+  "version": "1.0.3",
+  "ue_game_path": "LOTF2",
+  "nexus_url": "",
+  "flags": {
+    "gamepass": true,
+    "no_console": false,
+    "no_ue4ss": false,
+    "no_pak": false,
+    "extensions_v2": true
+  },
+  "custom_repak": null,
+  "ue4ss_version": "",
+  "note": "Requires disable EAC script to launch the game: [Download from Nexus](https://www.nexusmods.com/lordsofthefallen2023/mods/54)",
+  "wiki_url": "https://theultraplace.com/games/lordsofthefallen"
+}

@@ -1,0 +1,17 @@
+{
+  "name": "StarRupture",
+  "full_name": "StarRupture",
+  "version": "1.0.0",
+  "ue_game_path": "StarRupture",
+  "nexus_url": "",
+  "flags": {
+    "gamepass": false,
+    "no_console": false,
+    "no_ue4ss": false,
+    "no_pak": true
+  },
+  "custom_repak": null,
+  "ue4ss_version": null,
+  "extensions_v2": true,
+  "wiki_url": "https://theultraplace.com/games/starrupture"
+}
