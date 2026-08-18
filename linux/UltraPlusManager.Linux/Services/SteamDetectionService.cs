@@ -44,6 +44,7 @@ public class SteamDetectionService : ISteamDetectionService
         var libraryPaths = GetSteamLibraryPaths();
         var manualOverrides = _manualOverrideService?.LoadOverrides() ?? new Dictionary<string, string>();
         var installedDirsByNormalizedName = IndexInstalledDirectories(libraryPaths);
+        var appIdsByInstallDir = IndexAppIdsByInstallDir(libraryPaths);
         var searchTerms = gameData.GameSearchTerms ?? new Dictionary<string, string[]>();
 
         Console.WriteLine($"Found {libraryPaths.Count} Steam library paths");
@@ -76,7 +77,8 @@ public class SteamDetectionService : ISteamDetectionService
                 game.IsInstalled = true;
                 game.HasManualOverride = true;
                 game.Platform = "Manual";
-                
+                game.SteamAppId = ResolveAppId(overridePath, appIdsByInstallDir);
+
                 // Check for UltraPlus installation
                 game.HasUltraPlus = CheckUltraPlusInstalled(overridePath, config);
                 
@@ -100,7 +102,8 @@ public class SteamDetectionService : ISteamDetectionService
                 {
                     game.Path = gamePath;
                     game.IsInstalled = true;
-                    
+                    game.SteamAppId = ResolveAppId(gamePath, appIdsByInstallDir);
+
                     // Check for UltraPlus installation
                     game.HasUltraPlus = CheckUltraPlusInstalled(gamePath, config);
                     
@@ -233,6 +236,66 @@ public class SteamDetectionService : ISteamDetectionService
             }
         }
         return index;
+    }
+
+    /// <summary>
+    /// Builds a lookup of Steam AppID by install directory name, by reading every
+    /// appmanifest_&lt;appid&gt;.acf in each library's steamapps folder. Used to resolve
+    /// the Steam AppID for a detected game so a ProtonDB rating/link can be shown,
+    /// since gamedata.json itself doesn't carry AppIDs.
+    /// </summary>
+    private Dictionary<string, string> IndexAppIdsByInstallDir(List<string> libraryPaths)
+    {
+        var index = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var libraryPath in libraryPaths)
+        {
+            if (!_pathService.DirectoryExists(libraryPath))
+                continue;
+
+            string[] manifestFiles;
+            try
+            {
+                manifestFiles = Directory.GetFiles(libraryPath, "appmanifest_*.acf");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error listing appmanifests in {libraryPath}: {ex.Message}");
+                continue;
+            }
+
+            foreach (var manifestFile in manifestFiles)
+            {
+                try
+                {
+                    var content = File.ReadAllText(manifestFile);
+                    var (appId, installDir) = VdfParser.ParseAppManifest(content);
+                    if (!string.IsNullOrEmpty(appId) && !string.IsNullOrEmpty(installDir) &&
+                        !index.ContainsKey(installDir))
+                    {
+                        index[installDir] = appId;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Error parsing {manifestFile}: {ex.Message}");
+                }
+            }
+        }
+        return index;
+    }
+
+    /// <summary>
+    /// Resolves a detected game's Steam AppID from its install directory name.
+    /// </summary>
+    private static string? ResolveAppId(string gamePath, Dictionary<string, string> appIdsByInstallDir)
+    {
+        if (string.IsNullOrEmpty(gamePath))
+            return null;
+
+        var installDirName = Path.GetFileName(gamePath.TrimEnd('/', '\\'));
+        return !string.IsNullOrEmpty(installDirName) && appIdsByInstallDir.TryGetValue(installDirName, out var appId)
+            ? appId
+            : null;
     }
 
     /// <summary>

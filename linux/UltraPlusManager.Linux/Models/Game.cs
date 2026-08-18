@@ -20,6 +20,8 @@ public class Game : INotifyPropertyChanged
     private bool _hasManualOverride;
     private string? _thumbnailPath;
     private GameConfig? _config;
+    private string? _steamAppId;
+    private string? _protonDbTier;
 
     /// <summary>
     /// Internal game identifier (key from gamedata.json).
@@ -101,6 +103,38 @@ public class Game : INotifyPropertyChanged
         get => _config;
         set => SetProperty(ref _config, value);
     }
+
+    /// <summary>
+    /// Steam AppID, resolved from the library's appmanifest_&lt;appid&gt;.acf by install
+    /// directory name. Null for games not detected via Steam or without a matching manifest.
+    /// </summary>
+    public string? SteamAppId
+    {
+        get => _steamAppId;
+        set => SetProperty(ref _steamAppId, value);
+    }
+
+    /// <summary>
+    /// ProtonDB compatibility tier ("native", "platinum", "gold", "silver", "bronze",
+    /// "borked"), fetched lazily from ProtonDB's summary API. Null until fetched, or if
+    /// the game has no Steam AppID or no ProtonDB reports.
+    /// </summary>
+    public string? ProtonDbTier
+    {
+        get => _protonDbTier;
+        set
+        {
+            if (SetProperty(ref _protonDbTier, value))
+            {
+                OnPropertyChanged(nameof(HasProtonDbRating));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether a ProtonDB rating badge should be shown for this game.
+    /// </summary>
+    public bool HasProtonDbRating => !string.IsNullOrEmpty(ProtonDbTier);
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

@@ -35,6 +35,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly IUserPreferencesService _userPreferencesService;
     private readonly ILutrisDetectionService _lutrisDetectionService;
     private readonly IHeroicDetectionService _heroicDetectionService;
+    private readonly IProtonDbService _protonDbService;
 
     [ObservableProperty]
     private ObservableCollection<Game> _games = new();
@@ -168,7 +169,8 @@ public partial class MainWindowViewModel : ViewModelBase
         IConfigCategoryService configCategoryService,
         IUserPreferencesService userPreferencesService,
         ILutrisDetectionService lutrisDetectionService,
-        IHeroicDetectionService heroicDetectionService)
+        IHeroicDetectionService heroicDetectionService,
+        IProtonDbService protonDbService)
     {
         _gameDatabaseService = gameDatabaseService;
         _steamDetectionService = steamDetectionService;
@@ -187,6 +189,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _userPreferencesService = userPreferencesService;
         _lutrisDetectionService = lutrisDetectionService;
         _heroicDetectionService = heroicDetectionService;
+        _protonDbService = protonDbService;
 
         // Subscribe to thumbnail updates
         _thumbnailService.ThumbnailsUpdated += OnThumbnailsUpdated;
@@ -221,7 +224,8 @@ public partial class MainWindowViewModel : ViewModelBase
         new ConfigCategoryService(new PathService()),
         new UserPreferencesService(new PathService()),
         new LutrisDetectionService(new PathService()),
-        new HeroicDetectionService(new PathService()))
+        new HeroicDetectionService(new PathService()),
+        new ProtonDbService())
     {
     }
     
@@ -845,6 +849,21 @@ public partial class MainWindowViewModel : ViewModelBase
                     Console.WriteLine($"Thumbnail sync error: {ex.Message}");
                 }
             });
+
+            // Fetch ProtonDB ratings for installed games in the background (don't block UI).
+            // Each Game raises PropertyChanged as its rating arrives, so the badge in
+            // MainWindow.axaml appears incrementally rather than all at once.
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await LoadProtonDbRatingsAsync();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"ProtonDB rating fetch error: {ex.Message}");
+                }
+            });
         }
         catch (Exception ex)
         {
@@ -853,6 +872,53 @@ public partial class MainWindowViewModel : ViewModelBase
         finally
         {
             IsLoading = false;
+        }
+    }
+
+    /// <summary>
+    /// Fetches ProtonDB compatibility ratings for every installed game that has a
+    /// resolved Steam AppID and doesn't already have a rating loaded. Sequential rather
+    /// than parallel since ProtonDbService caches by AppID and this only needs to run
+    /// once per game per session - there's no latency benefit worth hammering ProtonDB for.
+    /// </summary>
+    private async Task LoadProtonDbRatingsAsync()
+    {
+        var targets = InstalledGames
+            .Where(g => !string.IsNullOrEmpty(g.SteamAppId) && string.IsNullOrEmpty(g.ProtonDbTier))
+            .ToList();
+
+        foreach (var game in targets)
+        {
+            var tier = await _protonDbService.GetTierAsync(game.SteamAppId!);
+            if (string.IsNullOrEmpty(tier))
+                continue;
+
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => game.ProtonDbTier = tier);
+        }
+    }
+
+    /// <summary>
+    /// Opens a game's ProtonDB page in the default browser, for compatibility reports
+    /// and tips on running it under Proton.
+    /// </summary>
+    [RelayCommand]
+    private void OpenProtonDb(Game? game)
+    {
+        if (string.IsNullOrEmpty(game?.SteamAppId))
+            return;
+
+        var url = _protonDbService.GetProtonDbUrl(game.SteamAppId);
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = url,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Failed to open ProtonDB URL: {ex.Message}");
         }
     }
 

@@ -33,6 +33,7 @@ public partial class App : Application
     private IUserPreferencesService? _userPreferencesService;
     private ILutrisDetectionService? _lutrisDetectionService;
     private IHeroicDetectionService? _heroicDetectionService;
+    private IProtonDbService? _protonDbService;
 
     public override void Initialize()
     {
@@ -59,6 +60,7 @@ public partial class App : Application
         _userPreferencesService = new UserPreferencesService(_pathService);
         _lutrisDetectionService = new LutrisDetectionService(_pathService);
         _heroicDetectionService = new HeroicDetectionService(_pathService);
+        _protonDbService = new ProtonDbService();
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -86,7 +88,8 @@ public partial class App : Application
                 _configCategoryService!,
                 _userPreferencesService!,
                 _lutrisDetectionService!,
-                _heroicDetectionService!);
+                _heroicDetectionService!,
+                _protonDbService!);
             
             desktop.MainWindow = new MainWindow
             {
