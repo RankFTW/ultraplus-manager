@@ -99,11 +99,20 @@ public class AddonService : IAddonService
                 // .asi and RED archive/.xl files have their own fixed destination (next to
                 // the exe, or archive/pc/mod) that ResolveDestinationPath resolves correctly
                 // regardless of install_root_only, so both are excluded from that branch.
-                var destination = installRootOnly
+                string? destination;
+                if (installRootOnly
                     && !AddonFilePlacement.IsAsiFile(entry.FullName)
-                    && !AddonFilePlacement.IsRedArchiveFile(entry.FullName)
-                    ? Path.Combine(pakTargetDir ?? resolvedGamePath, entry.FullName)
-                    : AddonFilePlacement.ResolveDestinationPath(entry.FullName, pakTargetDir, executableDir, redArchiveModsDir);
+                    && !AddonFilePlacement.IsRedArchiveFile(entry.FullName))
+                {
+                    var installRoot = pakTargetDir ?? resolvedGamePath;
+                    var safeRelativePath = ArchivePathSafety.ValidateEntryPath(entry.FullName);
+                    destination = Path.Combine(installRoot, safeRelativePath);
+                    ArchivePathSafety.EnsureWithinRoot(installRoot, destination);
+                }
+                else
+                {
+                    destination = AddonFilePlacement.ResolveDestinationPath(entry.FullName, pakTargetDir, executableDir, redArchiveModsDir);
+                }
                 if (string.IsNullOrEmpty(destination))
                     continue;
 

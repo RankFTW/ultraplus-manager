@@ -417,8 +417,9 @@ public class ModService : IModService, IDisposable
                     continue;
                 }
 
-                var relativePath = NormalizePath(file.Key);
+                var relativePath = ArchivePathSafety.ValidateEntryPath(file.Key);
                 var targetPath = _pathService.CombinePath(basePath, relativePath);
+                ArchivePathSafety.EnsureWithinRoot(basePath, targetPath);
 
                 try
                 {
@@ -778,13 +779,6 @@ public class ModService : IModService, IDisposable
         return _pathService.CombinePath(_pathService.GetDataPath(), _installRegistryFileName);
     }
 
-    /// <summary>
-    /// Normalizes a path to use forward slashes.
-    /// </summary>
-    private static string NormalizePath(string path)
-    {
-        return path.Replace('\\', '/');
-    }
 
     public void Dispose()
     {
