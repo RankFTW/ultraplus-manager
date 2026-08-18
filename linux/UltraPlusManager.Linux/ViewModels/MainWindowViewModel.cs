@@ -790,7 +790,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         try
         {
-            await Task.Run(() =>
+            await Task.Run(async () =>
             {
                 var gameData = _gameDatabaseService.LoadLocalDatabase();
                 if (gameData?.SupportedGames == null)
@@ -814,8 +814,12 @@ public partial class MainWindowViewModel : ViewModelBase
                     game.ThumbnailPath = _thumbnailService.GetThumbnailPath(game.Name);
                 }
 
-                // Update UI on main thread
-                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                // Update UI on main thread. Awaited (InvokeAsync, not Post) so the outer
+                // Task.Run doesn't return until InstalledGames/AllGames are actually
+                // populated - the thumbnail sync and ProtonDB fetch kicked off right after
+                // this read those collections from a background thread, and Post alone
+                // would let them race ahead of the population and see empty collections.
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     AllGames.Clear();
                     Games.Clear();
@@ -826,7 +830,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     {
                         AllGames.Add(game);
                         Games.Add(game);
-                        
+
                         if (game.IsInstalled)
                             InstalledGames.Add(game);
                         else
@@ -836,7 +840,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     StatusMessage = $"Found {installedCount} installed games ({allGames.Count} supported)";
                 });
             });
-            
+
             // Sync missing thumbnails in background (don't block UI)
             _ = Task.Run(async () =>
             {
