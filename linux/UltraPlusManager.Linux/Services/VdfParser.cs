@@ -112,4 +112,24 @@ public static class VdfParser
             return new List<string>();
         }
     }
+
+    /// <summary>
+    /// Parses a Steam appmanifest_&lt;appid&gt;.acf file's content and extracts the
+    /// "appid" and "installdir" keys. These are flat top-level keys (no nesting to
+    /// worry about), so a simple regex per key is enough.
+    /// </summary>
+    /// <returns>The (AppId, InstallDir) pair, with either value null if not found.</returns>
+    public static (string? AppId, string? InstallDir) ParseAppManifest(string acfContent)
+    {
+        if (string.IsNullOrWhiteSpace(acfContent))
+            return (null, null);
+
+        var appIdMatch = Regex.Match(acfContent, @"""appid""\s*""([^""]+)""", RegexOptions.IgnoreCase);
+        var installDirMatch = Regex.Match(acfContent, @"""installdir""\s*""([^""]+)""", RegexOptions.IgnoreCase);
+
+        var appId = appIdMatch.Success ? appIdMatch.Groups[1].Value : null;
+        var installDir = installDirMatch.Success ? installDirMatch.Groups[1].Value : null;
+
+        return (appId, installDir);
+    }
 }

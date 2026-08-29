@@ -1,0 +1,161 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:UltraPlusManager.Linux.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="560" d:DesignHeight="680"
+        x:Class="UltraPlusManager.Linux.Views.SettingsWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="Ultra+ Manager Settings"
+        Width="560" Height="680"
+        MinWidth="420" MinHeight="480"
+        WindowStartupLocation="CenterOwner"
+        Background="#1E1E1E">
+
+    <Window.Styles>
+        <Style Selector="TextBlock">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button">
+            <Setter Property="Background" Value="#3C3C3C"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#4D4D4D"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="Button.accent">
+            <Setter Property="Background" Value="#8C55F4"/>
+            <Setter Property="BorderBrush" Value="#8C55F4"/>
+        </Style>
+        <Style Selector="Button:disabled">
+            <Setter Property="Opacity" Value="0.4"/>
+        </Style>
+        <Style Selector="ToggleSwitch">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="#2D2D30"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="16"/>
+            <Setter Property="Margin" Value="0,0,0,16"/>
+        </Style>
+        <Style Selector="TextBlock.cardTitle">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <Style Selector="TextBlock.rowTitle">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.rowDescription">
+            <Setter Property="Opacity" Value="0.7"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+    </Window.Styles>
+
+    <Grid Margin="20" RowDefinitions="Auto,*">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,16">
+            <TextBlock Grid.Column="0" Text="Ultra+ Manager Settings" FontSize="20" FontWeight="Bold"/>
+            <Button Grid.Column="1" Content="Close" Click="OnCloseClick"/>
+        </Grid>
+
+        <ScrollViewer Grid.Row="1">
+            <StackPanel>
+                <!-- User Preferences -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Classes="cardTitle" Text="User Preferences"/>
+
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Classes="rowTitle" Text="Hide Descriptions"/>
+                                <TextBlock Classes="rowDescription" Text="Hide setting descriptions in the config panel"/>
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" IsChecked="{Binding HideDescriptions}"
+                                          OnContent="Hidden" OffContent="Visible"/>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Classes="rowTitle" Text="Font Size"/>
+                                <TextBlock Classes="rowDescription" Text="Base font size for config setting rows"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                <Slider Value="{Binding FontSize}" Minimum="10" Maximum="20" Width="140" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding FontSize}" VerticalAlignment="Center" Width="24"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Classes="rowTitle" Text="Overlay Hotkey"/>
+                                <TextBlock Classes="rowDescription" Text="Enable, then bind a Hyprland keybind to toggle the overlay window" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" IsChecked="{Binding OverlayHotkeyEnabled}"
+                                          OnContent="Enabled" OffContent="Disabled"/>
+                        </Grid>
+                        <StackPanel IsVisible="{Binding OverlayHotkeyEnabled}" Margin="0,10,0,0">
+                            <TextBlock Classes="rowDescription" TextWrapping="Wrap"
+                                       Text="Wayland compositors don't let apps register global hotkeys directly - add this as a keybind in ~/.config/hypr/bindings.conf (or wherever your Hyprland keybinds live), reload Hyprland, and it'll toggle the overlay:"/>
+                            <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+                                <TextBox Grid.Column="0" x:Name="HyprlandBindTextBox" IsReadOnly="True" FontFamily="monospace"/>
+                                <Button Grid.Column="1" Content="Copy" Click="OnCopyHyprlandBindClick" Margin="8,0,0,0"/>
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Data Management -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Classes="cardTitle" Text="Data Management"/>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Classes="rowTitle" Text="Clear Cache"/>
+                                <TextBlock Classes="rowDescription" TextWrapping="Wrap"
+                                           Text="Remove all cached data: manual game overrides, install/addon tracking, cached game database, thumbnails, and preferences. Cannot be undone."/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Clear Cache" Command="{Binding ClearCacheCommand}" VerticalAlignment="Top"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- UE4SS Management -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Classes="cardTitle" Text="UE4SS Management"/>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Classes="rowTitle" Text="Update UE4SS for All Games"/>
+                                <TextBlock Classes="rowDescription" TextWrapping="Wrap"
+                                           Text="Updates UE4SS.dll with the latest experimental build for every detected game with UltraPlus installed via UE4SS."/>
+                                <TextBlock Foreground="#E8A33C" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Text="⚠ Not verified to work with every game; may cause issues in older games/versions of U+."/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Update All" Command="{Binding UpdateAllUE4SSCommand}"
+                                    VerticalAlignment="Top" IsEnabled="{Binding !IsUpdatingUE4SS}"/>
+                        </Grid>
+
+                        <StackPanel Margin="0,12,0,0" IsVisible="{Binding IsUpdatingUE4SS}">
+                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding Ue4ssUpdateProgress}" Height="6"/>
+                            <TextBlock Text="{Binding Ue4ssUpdateStatus}" Opacity="0.7" FontSize="12" Margin="0,6,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Version Information -->
+                <Border Classes="card" Margin="0">
+                    <StackPanel>
+                        <TextBlock Classes="cardTitle" Text="Version Information"/>
+                        <TextBlock Margin="0,2">
+                            <Run Text="Ultra+ Manager: "/><Run Text="{Binding AppVersion}"/>
+                        </TextBlock>
+                        <TextBlock Margin="0,2">
+                            <Run Text="Build Date: "/><Run Text="{Binding BuildDate}"/>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>

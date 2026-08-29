@@ -11,7 +11,8 @@
         Title="Ultra+ Manager (Linux)"
         Icon="/Assets/Icon/U_LOGO_3.ico"
         Width="1200" Height="700"
-        MinWidth="800" MinHeight="500">
+        MinWidth="800" MinHeight="500"
+        FontSize="{Binding FontSize}">
 
     <Design.DataContext>
         <vm:MainWindowViewModel/>
@@ -26,6 +27,8 @@
         <SolidColorBrush x:Key="PageBackgroundColor" Color="#1E1E1E"/>
         <SolidColorBrush x:Key="DividerColor" Color="#4D4D4D"/>
         <converters:FilePathToImageConverter x:Key="FilePathToImageConverter"/>
+        <converters:ProtonDbTierToBrushConverter x:Key="ProtonDbTierToBrushConverter"/>
+        <converters:ProtonDbTierToLabelConverter x:Key="ProtonDbTierToLabelConverter"/>
     </Window.Resources>
 
     <Window.Styles>
@@ -88,7 +91,7 @@
             <Grid RowDefinitions="Auto,0.3*,Auto,Auto,Auto,0.7*">
                 
                 <!-- Row 0: Buttons -->
-                <Grid Grid.Row="0" Margin="0,0,0,10" ColumnDefinitions="*,Auto,Auto">
+                <Grid Grid.Row="0" Margin="0,0,0,10" ColumnDefinitions="*,Auto,Auto,Auto">
                     <Button Grid.Column="0" Content="Refresh Games"
                             Command="{Binding RefreshGamesCommand}"
                             HorizontalAlignment="Stretch"
@@ -98,7 +101,10 @@
                             Classes="secondary"
                             Margin="0,0,8,0"/>
                     <Button Grid.Column="2" Content="FAQ"
-                            Command="{Binding ShowFaqCommand}"/>
+                            Command="{Binding ShowFaqCommand}"
+                            Margin="0,0,8,0"/>
+                    <Button Grid.Column="3" Content="⚙" ToolTip.Tip="Settings"
+                            Click="Settings_Click"/>
                 </Grid>
                 
                 <!-- Row 1: Game Thumbnail -->
@@ -172,15 +178,30 @@
                                                 </StackPanel>
                                             </StackPanel>
                                             <!-- U+ Badge -->
-                                            <Border Grid.Column="2" 
-                                                    Background="#8C55F4" 
-                                                    CornerRadius="8" 
+                                            <Border Grid.Column="2"
+                                                    Background="#8C55F4"
+                                                    CornerRadius="8"
                                                     Padding="6,1,6,2"
                                                     VerticalAlignment="Center"
                                                     Margin="4,0,0,0"
                                                     IsVisible="{Binding HasUltraPlus}">
                                                 <TextBlock Text="U+" FontSize="10" FontWeight="Bold"/>
                                             </Border>
+                                            <!-- ProtonDB Rating Badge - click to open the game's ProtonDB page -->
+                                            <Button Grid.Column="3"
+                                                    Background="{Binding ProtonDbTier, Converter={StaticResource ProtonDbTierToBrushConverter}}"
+                                                    BorderThickness="0"
+                                                    CornerRadius="8"
+                                                    Padding="6,1,6,2"
+                                                    VerticalAlignment="Center"
+                                                    Margin="4,0,0,0"
+                                                    IsVisible="{Binding HasProtonDbRating}"
+                                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenProtonDbCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip.Tip="{Binding ProtonDbTier, Converter={StaticResource ProtonDbTierToLabelConverter}, StringFormat='ProtonDB: {0} - click for compatibility tips'}">
+                                                <TextBlock Text="{Binding ProtonDbTier, Converter={StaticResource ProtonDbTierToLabelConverter}}"
+                                                           FontSize="10" FontWeight="Bold" Foreground="White"/>
+                                            </Button>
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
@@ -230,9 +251,25 @@
                     <Border Background="#3C3C3C" CornerRadius="8" Padding="16" Margin="0,0,0,20">
                         <StackPanel>
                             <!-- Title -->
-                            <TextBlock Text="{Binding SelectedGame.DisplayName}" 
-                                       FontSize="28" FontWeight="Bold" Margin="0,0,0,8"/>
-                            
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding SelectedGame.DisplayName}"
+                                           FontSize="28" FontWeight="Bold"/>
+                                <!-- ProtonDB Rating Badge - click to open the game's ProtonDB page -->
+                                <Button Background="{Binding SelectedGame.ProtonDbTier, Converter={StaticResource ProtonDbTierToBrushConverter}}"
+                                        BorderThickness="0"
+                                        CornerRadius="10"
+                                        Padding="10,3"
+                                        VerticalAlignment="Center"
+                                        Margin="12,4,0,0"
+                                        IsVisible="{Binding SelectedGame.HasProtonDbRating}"
+                                        Command="{Binding OpenProtonDbCommand}"
+                                        CommandParameter="{Binding SelectedGame}"
+                                        ToolTip.Tip="{Binding SelectedGame.ProtonDbTier, Converter={StaticResource ProtonDbTierToLabelConverter}, StringFormat='ProtonDB: {0} - click for compatibility tips'}">
+                                    <TextBlock Text="{Binding SelectedGame.ProtonDbTier, Converter={StaticResource ProtonDbTierToLabelConverter}}"
+                                               FontSize="13" FontWeight="Bold" Foreground="White"/>
+                                </Button>
+                            </StackPanel>
+
                             <Grid ColumnDefinitions="*,*">
                                 <!-- Left Column -->
                                 <StackPanel Grid.Column="0">
@@ -421,7 +458,7 @@
                     <!-- Configuration Card -->
                     <Border Background="#3C3C3C" CornerRadius="8" Padding="16">
                         <StackPanel>
-                            <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,15">
+                            <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,15">
                                 <TextBlock Grid.Column="0" Text="Ultra+ Configuration"
                                            FontSize="20" FontWeight="Bold"/>
                                 <!-- Auto-saving indicator -->
@@ -436,9 +473,12 @@
                                                Opacity="0.7"
                                                VerticalAlignment="Center"/>
                                 </StackPanel>
-                                <Button Grid.Column="2" Content="Reset to Defaults"
-                                        Command="{Binding ResetToDefaultsCommand}"
+                                <Button Grid.Column="2" Content="Setup Wizard"
+                                        Click="SetupWizard_Click"
                                         Margin="12,0,0,0"/>
+                                <Button Grid.Column="3" Content="Reset to Defaults"
+                                        Command="{Binding ResetToDefaultsCommand}"
+                                        Margin="8,0,0,0"/>
                             </Grid>
 
                             <ItemsControl ItemsSource="{Binding ConfigCategories}">
@@ -457,10 +497,9 @@
                                                             <Grid ColumnDefinitions="*,Auto">
                                                                 <StackPanel Grid.Column="0">
                                                                     <TextBlock Text="{Binding DisplayName}"
-                                                                               FontWeight="SemiBold" FontSize="13"/>
+                                                                               FontWeight="SemiBold"/>
                                                                     <TextBlock Text="{Binding Description}"
                                                                                Opacity="0.7" TextWrapping="Wrap"
-                                                                               FontSize="11"
                                                                                IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                                                 </StackPanel>
 

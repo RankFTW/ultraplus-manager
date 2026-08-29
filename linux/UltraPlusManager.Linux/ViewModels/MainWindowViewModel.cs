@@ -32,6 +32,10 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly IAddonService _addonService;
     private readonly IFaqService _faqService;
     private readonly IConfigCategoryService _configCategoryService;
+    private readonly IUserPreferencesService _userPreferencesService;
+    private readonly ILutrisDetectionService _lutrisDetectionService;
+    private readonly IHeroicDetectionService _heroicDetectionService;
+    private readonly IProtonDbService _protonDbService;
 
     [ObservableProperty]
     private ObservableCollection<Game> _games = new();
@@ -84,8 +88,40 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private ObservableCollection<ConfigCategoryGroup> _configCategories = new();
 
+    [ObservableProperty]
+    private bool _hideDescriptions;
+
+    [ObservableProperty]
+    private double _fontSize = 13;
+
+    [ObservableProperty]
+    private bool _overlayHotkeyEnabled;
+
+    [ObservableProperty]
+    private bool _isUpdatingUE4SS;
+
+    [ObservableProperty]
+    private double _ue4ssUpdateProgress;
+
+    [ObservableProperty]
+    private string _ue4ssUpdateStatus = string.Empty;
+
     /// <summary>Static FAQ content, loaded once at startup.</summary>
     public IReadOnlyList<FaqEntry> FaqEntries => _faqService.GetEntries();
+
+    /// <summary>App version, read from the running assembly.</summary>
+    public string AppVersion
+    {
+        get
+        {
+            var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+            return version != null ? $"{version.Major}.{version.Minor}.{version.Build}" : "1.0.0";
+        }
+    }
+
+    /// <summary>Build date, read from the running assembly's last-write time.</summary>
+    public string BuildDate =>
+        System.IO.File.GetLastWriteTime(System.Reflection.Assembly.GetExecutingAssembly().Location).ToString("yyyy-MM-dd");
     
     /// <summary>
     /// Event raised when a folder picker dialog should be shown.
@@ -130,7 +166,11 @@ public partial class MainWindowViewModel : ViewModelBase
         IUE4SSUpdateService ue4ssUpdateService,
         IAddonService addonService,
         IFaqService faqService,
-        IConfigCategoryService configCategoryService)
+        IConfigCategoryService configCategoryService,
+        IUserPreferencesService userPreferencesService,
+        ILutrisDetectionService lutrisDetectionService,
+        IHeroicDetectionService heroicDetectionService,
+        IProtonDbService protonDbService)
     {
         _gameDatabaseService = gameDatabaseService;
         _steamDetectionService = steamDetectionService;
@@ -146,13 +186,22 @@ public partial class MainWindowViewModel : ViewModelBase
         _addonService = addonService;
         _faqService = faqService;
         _configCategoryService = configCategoryService;
+        _userPreferencesService = userPreferencesService;
+        _lutrisDetectionService = lutrisDetectionService;
+        _heroicDetectionService = heroicDetectionService;
+        _protonDbService = protonDbService;
 
         // Subscribe to thumbnail updates
         _thumbnailService.ThumbnailsUpdated += OnThumbnailsUpdated;
-        
+
         // Subscribe to auto-save events
         _autoSaveService.SaveCompleted += OnAutoSaveCompleted;
         _autoSaveService.SaveFailed += OnAutoSaveFailed;
+
+        var preferences = _userPreferencesService.Load();
+        _hideDescriptions = preferences.HideDescriptions;
+        _fontSize = preferences.FontSize > 0 ? preferences.FontSize : 13;
+        _overlayHotkeyEnabled = preferences.OverlayHotkeyEnabled;
     }
 
     /// <summary>
@@ -172,7 +221,11 @@ public partial class MainWindowViewModel : ViewModelBase
         new UE4SSUpdateService(new PathService()),
         new AddonService(new PathService()),
         new FaqService(new PathService()),
-        new ConfigCategoryService(new PathService()))
+        new ConfigCategoryService(new PathService()),
+        new UserPreferencesService(new PathService()),
+        new LutrisDetectionService(new PathService()),
+        new HeroicDetectionService(new PathService()),
+        new ProtonDbService())
     {
     }
     
@@ -209,6 +262,111 @@ public partial class MainWindowViewModel : ViewModelBase
     partial void OnSearchTextChanged(string value)
     {
         FilterGames();
+    }
+
+    partial void OnHideDescriptionsChanged(bool value)
+    {
+        SavePreferences();
+        // Descriptions are stripped from settings at load time (see LoadGameConfig), so
+        // applying the new preference just needs a reload rather than any live re-binding.
+        if (SelectedGame != null)
+            LoadGameConfig(SelectedGame);
+    }
+
+    partial void OnFontSizeChanged(double value) => SavePreferences();
+
+    partial void OnOverlayHotkeyEnabledChanged(bool value) => SavePreferences();
+
+    private void SavePreferences()
+    {
+        _userPreferencesService.Save(new UserPreferences
+        {
+            HideDescriptions = HideDescriptions,
+            FontSize = FontSize,
+            OverlayHotkeyEnabled = OverlayHotkeyEnabled
+        });
+    }
+
+    /// <summary>
+    /// Wipes the entire Data folder (manual game overrides, install/addon registries,
+    /// preferences, cached gamedata.json, thumbnails) and recreates it empty. Destructive -
+    /// matches the Windows app's ClearCache, which really does clear everything despite its
+    /// "manual games and preferences" description.
+    /// </summary>
+    [RelayCommand]
+    private void ClearCache()
+    {
+        try
+        {
+            var dataPath = new PathService().GetDataPath();
+            if (System.IO.Directory.Exists(dataPath))
+            {
+                System.IO.Directory.Delete(dataPath, recursive: true);
+                System.IO.Directory.CreateDirectory(dataPath);
+            }
+            StatusMessage = "All cached data has been cleared. Restart the app to fully re-detect games.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Failed to clear cache: {ex.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Updates UE4SS.dll to the latest experimental build for every installed game with
+    /// UltraPlus installed via UE4SS (games with a resolvable UE4SS config path).
+    /// </summary>
+    [RelayCommand]
+    private async Task UpdateAllUE4SSAsync()
+    {
+        if (IsUpdatingUE4SS) return;
+
+        var ue4ssGames = InstalledGames
+            .Where(g => g.HasUltraPlus && _configService.GetConfigPath(g) != null)
+            .ToList();
+
+        if (ue4ssGames.Count == 0)
+        {
+            StatusMessage = "No games with UE4SS were detected.";
+            return;
+        }
+
+        IsUpdatingUE4SS = true;
+        Ue4ssUpdateProgress = 0;
+        Ue4ssUpdateStatus = "Fetching latest UE4SS build...";
+
+        try
+        {
+            var succeeded = 0;
+            var failed = new List<string>();
+
+            for (var i = 0; i < ue4ssGames.Count; i++)
+            {
+                var game = ue4ssGames[i];
+                Ue4ssUpdateStatus = $"Updating {game.DisplayName} ({i + 1}/{ue4ssGames.Count})...";
+
+                var result = await _ue4ssUpdateService.UpdateGameAsync(game);
+                if (result.Success) succeeded++;
+                else failed.Add($"{game.DisplayName}: {result.Message}");
+
+                Ue4ssUpdateProgress = (double)(i + 1) / ue4ssGames.Count * 100;
+            }
+
+            var summary = $"Updated UE4SS for {succeeded} of {ue4ssGames.Count} game(s).";
+            if (failed.Count > 0)
+                summary += $" Failed: {string.Join("; ", failed)}";
+            StatusMessage = summary;
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"UE4SS update failed: {ex.Message}";
+        }
+        finally
+        {
+            IsUpdatingUE4SS = false;
+            Ue4ssUpdateProgress = 0;
+            Ue4ssUpdateStatus = string.Empty;
+        }
     }
 
     partial void OnSelectedGameChanged(Game? value)
@@ -282,6 +440,8 @@ public partial class MainWindowViewModel : ViewModelBase
         var settings = _configService.LoadConfig(configPath);
         foreach (var setting in settings)
         {
+            if (HideDescriptions)
+                setting.Description = null;
             ConfigSettings.Add(setting);
         }
 
@@ -338,6 +498,175 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
     
+    // Display/apply order for the built-in quality presets. Shared by the wizard.
+    private static readonly string[] QualityPresetOrder =
+    {
+        "low", "low_raytracing", "medium", "medium_raytracing", "high", "high_raytracing",
+        "veryhigh", "veryhigh_raytracing", "epic", "epic_raytracing"
+    };
+
+    /// <summary>
+    /// Returns the presets the configuration wizard can offer for the selected game:
+    /// whether a recommended baseline exists, the ordered list of built-in quality presets,
+    /// and every remaining preset that can optionally be applied after quality.
+    /// </summary>
+    public (bool HasDefaults, List<string> QualityPresets, List<string> OtherPresets) GetWizardPresets()
+    {
+        var configDir = GetSelectedGameConfigDir();
+        if (SelectedGame?.HasUltraPlus != true || configDir == null)
+            return (false, new List<string>(), new List<string>());
+
+        var presets = _presetService.GetAvailablePresets(configDir)
+            .Select(PresetNameAlias.ToDisplayName)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var hasDefaults = presets.Any(p => p.Equals(PresetNameAlias.RecommendedDisplayName, StringComparison.OrdinalIgnoreCase));
+        var qualityPresets = presets
+            .Where(p => QualityPresetOrder.Contains(p.ToLowerInvariant()))
+            .OrderBy(p => Array.IndexOf(QualityPresetOrder, p.ToLowerInvariant()))
+            .ToList();
+        var otherPresets = presets
+            .Where(p => !p.Equals(PresetNameAlias.RecommendedDisplayName, StringComparison.OrdinalIgnoreCase)
+                && !QualityPresetOrder.Contains(p.ToLowerInvariant()))
+            .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        return (hasDefaults, qualityPresets, otherPresets);
+    }
+
+    /// <summary>
+    /// Returns staged clones of the live settings in the given display category (e.g.
+    /// "U+ Custom" or "Postprocessing"), in display order. Editing the clones does not affect
+    /// the live config until the changed values are applied via
+    /// <see cref="ApplyWizardConfiguration"/>.
+    ///
+    /// Sourced from ConfigCategories (the groups CategorizeSettings actually built for the
+    /// config panel) rather than filtering ConfigSettings by ConfigSetting.Category directly:
+    /// that raw field comes from whatever taxonomy the game's parser_friendly_settings.ini
+    /// happens to use, which doesn't reliably match ui_categories.json's display category
+    /// names - CategorizeSettings already did the real key-by-key matching against
+    /// ui_categories.json, so reusing its output is what keeps the wizard's tabs consistent
+    /// with what the config panel actually shows.
+    /// </summary>
+    public List<ConfigSetting> GetWizardCategorySettings(string category)
+    {
+        if (string.IsNullOrEmpty(category))
+            return new List<ConfigSetting>();
+
+        var group = ConfigCategories.FirstOrDefault(g => string.Equals(g.Name, category, StringComparison.OrdinalIgnoreCase));
+        return group?.Settings.Select(s => s.Clone()).ToList() ?? new List<ConfigSetting>();
+    }
+
+    /// <summary>
+    /// Returns true when the selected game's config exposes a setting with the given key.
+    /// </summary>
+    public bool HasSetting(string key)
+    {
+        if (string.IsNullOrEmpty(key))
+            return false;
+
+        return ConfigSettings.Any(s => string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Finds the FAQ entry whose question contains the given text (case-insensitive), or null.
+    /// </summary>
+    public FaqEntry? FindFaqEntry(string questionContains)
+    {
+        if (string.IsNullOrEmpty(questionContains))
+            return null;
+
+        return _faqService.GetEntries()
+            .FirstOrDefault(f => f.Question.Contains(questionContains, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Returns true when the selected game has a saved default config file that the wizard
+    /// (or the Reset to Defaults button) can restore.
+    /// </summary>
+    public bool CanResetToDefaults()
+    {
+        if (SelectedGame?.HasUltraPlus != true) return false;
+        var configPath = _configService.GetConfigPath(SelectedGame);
+        if (configPath == null) return false;
+
+        var defaultPath = configPath.Replace(".ini", ".default");
+        return System.IO.File.Exists(defaultPath);
+    }
+
+    private string? GetSelectedGameConfigDir()
+    {
+        if (SelectedGame == null) return null;
+        var configPath = _configService.GetConfigPath(SelectedGame);
+        return string.IsNullOrEmpty(configPath) ? null : System.IO.Path.GetDirectoryName(configPath);
+    }
+
+    /// <summary>
+    /// Applies the configuration wizard's selections: when requested, resets to saved defaults
+    /// first, then the chosen presets (defaults, then quality, then any additional presets), and
+    /// finally any individual setting overrides the user changed in the wizard tabs - so overrides
+    /// always take precedence over whatever the presets set. Saves once at the end.
+    /// </summary>
+    public void ApplyWizardConfiguration(bool resetFirst, IReadOnlyList<string> presetNames, IReadOnlyDictionary<string, string> overrides)
+    {
+        if (SelectedGame?.HasUltraPlus != true) return;
+
+        var configPath = _configService.GetConfigPath(SelectedGame);
+        if (configPath == null) return;
+
+        var hasPresets = presetNames != null && presetNames.Count > 0;
+        var hasOverrides = overrides != null && overrides.Count > 0;
+        if (!resetFirst && !hasPresets && !hasOverrides) return;
+
+        // Reset first: this rewrites the config file and reloads ConfigSettings, so it has to
+        // run before the preset/override block below, which operates on the reloaded collection.
+        if (resetFirst)
+        {
+            ResetToDefaults();
+        }
+
+        var configDir = GetSelectedGameConfigDir();
+        if (string.IsNullOrEmpty(configDir)) return;
+
+        UnsubscribeFromSettingChanges();
+        try
+        {
+            var changed = false;
+
+            if (hasPresets)
+            {
+                foreach (var presetName in presetNames!)
+                {
+                    if (string.IsNullOrEmpty(presetName)) continue;
+                    var storageName = PresetNameAlias.ToStorageName(presetName);
+                    if (_presetService.ApplyPreset(configDir, storageName, ConfigSettings.ToList()))
+                        changed = true;
+                }
+            }
+
+            // Overrides are applied after presets so the user's individual tweaks take precedence.
+            if (hasOverrides)
+            {
+                foreach (var kvp in overrides!)
+                {
+                    if (_configService.UpdateSettingValue(ConfigSettings.ToList(), kvp.Key, kvp.Value))
+                        changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                _ = _configService.SaveConfigAsync(configPath, ConfigSettings.ToList());
+                StatusMessage = "Wizard configuration applied";
+            }
+        }
+        finally
+        {
+            SubscribeToSettingChanges();
+        }
+    }
+
     /// <summary>
     /// Subscribes to PropertyChanged on each ConfigSetting for auto-save.
     /// </summary>
@@ -461,7 +790,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         try
         {
-            await Task.Run(() =>
+            await Task.Run(async () =>
             {
                 var gameData = _gameDatabaseService.LoadLocalDatabase();
                 if (gameData?.SupportedGames == null)
@@ -470,8 +799,13 @@ public partial class MainWindowViewModel : ViewModelBase
                     return;
                 }
 
-                // Detect installed games on background thread
+                // Detect installed games on background thread. Steam runs first since it's
+                // the primary/most common source; Lutris and Heroic only fill in games Steam
+                // didn't already find (see FillInInstalledGames), so a game installed through
+                // more than one source consistently resolves to the same one.
                 var allGames = _steamDetectionService.DetectInstalledGames(gameData);
+                _lutrisDetectionService.FillInInstalledGames(allGames, gameData);
+                _heroicDetectionService.FillInInstalledGames(allGames, gameData);
                 var installedCount = allGames.Count(g => g.IsInstalled);
                 
                 // Set thumbnail paths for all games
@@ -480,8 +814,12 @@ public partial class MainWindowViewModel : ViewModelBase
                     game.ThumbnailPath = _thumbnailService.GetThumbnailPath(game.Name);
                 }
 
-                // Update UI on main thread
-                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                // Update UI on main thread. Awaited (InvokeAsync, not Post) so the outer
+                // Task.Run doesn't return until InstalledGames/AllGames are actually
+                // populated - the thumbnail sync and ProtonDB fetch kicked off right after
+                // this read those collections from a background thread, and Post alone
+                // would let them race ahead of the population and see empty collections.
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     AllGames.Clear();
                     Games.Clear();
@@ -492,7 +830,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     {
                         AllGames.Add(game);
                         Games.Add(game);
-                        
+
                         if (game.IsInstalled)
                             InstalledGames.Add(game);
                         else
@@ -502,7 +840,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     StatusMessage = $"Found {installedCount} installed games ({allGames.Count} supported)";
                 });
             });
-            
+
             // Sync missing thumbnails in background (don't block UI)
             _ = Task.Run(async () =>
             {
@@ -515,6 +853,21 @@ public partial class MainWindowViewModel : ViewModelBase
                     Console.WriteLine($"Thumbnail sync error: {ex.Message}");
                 }
             });
+
+            // Fetch ProtonDB ratings for installed games in the background (don't block UI).
+            // Each Game raises PropertyChanged as its rating arrives, so the badge in
+            // MainWindow.axaml appears incrementally rather than all at once.
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await LoadProtonDbRatingsAsync();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"ProtonDB rating fetch error: {ex.Message}");
+                }
+            });
         }
         catch (Exception ex)
         {
@@ -523,6 +876,53 @@ public partial class MainWindowViewModel : ViewModelBase
         finally
         {
             IsLoading = false;
+        }
+    }
+
+    /// <summary>
+    /// Fetches ProtonDB compatibility ratings for every installed game that has a
+    /// resolved Steam AppID and doesn't already have a rating loaded. Sequential rather
+    /// than parallel since ProtonDbService caches by AppID and this only needs to run
+    /// once per game per session - there's no latency benefit worth hammering ProtonDB for.
+    /// </summary>
+    private async Task LoadProtonDbRatingsAsync()
+    {
+        var targets = InstalledGames
+            .Where(g => !string.IsNullOrEmpty(g.SteamAppId) && string.IsNullOrEmpty(g.ProtonDbTier))
+            .ToList();
+
+        foreach (var game in targets)
+        {
+            var tier = await _protonDbService.GetTierAsync(game.SteamAppId!);
+            if (string.IsNullOrEmpty(tier))
+                continue;
+
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => game.ProtonDbTier = tier);
+        }
+    }
+
+    /// <summary>
+    /// Opens a game's ProtonDB page in the default browser, for compatibility reports
+    /// and tips on running it under Proton.
+    /// </summary>
+    [RelayCommand]
+    private void OpenProtonDb(Game? game)
+    {
+        if (string.IsNullOrEmpty(game?.SteamAppId))
+            return;
+
+        var url = _protonDbService.GetProtonDbUrl(game.SteamAppId);
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = url,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Failed to open ProtonDB URL: {ex.Message}");
         }
     }
 

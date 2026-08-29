@@ -256,6 +256,26 @@ public class ConfigSetting : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// Returns an independent copy. Used by the Configuration Wizard to stage edits without
+    /// touching the live settings until the wizard is confirmed.
+    /// </summary>
+    public ConfigSetting Clone() => new()
+    {
+        Key = Key,
+        FriendlyName = FriendlyName,
+        UseFriendlyName = UseFriendlyName,
+        Value = Value,
+        Options = Options,
+        Description = Description,
+        DefaultValue = DefaultValue,
+        Type = Type,
+        Category = Category,
+        Min = Min,
+        Max = Max,
+        Step = Step,
+    };
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     protected virtual void OnPropertyChanged([CallerMemberName] string? propertyName = null)

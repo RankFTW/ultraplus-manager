@@ -20,6 +20,7 @@ public class ModService : IModService, IDisposable
     private readonly IPathService _pathService;
     private readonly IModVersionService _modVersionService;
     private readonly HttpClient _httpClient;
+    private readonly IPathResolutionService _pathResolutionService = new PathResolutionService();
     private readonly string _installRegistryFileName = "install_registry.json";
 
     public ModService(IPathService pathService, IModVersionService modVersionService)
@@ -403,7 +404,11 @@ public class ModService : IModService, IDisposable
             }
 
             // Install files
-            var basePath = game.Path;
+            // Resolve symlinks before extracting: game.Path is often reached through a
+            // mount point or a symlinked Steam library on Linux, and the mod's internal
+            // zip paths (e.g. "bin/x64/...") need to land under the real target directory,
+            // not get appended onto a link. Matches Windows's GamePathService.GetInstallPath.
+            var basePath = _pathResolutionService.ResolvePath(game.Path) ?? game.Path;
             foreach (var file in modFiles)
             {
                 // Skip directory entries
@@ -412,8 +417,9 @@ public class ModService : IModService, IDisposable
                     continue;
                 }
 
-                var relativePath = NormalizePath(file.Key);
+                var relativePath = ArchivePathSafety.ValidateEntryPath(file.Key);
                 var targetPath = _pathService.CombinePath(basePath, relativePath);
+                ArchivePathSafety.EnsureWithinRoot(basePath, targetPath);
 
                 try
                 {
@@ -773,13 +779,6 @@ public class ModService : IModService, IDisposable
         return _pathService.CombinePath(_pathService.GetDataPath(), _installRegistryFileName);
     }
 
-    /// <summary>
-    /// Normalizes a path to use forward slashes.
-    /// </summary>
-    private static string NormalizePath(string path)
-    {
-        return path.Replace('\\', '/');
-    }
 
     public void Dispose()
     {

@@ -98,4 +98,45 @@ public partial class MainWindow : Window
             FaqWindow.Show(this, viewModel.FaqEntries);
         }
     }
+
+    private void Settings_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        var settings = new SettingsWindow { DataContext = DataContext };
+        settings.ShowDialog(this);
+    }
+
+    private async void SetupWizard_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel) return;
+
+        var (hasDefaults, qualityPresets, otherPresets) = viewModel.GetWizardPresets();
+        var canReset = viewModel.CanResetToDefaults();
+        var hasHdr = viewModel.HasSetting("HDR");
+        var hasDenoiser = viewModel.HasSetting("Denoiser");
+        var denoiserFaq = hasDenoiser ? viewModel.FindFaqEntry("denoiser") : null;
+        var systemSettings = viewModel.GetWizardCategorySettings("System");
+        var customSettings = viewModel.GetWizardCategorySettings("U+ Custom");
+        var postProcessingSettings = viewModel.GetWizardCategorySettings("Postprocessing");
+
+        if (!hasDefaults && qualityPresets.Count == 0 && otherPresets.Count == 0
+            && systemSettings.Count == 0 && customSettings.Count == 0 && postProcessingSettings.Count == 0)
+        {
+            viewModel.StatusMessage = "No presets or configurable settings are available for this game.";
+            return;
+        }
+
+        var wizard = new ConfigurationWizardWindow();
+        wizard.Configure(hasDefaults, canReset, qualityPresets, otherPresets, hasHdr, hasDenoiser, denoiserFaq,
+            systemSettings, customSettings, postProcessingSettings);
+
+        var applied = await wizard.ShowDialog<bool>(this);
+        if (applied)
+        {
+            var resetFirst = wizard.GetResetRequested();
+            var presets = wizard.GetSelectedPresets();
+            var overrides = wizard.GetChangedSettings();
+            if (resetFirst || presets.Count > 0 || overrides.Count > 0)
+                viewModel.ApplyWizardConfiguration(resetFirst, presets, overrides);
+        }
+    }
 }

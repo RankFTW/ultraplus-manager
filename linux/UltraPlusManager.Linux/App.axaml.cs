@@ -30,6 +30,10 @@ public partial class App : Application
     private IConfigCategoryService? _configCategoryService;
     private ISettingNameOverrideService? _nameOverrideService;
     private IDescriptionOverrideService? _descriptionOverrideService;
+    private IUserPreferencesService? _userPreferencesService;
+    private ILutrisDetectionService? _lutrisDetectionService;
+    private IHeroicDetectionService? _heroicDetectionService;
+    private IProtonDbService? _protonDbService;
 
     public override void Initialize()
     {
@@ -53,6 +57,10 @@ public partial class App : Application
         _addonService = new AddonService(_pathService);
         _faqService = new FaqService(_pathService);
         _configCategoryService = new ConfigCategoryService(_pathService);
+        _userPreferencesService = new UserPreferencesService(_pathService);
+        _lutrisDetectionService = new LutrisDetectionService(_pathService);
+        _heroicDetectionService = new HeroicDetectionService(_pathService);
+        _protonDbService = new ProtonDbService();
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -77,15 +85,30 @@ public partial class App : Application
                 _ue4ssUpdateService!,
                 _addonService!,
                 _faqService!,
-                _configCategoryService!);
+                _configCategoryService!,
+                _userPreferencesService!,
+                _lutrisDetectionService!,
+                _heroicDetectionService!,
+                _protonDbService!);
             
             desktop.MainWindow = new MainWindow
             {
                 DataContext = viewModel,
             };
-            
+
             // Trigger initial database sync and game detection
             _ = InitializeAsync(viewModel);
+
+            // Always listen for --toggle-overlay requests from a fresh process invocation
+            // (see OverlayHotkeyService) - whether a request actually shows the overlay is
+            // gated on the OverlayHotkeyEnabled preference inside the callback, not here.
+            var overlayHotkeyService = new OverlayHotkeyService();
+            overlayHotkeyService.StartListening(() =>
+            {
+                if (!viewModel.OverlayHotkeyEnabled) return;
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => Views.OverlayWindow.ToggleFor(viewModel));
+            });
+            desktop.Exit += (_, _) => overlayHotkeyService.StopListening();
         }
 
         base.OnFrameworkInitializationCompleted();

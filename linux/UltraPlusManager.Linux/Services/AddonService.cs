@@ -18,6 +18,7 @@ public class AddonService : IAddonService
 
     private readonly IPathService _pathService;
     private readonly HttpClient _httpClient;
+    private readonly IPathResolutionService _pathResolutionService = new PathResolutionService();
 
     public AddonService(IPathService pathService)
     {
@@ -78,6 +79,10 @@ public class AddonService : IAddonService
 
         var pakTargetDir = GetPakModsPath(game);
         var executableDir = GetWinFolder(game);
+        var redArchiveModsDir = GetRedArchiveModsPath(game);
+        // Resolve symlinks before extracting install_root_only entries relative to game.Path
+        // (see PathResolutionService for why this matters on Linux specifically).
+        var resolvedGamePath = _pathResolutionService.ResolvePath(game.Path) ?? game.Path;
         var installedFiles = new List<string>();
 
         try
@@ -91,9 +96,23 @@ public class AddonService : IAddonService
                 if (string.IsNullOrEmpty(entry.Name) || !AddonFilePlacement.IsSupportedAddonFile(entry.FullName))
                     continue;
 
-                var destination = installRootOnly && !AddonFilePlacement.IsAsiFile(entry.FullName)
-                    ? Path.Combine(pakTargetDir ?? game.Path, entry.FullName)
-                    : AddonFilePlacement.ResolveDestinationPath(entry.FullName, pakTargetDir, executableDir);
+                // .asi and RED archive/.xl files have their own fixed destination (next to
+                // the exe, or archive/pc/mod) that ResolveDestinationPath resolves correctly
+                // regardless of install_root_only, so both are excluded from that branch.
+                string? destination;
+                if (installRootOnly
+                    && !AddonFilePlacement.IsAsiFile(entry.FullName)
+                    && !AddonFilePlacement.IsRedArchiveFile(entry.FullName))
+                {
+                    var installRoot = pakTargetDir ?? resolvedGamePath;
+                    var safeRelativePath = ArchivePathSafety.ValidateEntryPath(entry.FullName);
+                    destination = Path.Combine(installRoot, safeRelativePath);
+                    ArchivePathSafety.EnsureWithinRoot(installRoot, destination);
+                }
+                else
+                {
+                    destination = AddonFilePlacement.ResolveDestinationPath(entry.FullName, pakTargetDir, executableDir, redArchiveModsDir);
+                }
                 if (string.IsNullOrEmpty(destination))
                     continue;
 
@@ -191,21 +210,30 @@ public class AddonService : IAddonService
 
     /// <summary>
     /// Extracts the addon name token from a manifest filename following the real
-    /// convention "{gameKey} {addonName} Ultra Plus v{version}.zip". Returns null
-    /// when the filename doesn't belong to this game or isn't an addon file.
+    /// convention "{gameKey} {addonName} Ultra Plus v{version}.zip", or the unbranded
+    /// "{gameKey} {addonName} v{version}.zip" some addons use (e.g. Cyberpunk 2077's
+    /// "Ultra Skin"). Ported from the Windows app's ModVersionService.MatchesAddonName,
+    /// whose doc comment explicitly names both forms - the previous version of this method
+    /// only recognized the branded form, so unbranded addons could never resolve a
+    /// download URL here even after gaining IsSupportedAddonFile/destination support.
+    /// Returns null when the filename doesn't belong to this game.
     /// </summary>
     private static string? ExtractAddonName(string filename, string gameKey)
     {
-        const string marker = " Ultra Plus v";
+        var nameWithoutExt = Path.GetFileNameWithoutExtension(filename);
         var prefix = gameKey + " ";
-        if (!filename.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        if (!nameWithoutExt.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             return null;
 
-        var markerIndex = filename.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
-        if (markerIndex <= prefix.Length)
-            return null;
+        var afterGameKey = nameWithoutExt.Substring(prefix.Length);
 
-        return filename.Substring(prefix.Length, markerIndex - prefix.Length);
+        var vIndex = afterGameKey.LastIndexOf(" v", StringComparison.OrdinalIgnoreCase);
+        var extractedAddonName = vIndex >= 0 ? afterGameKey.Substring(0, vIndex) : afterGameKey;
+
+        if (extractedAddonName.EndsWith(" Ultra Plus", StringComparison.OrdinalIgnoreCase))
+            extractedAddonName = extractedAddonName.Substring(0, extractedAddonName.Length - " Ultra Plus".Length);
+
+        return extractedAddonName;
     }
 
     private static string ExtractVersionFromFileName(string fileName)
@@ -238,6 +266,28 @@ public class AddonService : IAddonService
 
         var fallback = _pathService.CombinePath(game.Path, "Binaries", "Win64");
         return _pathService.DirectoryExists(fallback) ? fallback : null;
+    }
+
+    /// <summary>
+    /// Finds the archive/pc/mod folder for RED Engine games (Cyberpunk 2077), where
+    /// .archive and .xl addon files are deployed. game.Path may already point at bin/x64
+    /// or at the game root depending on how it was detected, so check both.
+    /// </summary>
+    private string? GetRedArchiveModsPath(Game game)
+    {
+        var candidates = new[]
+        {
+            _pathService.CombinePath(game.Path, "archive", "pc", "mod"),
+            _pathService.CombinePath(game.Path, "bin", "x64", "archive", "pc", "mod")
+        };
+
+        foreach (var candidate in candidates)
+        {
+            if (_pathService.DirectoryExists(candidate))
+                return candidate;
+        }
+
+        return null;
     }
 
     private string GetRegistryPath() => _pathService.CombinePath(_pathService.GetDataPath(), AddonRegistryFileName);
