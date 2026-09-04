@@ -779,13 +779,14 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <Grid Grid.Column="0">
-                                        <TextBox Text="{Binding ConfigSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                        <TextBox x:Name="ConfigSearchBox" Text="{Binding ConfigSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                  PlaceholderText="Search settings, descriptions, categories, or values..."
-                                                 MinHeight="32" Padding="32,4,58,4"/>
+                                                 MinHeight="32" Padding="32,4,12,4"
+                                                 GotFocus="ConfigSearchBox_OverlayChanged" LostFocus="ConfigSearchBox_OverlayChanged" TextChanged="ConfigSearchBox_OverlayChanged"/>
                                         <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE721;" FontSize="13"
                                                   Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
                                                   IsHitTestVisible="False" Opacity="0.7"/>
-                                        <TextBlock Text="{Binding ConfigSearchSummary}" Margin="0,0,10,0"
+                                        <TextBlock x:Name="ConfigSearchSummaryText" Text="{Binding ConfigSearchSummary}" Margin="0,0,10,0"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="0.6"
                                                    FontSize="{ThemeResource SmallFontSize}" IsHitTestVisible="False"/>
                                     </Grid>
