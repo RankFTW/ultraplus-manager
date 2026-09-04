@@ -56,6 +56,7 @@ namespace UltraPlusModManager.ViewModels
         private Game _pendingModEnablerNoticeGame;
         private bool _isModEnablerNoticeVisible;
         private ObservableCollection<Game> _allGames = new();
+        private List<string> _allNotDetectedGames = new();
         private bool? _hasNvidiaGpu;
         private int _addonLoadVersion;
 
@@ -1193,21 +1194,21 @@ namespace UltraPlusModManager.ViewModels
                 
                 var detectionResult = _gameDetectionService.DetectGamesWithNotFound();
                 _allGames.Clear();
-                NotDetectedGames.Clear();
+                _allNotDetectedGames.Clear();
                 
                 foreach (var game in detectionResult.DetectedGames.OrderBy(g => g.DisplayName))
                 {
                     _allGames.Add(game);
                 }
                 
-                FilterGames();
-                
                 var detectedGameKeys = _allGames.Select(g => g.Name).ToHashSet();
                 foreach (var gameName in detectionResult.NotDetectedGames)
                 {
                     if (!detectedGameKeys.Contains(gameName))
-                        NotDetectedGames.Add(gameName);
+                        _allNotDetectedGames.Add(gameName);
                 }
+
+                FilterGames();
                 
                 RestoreGameSelection(previouslySelectedGameName);
                 
@@ -2661,6 +2662,7 @@ namespace UltraPlusModManager.ViewModels
                         };
                             
                         // Don't add here, let RefreshGames handle it
+                        _allNotDetectedGames.Remove(gameName);
                         NotDetectedGames.Remove(gameName);
                             
                         // Save manual game to persistence
@@ -3703,12 +3705,17 @@ namespace UltraPlusModManager.ViewModels
         private void FilterGames()
         {
             Games.Clear();
+            NotDetectedGames.Clear();
             
             if (string.IsNullOrWhiteSpace(_searchText))
             {
                 foreach (var game in _allGames)
                 {
                     Games.Add(game);
+                }
+                foreach (var gameName in _allNotDetectedGames)
+                {
+                    NotDetectedGames.Add(gameName);
                 }
             }
             else
@@ -3720,7 +3727,22 @@ namespace UltraPlusModManager.ViewModels
                 {
                     Games.Add(game);
                 }
+                foreach (var gameName in _allNotDetectedGames.Where(gameName => MatchesNotDetectedGame(gameName, searchLower)))
+                {
+                    NotDetectedGames.Add(gameName);
+                }
             }
+        }
+
+        private static bool MatchesNotDetectedGame(string gameName, string searchLower)
+        {
+            if (gameName.Contains(searchLower, StringComparison.OrdinalIgnoreCase))
+                return true;
+            var match = GameDatabase.SupportedGames.FirstOrDefault(g => g.Value.game_name == gameName);
+            if (match.Key == null)
+                return false;
+            return match.Key.Contains(searchLower, StringComparison.OrdinalIgnoreCase)
+                || match.Value.full_name?.Contains(searchLower, StringComparison.OrdinalIgnoreCase) == true;
         }
 
         private async Task LoadAvailableVersions()
