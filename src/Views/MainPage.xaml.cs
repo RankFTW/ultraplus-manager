@@ -271,6 +271,13 @@ namespace UltraPlusModManager.Views
             comboBox.SelectedItem = null;
             ViewModel.NavigateToConfigCategory(categoryName);
         }
+
+        private void ConfigSearchBox_OverlayChanged(object sender, RoutedEventArgs e)
+        {
+            var reserved = ConfigSearchBox.FocusState != FocusState.Unfocused && ConfigSearchBox.Text.Length > 0;
+            ConfigSearchBox.Padding = reserved ? new Thickness(32, 4, 110, 4) : new Thickness(32, 4, 12, 4);
+            ConfigSearchSummaryText.Margin = reserved ? new Thickness(0, 0, 36, 0) : new Thickness(0, 0, 10, 0);
+        }
         
         private void OnScrollToSettingRequested(ConfigSetting setting)
         {
