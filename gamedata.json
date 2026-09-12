@@ -182,8 +182,7 @@
       "addons": [],
       "launch_options": "",
       "exe_path": "CodeVein/Binaries/Win64/CodeVein-Win64-Shipping.exe",
-      "install_folder": "CodeVein2",
-      "dlss_dll_path": "Engine/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+      "install_folder": "CODE VEIN"
     },
     "CodeVein2": {
       "game_name": "CodeVein2",
@@ -331,7 +330,7 @@
       "full_name": "Cyberpunk 2077",
       "ue_game_path": "Cyberpunk2077",
       "nexus_url": "https://www.nexusmods.com/cyberpunk2077/mods/10490",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/cyberpunk2077",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
@@ -341,7 +340,7 @@
         "Cyberpunk2077 UltraPlus"
       ],
       "mod_enabler_path": "",
-      "note": "",
+      "note": "If you have not installed prequisites, you will need to install them before using this mod. [Instructions on Nexus](https://www.nexusmods.com/cyberpunk2077/mods/10490)",
       "addons": [
         {
           "Name": "Ultra Skin",
@@ -547,8 +546,7 @@
       "addons": [],
       "launch_options": "",
       "exe_path": "SwGame/Binaries/Win64/SwGame-Win64-Shipping.exe",
-      "install_folder": "Jedi Fallen Order",
-      "dlss_dll_path": "SwGame/Binaries/Win64/nvngx_dlss.dll"
+      "install_folder": "Jedi Fallen Order"
     },
     "Fatekeeper": {
       "game_name": "Fatekeeper",
@@ -690,6 +688,21 @@
       "note": "Suggest trying 0.45 reflection roughness with 0.25 roughness fade length combined with ReflectionHitLighting, HighQualityTracing, no SSR, and Nanite RT fix for optimal performance and visual balance. Always use ultra reflections in game. RT presets are for full RT package",
       "addons": [
         {
+          "Name": "InputLatencyFix",
+          "FileName": "InputLatencyFix",
+          "Description": ""
+        },
+        {
+          "Name": "LumenNiagaraRayTracingFix",
+          "FileName": "LumenNiagaraRayTracingFix",
+          "Description": ""
+        },
+        {
+          "Name": "LumenReflectionCheckerboard",
+          "FileName": "LumenReflectionCheckerboard",
+          "Description": ""
+        },
+        {
           "Name": "NaniteRayTracingFix",
           "FileName": "NaniteRayTracingFix",
           "Description": ""
@@ -773,7 +786,7 @@
       "addons": [],
       "launch_options": "",
       "exe_path": "x64/Windows/P3/Binaries/Win64/ImmortalsOfAveum-Win64-Shipping.exe",
-      "install_folder": "P3R",
+      "install_folder": "Immortals of Aveum",
       "dlss_dll_path": "x64/Windows/P3/Plugins/NVIDIA/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "IncursionRedRiver": {
@@ -1022,7 +1035,7 @@
     },
     "MortalShell2": {
       "game_name": "MortalShell2",
-      "full_name": "Mortal Shell II Demo",
+      "full_name": "Mortal Shell II",
       "ue_game_path": "MortalShell2",
       "nexus_url": "",
       "wiki_url": "https://theultraplace.com/games/mortalshell2",
@@ -1033,10 +1046,26 @@
       "mod_filename_prefixes": [],
       "mod_enabler_path": "",
       "note": "",
-      "addons": [],
+      "addons": [
+        {
+          "Name": "GrassShadows",
+          "FileName": "GrassShadows",
+          "Description": ""
+        },
+        {
+          "Name": "MortalShell2NaniteBufferFix",
+          "FileName": "MortalShell2NaniteBufferFix",
+          "Description": ""
+        },
+        {
+          "Name": "MortalShell2SingleLayerWaterFix",
+          "FileName": "MortalShell2SingleLayerWaterFix",
+          "Description": ""
+        }
+      ],
       "launch_options": "",
       "exe_path": "MortalShell2/Binaries/Win64/MortalShell2-Win64-Shipping.exe",
-      "install_folder": "Mortal Shell II Demo",
+      "install_folder": "Sparta",
       "dlss_dll_path": "MortalShell2/Plugins/NVidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "NinjaGaiden2": {
@@ -1489,14 +1518,8 @@
       "install_root_only": false,
       "mod_filename_prefixes": [],
       "mod_enabler_path": "",
-      "note": "",
-      "addons": [
-        {
-          "Name": "FSR3-FG",
-          "FileName": "FSR3-FG",
-          "Description": ""
-        }
-      ],
+      "note": "For easy configuration - set Upscaler according to what you are using and then select uplus_recommended preset. Strongly recommend applying lighting_overhaul_v2 preset for best possible visuals.",
+      "addons": [],
       "launch_options": "",
       "exe_path": "Stalker2/Binaries/Win64/Stalker2-Win64-Shipping.exe",
       "install_folder": "S.T.A.L.K.E.R. 2 Heart of Chornobyl",
@@ -1521,11 +1544,30 @@
       "install_folder": "StarRupture",
       "dlss_dll_path": "StarRupture/Plugins/NVidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
+    "StarWarsZeroCompany": {
+      "game_name": "StarWarsZeroCompany",
+      "full_name": "Star Wars Zero Company",
+      "ue_game_path": "SWZeroCompany",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/starwarszerocompany",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "exe_path": "SWZeroCompany/Binaries/Win64/SWZeroCompany.exe",
+      "install_folder": "Star Wars Zero Company",
+      "dlss_dll_path": "SWZeroCompany/Plugins/External/DLSS/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
     "StellarBlade": {
       "game_name": "StellarBlade",
-      "full_name": "",
+      "full_name": "Stellar Blade",
       "ue_game_path": "SB",
-      "nexus_url": "",
+      "nexus_url": "https://www.nexusmods.com/stellarblade/mods/660",
       "wiki_url": "https://theultraplace.com/games/stellarblade",
       "gamepass": false,
       "no_pak": false,
@@ -1570,7 +1612,7 @@
       "full_name": "Subnautica 2",
       "ue_game_path": "Subnautica2",
       "nexus_url": "",
-      "wiki_url": "https://theultraplace.com/games/conanexiles",
+      "wiki_url": "https://theultraplace.com/games/subnautica2",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
@@ -1578,13 +1620,7 @@
       "mod_filename_prefixes": [],
       "mod_enabler_path": "",
       "note": "",
-      "addons": [
-        {
-          "Name": "VolumetricFog",
-          "FileName": "VolumetricFog",
-          "Description": ""
-        }
-      ],
+      "addons": [],
       "launch_options": "",
       "exe_path": "Subnautica2/Binaries/Win64/Subnautica2-Win64-Shipping.exe",
       "install_folder": "Subnautica2",
@@ -1681,6 +1717,25 @@
       "install_folder": "The Ascent",
       "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
+    "TheBloodOfDawnwalker": {
+      "game_name": "TheBloodOfDawnwalker",
+      "full_name": "The Blood of Dawnwalker",
+      "ue_game_path": "Dawnwalker",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/thebloodofdawnwalker",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "exe_path": "Dawnwalker/Binaries/Win64/Dawnwalker.exe",
+      "install_folder": "The Blood of Dawnwalker",
+      "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
     "TheForeverWinter": {
       "game_name": "TheForeverWinter",
       "full_name": "The Forever Winter",
@@ -1762,6 +1817,25 @@
       "exe_path": "The Sinking City Remastered/TSCGame/Binaries/Win64/TheSinkingCityRemastered-Win64-Shipping.exe",
       "install_folder": "The Sinking City",
       "dlss_dll_path": "Engine/Plugins/Marketplace/DLSS/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "TheSinkingCity2": {
+      "game_name": "TheSinkingCity2",
+      "full_name": "The Sinking City 2",
+      "ue_game_path": "PlayGround",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/thesinkingcity2",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "exe_path": "PlayGround/Binaries/Win64/TheSinkingCity2.exe",
+      "install_folder": "The Sinking City 2",
+      "dlss_dll_path": "Engine/Plugins/FrogwaresPlugins/ThirdPartyPlugins/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "TitanQuest2": {
       "game_name": "TitanQuest2",
@@ -2029,8 +2103,7 @@
     ],
     "CodeVein": [
       "CODE VEIN",
-      "CODEVEIN",
-      "CodeVein2"
+      "CODEVEIN"
     ],
     "CodeVein2": [
       "CODE VEIN 2",
@@ -2151,8 +2224,7 @@
     "IncursionRedRiver": [
       "IncursionRedRiver",
       "PROJECT QUARANTINE",
-      "PROJECTQUARANTINE",
-      "ROMEO IS A DEAD MAN"
+      "PROJECTQUARANTINE"
     ],
     "INDUSTRIA2": [
       "INDUSTRIA 2",
@@ -2202,9 +2274,10 @@
       "MetalGearSolidDelta:SnakeEater"
     ],
     "MortalShell2": [
-      "Mortal Shell II Demo",
+      "Mortal Shell II",
       "MortalShell2",
-      "MortalShellIIDemo"
+      "MortalShellII",
+      "Sparta"
     ],
     "NinjaGaiden2": [
       "NINJAGAIDEN2BLACK",
@@ -2304,7 +2377,12 @@
     "StarRupture": [
       "StarRupture"
     ],
+    "StarWarsZeroCompany": [
+      "Star Wars Zero Company",
+      "StarWarsZeroCompany"
+    ],
     "StellarBlade": [
+      "Stellar Blade",
       "StellarBlade"
     ],
     "StillWakesTheDeep": [
@@ -2334,6 +2412,10 @@
       "The Ascent",
       "TheAscent"
     ],
+    "TheBloodOfDawnwalker": [
+      "The Blood of Dawnwalker",
+      "TheBloodOfDawnwalker"
+    ],
     "TheForeverWinter": [
       "The Forever Winter",
       "TheForeverWinter"
@@ -2350,6 +2432,10 @@
     "TheSinkingCity": [
       "The Sinking City",
       "TheSinkingCity"
+    ],
+    "TheSinkingCity2": [
+      "The Sinking City 2",
+      "TheSinkingCity2"
     ],
     "TitanQuest2": [
       "Titan Quest II",

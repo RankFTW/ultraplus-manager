@@ -25,6 +25,7 @@ namespace UltraPlusModManager.ViewModels
         private readonly ConfigService _configService;
         private readonly ThemeService _themeService;
         private readonly PresetSharingService _sharingService;
+        private readonly GamePresetLibraryService _presetLibraryService;
 
         private readonly DataPersistenceService _dataService;
         private readonly GuidanceService _guidanceService;
@@ -55,10 +56,18 @@ namespace UltraPlusModManager.ViewModels
         private readonly HashSet<string> _modEnablerNoticesShown = new(StringComparer.OrdinalIgnoreCase);
         private Game _pendingModEnablerNoticeGame;
         private bool _isModEnablerNoticeVisible;
+        private readonly HashSet<string> _ultimateAsiLoaderNoticesShown = new(StringComparer.OrdinalIgnoreCase);
+        private Game _pendingUltimateAsiLoaderNoticeGame;
+        private GameAddon _pendingUltimateAsiLoaderNoticeAddon;
+        private bool _isUltimateAsiLoaderNoticeVisible;
         private ObservableCollection<Game> _allGames = new();
         private List<string> _allNotDetectedGames = new();
         private bool? _hasNvidiaGpu;
         private int _addonLoadVersion;
+
+        public const string SavePresetAction = "💾 Save Preset...";
+        public const string ManageSavedPresetsAction = "💾 Saved Preset Library...";
+        public const string ImportPresetAction = "📥 Import Code...";
 
         public ConfigService ConfigService => _configService;
         
@@ -589,6 +598,83 @@ namespace UltraPlusModManager.ViewModels
             }
         }
 
+        private void QueueUltimateAsiLoaderNotice(Game game, GameAddon addon)
+        {
+            if (game == null || addon?.IsInstalled != true) return;
+            if (!UltimateAsiLoaderDetector.IsRequiredByAddonDescription(addon.Description)) return;
+            if (_ultimateAsiLoaderNoticesShown.Contains(game.Name)) return;
+
+            _pendingUltimateAsiLoaderNoticeGame = game;
+            _pendingUltimateAsiLoaderNoticeAddon = addon;
+            TryFlushPendingUltimateAsiLoaderNotice();
+        }
+
+        public void TryFlushPendingUltimateAsiLoaderNotice()
+        {
+            if (_pendingUltimateAsiLoaderNoticeGame == null ||
+                _pendingUltimateAsiLoaderNoticeAddon == null ||
+                _isUltimateAsiLoaderNoticeVisible)
+            {
+                return;
+            }
+
+            var dispatcherQueue = App.MainWindow?.DispatcherQueue;
+            if (dispatcherQueue == null) return;
+
+            dispatcherQueue.TryEnqueue(
+                DispatcherQueuePriority.Low,
+                async () => await ShowPendingUltimateAsiLoaderNoticeAsync());
+        }
+
+        private async Task ShowPendingUltimateAsiLoaderNoticeAsync()
+        {
+            var game = _pendingUltimateAsiLoaderNoticeGame;
+            var addon = _pendingUltimateAsiLoaderNoticeAddon;
+            if (game == null || addon == null || _isUltimateAsiLoaderNoticeVisible) return;
+
+            if (!ReferenceEquals(SelectedGame, game))
+            {
+                ClearPendingUltimateAsiLoaderNotice();
+                return;
+            }
+
+            var xamlRoot = App.MainWindow?.Content?.XamlRoot;
+            if (xamlRoot == null) return;
+
+            var binaryFolder = GamePathService.FindWinFolder(game);
+            if (UltimateAsiLoaderDetector.FindLoaderPath(binaryFolder) != null)
+            {
+                ClearPendingUltimateAsiLoaderNotice();
+                return;
+            }
+
+            _isUltimateAsiLoaderNoticeVisible = true;
+            try
+            {
+                await Views.UltimateAsiLoaderNoticeDialog.ShowAsync(
+                    game,
+                    addon,
+                    binaryFolder,
+                    xamlRoot);
+                _ultimateAsiLoaderNoticesShown.Add(game.Name);
+                ClearPendingUltimateAsiLoaderNotice();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Deferring Ultimate ASI Loader notice for {game.Name}: {ex.Message}");
+            }
+            finally
+            {
+                _isUltimateAsiLoaderNoticeVisible = false;
+            }
+        }
+
+        private void ClearPendingUltimateAsiLoaderNotice()
+        {
+            _pendingUltimateAsiLoaderNoticeGame = null;
+            _pendingUltimateAsiLoaderNoticeAddon = null;
+        }
+
         private void TrySaveLastSelectedGame(string gameKey)
         {
             try
@@ -860,6 +946,7 @@ namespace UltraPlusModManager.ViewModels
             _dataService = new DataPersistenceService();
             _themeService = new ThemeService(_dataService);
             _sharingService = new PresetSharingService();
+            _presetLibraryService = new GamePresetLibraryService();
 
             _guidanceService = new GuidanceService(_dataService);
             _updateService = new UpdateService();
@@ -875,6 +962,7 @@ namespace UltraPlusModManager.ViewModels
             {
                 UpdateGameStatuses();
                 TryFlushPendingModEnablerNotice();
+                TryFlushPendingUltimateAsiLoaderNotice();
             };
             _statusTimer.Start();
             
@@ -1129,6 +1217,7 @@ namespace UltraPlusModManager.ViewModels
         public void StartStatusTimer()
         {
             _statusTimer?.Start();
+            UpdateGameStatuses();
         }
         
         public void StopStatusTimer()
@@ -1658,12 +1747,46 @@ namespace UltraPlusModManager.ViewModels
         private void LoadPresets(string configPath)
         {
             AvailablePresets.Clear();
-            AvailablePresets.Add("💾 Save Preset...");
-            AvailablePresets.Add("📥 Import Code...");
+            AvailablePresets.Add(SavePresetAction);
+            AvailablePresets.Add(ManageSavedPresetsAction);
+            AvailablePresets.Add(ImportPresetAction);
             var presets = _configService.GetAvailablePresets(configPath, SelectedGame);
+            MigrateCustomPresetsToLibrary(configPath, presets);
             foreach (var preset in presets.OrderBy(p => p.StartsWith("uplus_", StringComparison.OrdinalIgnoreCase) ? -1 : Array.IndexOf(QualityPresetOrder, p.ToLower())))
             {
                 AvailablePresets.Add(preset);
+            }
+        }
+
+        /// <summary>
+        /// Copies custom presets created by earlier manager versions out of the game folder the
+        /// first time they are seen. Existing library entries are never overwritten by migration.
+        /// </summary>
+        private void MigrateCustomPresetsToLibrary(string configPath, IEnumerable<string> presetNames)
+        {
+            if (SelectedGame == null) return;
+
+            foreach (var presetName in presetNames)
+            {
+                try
+                {
+                    if (!_configService.IsCustomPreset(configPath, presetName, SelectedGame)) continue;
+
+                    var values = _configService.GetPresetValues(configPath, presetName, SelectedGame);
+                    if (values == null || values.Count == 0) continue;
+
+                    var description = _configService.GetPresetDescription(configPath, presetName, SelectedGame);
+                    _presetLibraryService.ImportPresetIfMissing(
+                        SelectedGame.Name,
+                        SelectedGame.DisplayName,
+                        presetName,
+                        description,
+                        values);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Unable to migrate preset '{presetName}' to the saved library: {ex.Message}");
+                }
             }
         }
         
@@ -1887,7 +2010,7 @@ namespace UltraPlusModManager.ViewModels
                 }
 
                 // Overrides are applied after presets so the user's individual tweaks take precedence.
-                if (hasOverrides && ApplyOverrideValues(overrides))
+                if (hasOverrides && ApplyOverrideValues(overrides) > 0)
                     changed = true;
 
                 // Presets/overrides change the in-memory settings and need a save. The reset already
@@ -1911,15 +2034,18 @@ namespace UltraPlusModManager.ViewModels
 
         /// <summary>
         /// Applies a set of key/value overrides to the live settings, validating each value against
-        /// the setting's options and numeric range. Returns true if at least one value was applied.
+        /// the setting's options and numeric range. Returns the number of compatible values applied.
         /// </summary>
-        private bool ApplyOverrideValues(IReadOnlyDictionary<string, string> overrides)
+        private int ApplyOverrideValues(IReadOnlyDictionary<string, string> overrides)
         {
-            var anyApplied = false;
+            if (overrides == null || overrides.Count == 0) return 0;
+
+            var appliedCount = 0;
 
             foreach (var kvp in overrides)
             {
-                var setting = ConfigSettings.FirstOrDefault(s => s.Key == kvp.Key);
+                var setting = ConfigSettings.FirstOrDefault(s =>
+                    string.Equals(s.Key, kvp.Key, StringComparison.OrdinalIgnoreCase));
                 if (setting == null) continue;
 
                 var value = kvp.Value;
@@ -1939,55 +2065,200 @@ namespace UltraPlusModManager.ViewModels
                     }
                 }
 
-                if (setting.Options != null && setting.Options.Length > 0 && !setting.Options.Contains(value))
-                    continue;
+                if (setting.Options != null && setting.Options.Length > 0)
+                {
+                    var compatibleOption = setting.Options.FirstOrDefault(option =>
+                        string.Equals(option, value, StringComparison.OrdinalIgnoreCase));
+                    if (compatibleOption == null) continue;
+                    value = compatibleOption;
+                }
 
                 setting.Value = value;
-                anyApplied = true;
+                appliedCount++;
             }
 
-            return anyApplied;
+            return appliedCount;
         }
 
         private async Task SavePreset()
         {
             if (SelectedGame?.HasUltraPlus != true) return;
-            
-            var configPath = SelectedGame.GetConfigPath();
-            if (configPath == null) return;
+            if (!ConfigSettings.Any()) return;
 
             await _guidanceService.ShowSavePresetGuidanceAsync();
 
-            var inputBox = new TextBox { PlaceholderText = "Enter preset name" };
+            var nameBox = new TextBox
+            {
+                Header = "Name",
+                PlaceholderText = "Enter preset name",
+                MaxLength = GamePresetLibraryService.MaximumNameLength
+            };
+            var descriptionBox = new TextBox
+            {
+                Header = "Description",
+                PlaceholderText = "What is this preset for?",
+                AcceptsReturn = true,
+                TextWrapping = TextWrapping.Wrap,
+                MinHeight = 96,
+                MaxLength = GamePresetLibraryService.MaximumDescriptionLength
+            };
+            var content = new StackPanel { Spacing = 12 };
+            content.Children.Add(new TextBlock
+            {
+                Text = "The preset is stored by Ultra+ Mod Manager for this game, so it can be restored after the game or mod is reinstalled.",
+                TextWrapping = TextWrapping.Wrap,
+                Opacity = 0.8
+            });
+            content.Children.Add(nameBox);
+            content.Children.Add(descriptionBox);
+
             var dialog = new ContentDialog
             {
                 Title = "Save Preset",
-                Content = inputBox,
+                Content = content,
                 PrimaryButtonText = "Save",
+                CloseButtonText = "Cancel",
+                IsPrimaryButtonEnabled = false,
+                DefaultButton = ContentDialogButton.Primary,
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+            nameBox.TextChanged += (_, _) =>
+                dialog.IsPrimaryButtonEnabled = GamePresetLibraryService.ValidatePresetName(nameBox.Text) == null;
+
+            var result = await dialog.ShowAsync();
+            if (result == ContentDialogResult.Primary)
+            {
+                var presetName = nameBox.Text.Trim();
+                var description = descriptionBox.Text.Trim();
+                var existingSavedPreset = _presetLibraryService.GetPreset(SelectedGame.Name, presetName);
+
+                if (existingSavedPreset != null)
+                {
+                    var overwriteDialog = new ContentDialog
+                    {
+                        Title = "Replace Saved Preset?",
+                        Content = $"A preset named '{presetName}' already exists for {SelectedGame.DisplayName}. Replace it with the current configuration and description?",
+                        PrimaryButtonText = "Replace",
+                        CloseButtonText = "Cancel",
+                        XamlRoot = App.MainWindow.Content.XamlRoot
+                    };
+                    if (await overwriteDialog.ShowAsync() != ContentDialogResult.Primary) return;
+                }
+
+                try
+                {
+                    var settings = ConfigSettings.ToDictionary(
+                        setting => setting.Key,
+                        setting => setting.Value,
+                        StringComparer.OrdinalIgnoreCase);
+                    _presetLibraryService.SavePreset(
+                        SelectedGame.Name,
+                        SelectedGame.DisplayName,
+                        presetName,
+                        description,
+                        settings);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Unable to save persistent preset '{presetName}': {ex.Message}");
+                    await ShowPresetMessage("Save Failed", "The preset could not be saved. Please try again.");
+                }
+            }
+        }
+
+        public IReadOnlyList<SavedGamePreset> GetAllSavedPresets()
+        {
+            return _presetLibraryService.GetAllPresets();
+        }
+
+        /// <summary>
+        /// Applies a durable preset to the selected game's installed configuration. Presets from
+        /// another game import only keys and values compatible with the target game's settings.
+        /// </summary>
+        public async Task<bool> RestoreSavedPreset(SavedGamePreset preset)
+        {
+            if (preset == null || SelectedGame?.HasUltraPlus != true) return false;
+
+            var configPath = SelectedGame.GetConfigPath();
+            if (configPath == null) return false;
+            var isCrossGameImport = !string.Equals(
+                preset.GameKey,
+                SelectedGame.Name,
+                StringComparison.OrdinalIgnoreCase);
+
+            var oldValues = ConfigSettings.ToDictionary(setting => setting.Key, setting => setting.Value);
+            try
+            {
+                foreach (var setting in ConfigSettings)
+                    setting.PropertyChanged -= Setting_PropertyChanged;
+
+                var appliedCount = ApplyOverrideValues(preset.Settings);
+                if (appliedCount == 0)
+                {
+                    await ShowPresetMessage(
+                        "Preset Not Compatible",
+                        isCrossGameImport
+                            ? $"'{preset.Name}' from {preset.GameDisplayName} has no compatible settings in {SelectedGame.DisplayName}."
+                            : "None of the saved settings are available in the currently installed version of this game's mod.");
+                    return false;
+                }
+
+                await _configService.SaveConfig(configPath, ConfigSettings.ToList());
+                HighlightAndScrollChanges(oldValues);
+
+                if (isCrossGameImport)
+                {
+                    var totalCount = preset.Settings?.Count ?? 0;
+                    await ShowPresetMessage(
+                        "Preset Imported",
+                        $"Imported {appliedCount} of {totalCount} settings from '{preset.Name}' for {preset.GameDisplayName} into {SelectedGame.DisplayName}. Unsupported settings and values were skipped.");
+                }
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Unable to restore saved preset '{preset.Name}': {ex.Message}");
+                await ShowPresetMessage("Restore Failed", "The saved preset could not be restored. Please try again.");
+                return false;
+            }
+            finally
+            {
+                foreach (var setting in ConfigSettings)
+                {
+                    setting.PropertyChanged -= Setting_PropertyChanged;
+                    setting.PropertyChanged += Setting_PropertyChanged;
+                }
+            }
+        }
+
+        public async Task<bool> DeleteSavedPreset(SavedGamePreset preset)
+        {
+            if (preset == null) return false;
+
+            var confirmDialog = new ContentDialog
+            {
+                Title = "Delete Saved Preset",
+                Content = $"Permanently delete '{preset.Name}' from the saved preset library for {preset.GameDisplayName}?",
+                PrimaryButtonText = "Delete",
                 CloseButtonText = "Cancel",
                 XamlRoot = App.MainWindow.Content.XamlRoot
             };
+            if (await confirmDialog.ShowAsync() != ContentDialogResult.Primary) return false;
 
-            var result = await dialog.ShowAsync();
-            if (result == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(inputBox.Text))
+            return _presetLibraryService.DeletePreset(preset.GameKey, preset.Name);
+        }
+
+        private static async Task ShowPresetMessage(string title, string message)
+        {
+            var dialog = new ContentDialog
             {
-                var presetName = inputBox.Text.Trim();
-                if (_configService.SavePreset(configPath, presetName, SelectedGame))
-                {
-                    LoadPresets(configPath);
-                }
-                else
-                {
-                    var errorDialog = new ContentDialog
-                    {
-                        Title = "Save Failed",
-                        Content = "Failed to save preset. Please try again.",
-                        CloseButtonText = "OK",
-                        XamlRoot = App.MainWindow.Content.XamlRoot
-                    };
-                    await errorDialog.ShowAsync();
-                }
-            }
+                Title = title,
+                Content = message,
+                CloseButtonText = "OK",
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+            await dialog.ShowAsync();
         }
 
         private async Task DeletePreset(string presetName)
@@ -2066,7 +2337,8 @@ namespace UltraPlusModManager.ViewModels
                 
                 foreach (var kvp in presetValues)
                 {
-                    var setting = ConfigSettings.FirstOrDefault(s => s.Key == kvp.Key);
+                    var setting = ConfigSettings.FirstOrDefault(s =>
+                        string.Equals(s.Key, kvp.Key, StringComparison.OrdinalIgnoreCase));
                     if (setting == null) continue;
                     
                     if (setting.Options != null && setting.Options.Length > 0)
@@ -2351,6 +2623,14 @@ namespace UltraPlusModManager.ViewModels
                     if (SelectedGame != null)
                     {
                         SelectedGame.HasAddonUpdateAvailable = Addons.Any(a => a.HasVersionMismatch);
+
+                        var loaderDependentAddon = Addons.FirstOrDefault(addon =>
+                            addon.IsInstalled &&
+                            UltimateAsiLoaderDetector.IsRequiredByAddonDescription(addon.Description));
+                        if (loaderDependentAddon != null)
+                        {
+                            QueueUltimateAsiLoaderNotice(SelectedGame, loaderDependentAddon);
+                        }
                     }
                 }
             }

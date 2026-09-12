@@ -384,7 +384,7 @@ namespace UltraPlusModManager.Services
                 var confirmDialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                 {
                     Title = "Uninstall Mod",
-                    Content = "Are you sure you want to uninstall this mod?",
+                    Content = "Are you sure you want to uninstall this mod?\n\nSaved presets for this game will remain in the Ultra+ Mod Manager preset library.",
                     PrimaryButtonText = "Uninstall",
                     CloseButtonText = "Cancel",
                     XamlRoot = App.MainWindow.Content.XamlRoot
@@ -398,7 +398,7 @@ namespace UltraPlusModManager.Services
                 var deleteAllDialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                 {
                     Title = "Uninstall Options",
-                    Content = "Delete UE4SS files too or just Ultra+ components?",
+                    Content = "Delete UE4SS files too or just Ultra+ components?\n\nSaved presets for this game will remain in the Ultra+ Mod Manager preset library.",
                     PrimaryButtonText = "Just Ultra+",
                     SecondaryButtonText = "All + UE4SS",
                     CloseButtonText = "Cancel",

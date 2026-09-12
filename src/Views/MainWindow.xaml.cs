@@ -126,6 +126,7 @@ namespace UltraPlusModManager.Views
         
         private void MainWindow_Closed(object sender, WindowEventArgs e)
         {
+            (this.Content as MainPage)?.ViewModel?.StopStatusTimer();
             UnregisterHotKey(_hwnd, HOTKEY_ID);
             SaveWindowBounds();
             OverlayWindow.CloseInstance();
@@ -157,7 +158,8 @@ namespace UltraPlusModManager.Views
                 }
                 else
                 {
-                    viewModel?.StopStatusTimer();
+                    // Keep detecting extensions while the user is playing the game.
+                    // The status timer is stopped when the window closes, not on focus loss.
                     SaveWindowBounds();
                 }
             }

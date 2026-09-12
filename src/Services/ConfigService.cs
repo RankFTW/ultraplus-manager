@@ -461,23 +461,8 @@ namespace UltraPlusModManager.Services
         
         public bool ApplyPreset(string configPath, string presetName, List<ConfigSetting> currentSettings, Game game = null)
         {
-            var configDir = GetPresetDirectory(configPath, game);
-            var storageName = PresetNameAlias.ToStorageName(presetName);
-            var presetPath = Path.Combine(configDir, $"preset_{storageName}.ini");
-            
-            if (!File.Exists(presetPath)) return false;
-            
-            var presetValues = new Dictionary<string, string>();
-            
-            foreach (var line in File.ReadAllLines(presetPath))
-            {
-                var trimmed = line.Trim();
-                if (string.IsNullOrEmpty(trimmed) || trimmed.StartsWith(";")) continue;
-                
-                var match = Regex.Match(trimmed, @"^(\w+)=(.+)$");
-                if (match.Success)
-                    presetValues[match.Groups[1].Value] = StripInlineComment(match.Groups[2].Value);
-            }
+            var presetValues = GetPresetValues(configPath, presetName, game);
+            if (presetValues == null) return false;
             
             foreach (var kvp in presetValues)
             {
@@ -497,22 +482,44 @@ namespace UltraPlusModManager.Services
             return true;
         }
 
-        public bool SavePreset(string configPath, string presetName, Game game = null)
+        public Dictionary<string, string> GetPresetValues(string configPath, string presetName, Game game = null)
+        {
+            var configDir = GetPresetDirectory(configPath, game);
+            var storageName = PresetNameAlias.ToStorageName(presetName);
+            var presetPath = Path.Combine(configDir, $"preset_{storageName}.ini");
+            if (!File.Exists(presetPath)) return null;
+
+            var presetValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var line in File.ReadAllLines(presetPath))
+            {
+                var trimmed = line.Trim();
+                if (string.IsNullOrEmpty(trimmed) || trimmed.StartsWith(";")) continue;
+
+                var match = Regex.Match(trimmed, @"^(\w+)=(.+)$");
+                if (match.Success)
+                    presetValues[match.Groups[1].Value] = StripInlineComment(match.Groups[2].Value);
+            }
+
+            return presetValues;
+        }
+
+        public string GetPresetDescription(string configPath, string presetName, Game game = null)
         {
             try
             {
-                if (PresetNameAlias.IsReservedBuiltInName(presetName)) return false;
-
                 var configDir = GetPresetDirectory(configPath, game);
-                var presetPath = Path.Combine(configDir, $"preset_{presetName}.ini");
-                var lines = File.ReadAllLines(configPath).ToList();
-                lines.Insert(0, ";custom_preset");
-                File.WriteAllLines(presetPath, lines);
-                return true;
+                var storageName = PresetNameAlias.ToStorageName(presetName);
+                var presetPath = Path.Combine(configDir, $"preset_{storageName}.ini");
+                if (!File.Exists(presetPath)) return string.Empty;
+
+                const string prefix = ";description=";
+                var descriptionLine = File.ReadLines(presetPath).FirstOrDefault(line =>
+                    line.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+                return descriptionLine == null ? string.Empty : descriptionLine.Substring(prefix.Length).Trim();
             }
             catch
             {
-                return false;
+                return string.Empty;
             }
         }
 

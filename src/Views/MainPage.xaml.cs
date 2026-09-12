@@ -458,11 +458,15 @@ namespace UltraPlusModManager.Views
             {
                 comboBox.SelectedItem = null;
                 
-                if (presetName == "💾 Save Preset...")
+                if (presetName == MainViewModel.SavePresetAction)
                 {
                     ViewModel.SavePresetCommand.Execute(null);
                 }
-                else if (presetName == "📥 Import Code...")
+                else if (presetName == MainViewModel.ManageSavedPresetsAction)
+                {
+                    ShowSavedPresetLibrary();
+                }
+                else if (presetName == MainViewModel.ImportPresetAction)
                 {
                     ImportPreset_Click(null, null);
                 }
@@ -477,7 +481,10 @@ namespace UltraPlusModManager.Views
         {
             var button = sender as Button;
             var presetName = button?.Tag as string;
-            if (!string.IsNullOrEmpty(presetName) && presetName != "💾 Save Preset...")
+            if (!string.IsNullOrEmpty(presetName) &&
+                presetName != MainViewModel.SavePresetAction &&
+                presetName != MainViewModel.ManageSavedPresetsAction &&
+                presetName != MainViewModel.ImportPresetAction)
             {
                 ViewModel.DeletePresetCommand.Execute(presetName);
             }
@@ -489,7 +496,10 @@ namespace UltraPlusModManager.Views
             {
                 var button = grid.FindName("DeleteButton") as Button;
                 var presetName = button?.Tag as string;
-                if (button != null && !string.IsNullOrEmpty(presetName) && presetName != "💾 Save Preset...")
+                if (button != null && !string.IsNullOrEmpty(presetName) &&
+                    presetName != MainViewModel.SavePresetAction &&
+                    presetName != MainViewModel.ManageSavedPresetsAction &&
+                    presetName != MainViewModel.ImportPresetAction)
                 {
                     var configPath = ViewModel.SelectedGame?.GetConfigPath();
                     if (configPath != null && ViewModel.ConfigService.IsCustomPreset(configPath, presetName))
@@ -497,6 +507,41 @@ namespace UltraPlusModManager.Views
                         button.Opacity = 1;
                     }
                 }
+            }
+        }
+
+        private async void ShowSavedPresetLibrary()
+        {
+            if (ViewModel.SelectedGame == null) return;
+
+            string preferredSourceGameKey = null;
+            while (true)
+            {
+                var dialog = new SavedPresetLibraryDialog(
+                    ViewModel.SelectedGame.Name,
+                    ViewModel.SelectedGame.DisplayName,
+                    ViewModel.GetAllSavedPresets(),
+                    preferredSourceGameKey)
+                {
+                    XamlRoot = this.XamlRoot
+                };
+
+                var result = await dialog.ShowAsync();
+                var selectedPreset = dialog.SelectedPreset;
+                preferredSourceGameKey = dialog.SelectedSourceGameKey;
+                if (result == ContentDialogResult.Primary && selectedPreset != null)
+                {
+                    await ViewModel.RestoreSavedPreset(selectedPreset);
+                    return;
+                }
+
+                if (result == ContentDialogResult.Secondary && selectedPreset != null)
+                {
+                    await ViewModel.DeleteSavedPreset(selectedPreset);
+                    continue;
+                }
+
+                return;
             }
         }
 

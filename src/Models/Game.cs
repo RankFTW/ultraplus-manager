@@ -155,10 +155,11 @@ namespace UltraPlusModManager.Models
         /// </summary>
         public bool IsModEnablerMissing => RequiresModEnabler && !IsModEnablerInstalled;
         
+        private readonly GameStatusService _statusService = new GameStatusService();
+
         public void UpdateStatus()
         {
-            var statusService = new GameStatusService();
-            statusService.UpdateGameStatus(this);
+            _statusService.UpdateGameStatus(this);
         }
         
         public void UpdateUltraPlusStatus(bool hasPak, bool hasUE4SS)
