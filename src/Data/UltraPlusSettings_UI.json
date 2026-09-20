@@ -2,24 +2,25 @@
   "System": [
     "AutoApplyConfig",
     "EnableKeybinds",
-    "DLSSAutoExposure",
-    "DLSSFrameGeneration",
-    "FSRFrameGeneration",
-    "DLAAFix",
-    "DLAA",
-    "DLSS",
-    "DLSSFrameGen",
-    "DLSSPreset",
-    "Denoiser",
     "ReduceInputLatency",
     "Reflex",
     "VSync",
     "FOV",
     "HDR",
     "DynamicFPS",
-    "ScreenPercentage",
-    "Upscaler",
     "UltrawideFix"
+  ],
+  "Upscaling, Denoising, and Frame Generation": [
+    "DLSS",
+    "DLSSAutoExposure",
+    "DLSSPreset",
+    "DLSSFrameGeneration",
+    "FSRFrameGeneration",
+    "DLAA",
+    "DLAAFix",
+    "Denoiser",
+    "Upscaler",
+    "ScreenPercentage"
   ],
   "U+ Custom": [
     "FGCutscenes",
@@ -63,9 +64,27 @@
     "DisableCutsceneFG",
     "CustomLocalExposure",
     "AddMoreAssetsToRT",
-    "MoreShadows"
+    "MoreShadows",
+    "CPUOptimizations",
+    "CPUOptimizations_City",
+    "CharacterLightIntensity",
+    "CharacterLightIntensity_Cutscenes",
+    "CustomGrading",
+    "CustomInteriorControl",
+    "CutsceneFPSTarget",
+    "GPUOptimizations",
+    "InteriorFogEmissiveIntensity",
+    "LightingVRAM",
+    "MoonLightIntensity",
+    "SunLightIntensity",
+    "WeatherFogEmissiveIntensity",
+    "WeatherIntensityNormalization",
+    "UnlockCutscenes",
+    "CutsceneAnimationRate"
   ],
   "Lighting": [
+    "DirectionalLightIntensity",
+    "RadianceLightingScale",
     "DynamicLighting",
     "HardwareLumen",
     "HighQualityTracing",
@@ -117,7 +136,8 @@
     "ReflectionHitLighting",
     "ReflectionRoughnessFadeLength",
     "ReflectionRadianceCache",
-    "WaterReflections"
+    "WaterReflections",
+    "ReflectionDownsample"
   ],
   "Postprocessing": [
     "Bloom",
@@ -169,7 +189,8 @@
     "RTReflectionDenoiser",
     "RayTracingCullingAngle",
     "RTAOSamples",
-    "RTShadowSamples"
+    "RTShadowSamples",
+    "RaytracedEffects"
   ],
   "Draw Distance": [
     "GrassDensity",

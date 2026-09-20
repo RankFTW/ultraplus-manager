@@ -572,8 +572,9 @@ namespace UltraPlusModManager.Views
             var systemSettings = ViewModel.GetWizardCategorySettings("System");
             var customSettings = ViewModel.GetWizardCategorySettings("U+ Custom");
             var postProcessingSettings = ViewModel.GetWizardCategorySettings("Postprocessing");
+            var upscalerSetting = ViewModel.GetWizardSetting("Upscaler");
 
-            if (!hasDefaults && qualityPresets.Count == 0 && otherPresets.Count == 0 && customSettings.Count == 0 && postProcessingSettings.Count == 0)
+            if (!hasDefaults && qualityPresets.Count == 0 && otherPresets.Count == 0 && systemSettings.Count == 0 && customSettings.Count == 0 && postProcessingSettings.Count == 0 && upscalerSetting == null)
             {
                 var info = new ContentDialog
                 {
@@ -590,6 +591,7 @@ namespace UltraPlusModManager.Views
             {
                 XamlRoot = this.XamlRoot
             };
+            wizard.ConfigureUpscalerSetting(upscalerSetting);
 
             if (await wizard.ShowAsync() == ContentDialogResult.Primary)
             {
@@ -599,6 +601,12 @@ namespace UltraPlusModManager.Views
                 if (resetFirst || presets.Count > 0 || overrides.Count > 0)
                     ViewModel.ApplyWizardConfiguration(resetFirst, presets, overrides);
             }
+        }
+
+        private async void ConfigHelp_Click(object sender, RoutedEventArgs e)
+        {
+            var help = new ConfigurationHelpDialog { XamlRoot = this.XamlRoot };
+            await help.ShowAsync();
         }
 
         private async void Faq_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
@@ -947,14 +955,24 @@ namespace UltraPlusModManager.Views
 
             var hasKeybinds = ViewModel.ShowKeybindsButton == Visibility.Visible;
 
+            var overflowHelp = width < 600;
+            ConfigHelpButton.Visibility = overflowHelp ? Visibility.Collapsed : Visibility.Visible;
+            OverflowHelpItem.Visibility = overflowHelp ? Visibility.Visible : Visibility.Collapsed;
+            var availableActionWidth = width;
+            if (!overflowHelp)
+            {
+                ConfigHelpButton.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+                availableActionWidth -= ConfigHelpButton.DesiredSize.Width;
+            }
+
             // Preserve the actions for as long as possible: the title is hidden first, then
             // lower-priority actions progressively move into the overflow menu.
             var overflowRestoreDefaults = true;
-            var overflowShare = width < 600;
+            var overflowShare = availableActionWidth < 600;
             var overflowKeybinds = hasKeybinds;
             var overflowFaq = true;
-            var overflowShow = width < 480;
-            var overflowSetupWizard = width < 360;
+            var overflowShow = availableActionWidth < 480;
+            var overflowSetupWizard = availableActionWidth < 360;
 
             RestoreDefaultsButton.Visibility = overflowRestoreDefaults ? Visibility.Collapsed : Visibility.Visible;
             ConfigShareButton.Visibility = overflowShare ? Visibility.Collapsed : Visibility.Visible;
@@ -971,7 +989,7 @@ namespace UltraPlusModManager.Views
             OverflowSetupWizardItem.Visibility = overflowSetupWizard ? Visibility.Visible : Visibility.Collapsed;
 
             var hasOverflowItems = overflowRestoreDefaults || overflowShare || overflowKeybinds
-                || overflowFaq || overflowShow || overflowSetupWizard;
+                || overflowFaq || overflowShow || overflowSetupWizard || overflowHelp;
             ConfigOverflowButton.Visibility = hasOverflowItems ? Visibility.Visible : Visibility.Collapsed;
 
             ConfigButtons.UpdateLayout();

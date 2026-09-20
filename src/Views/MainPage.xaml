@@ -215,8 +215,19 @@
                     </Grid>
                 </Border>
                 
-                <TextBox Grid.Row="2" Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                         PlaceholderText="Search games..." Margin="0,0,0,10"/>
+                <StackPanel Grid.Row="2" Spacing="8" Margin="0,0,0,10">
+                    <TextBox Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             PlaceholderText="Search games..."/>
+                    <Button Command="{Binding AddManualGameCommand}"
+                            MinHeight="32" HorizontalAlignment="Stretch"
+                            AutomationProperties.Name="Add Manual Game"
+                            ToolTipService.ToolTip="Select a game executable or Game Pass install folder. Unsupported games can use the UE4 or UE5 generic mod.">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE710;" FontSize="14"/>
+                            <TextBlock Text="Add Manual Game"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
                 
                 <!-- Game Title -->
                 <Grid Grid.Row="3" Margin="0,0,0,5" ColumnSpacing="8">
@@ -724,6 +735,9 @@
                                                 </MenuFlyout>
                                             </Button.Flyout>
                                         </Button>
+                                        <Button x:Name="ConfigHelpButton" Content="Help" Click="ConfigHelp_Click"
+                                            MinHeight="32" Margin="0,0,8,4" Padding="12,4"
+                                            ToolTipService.ToolTip="How to apply settings and presets"/>
                                         <Button x:Name="RestoreDefaultsButton" Content="Restore Defaults" Command="{Binding RestoreDefaultsCommand}" 
                                             MinHeight="32" Margin="0,0,0,4" Padding="12,4" Visibility="Collapsed"/>
                                         <Button x:Name="ConfigOverflowButton" Content="&#xE712;"
@@ -763,6 +777,7 @@
                                                         <MenuFlyoutSeparator/>
                                                         <MenuFlyoutItem Text="Share Preset Code" Click="SharePreset_Click"/>
                                                     </MenuFlyoutSubItem>
+                                                    <MenuFlyoutItem x:Name="OverflowHelpItem" Text="Help: applying settings" Click="ConfigHelp_Click" Visibility="Collapsed"/>
                                                     <MenuFlyoutItem x:Name="OverflowRestoreDefaultsItem" Text="Restore Defaults"
                                                                     Command="{Binding RestoreDefaultsCommand}" Visibility="Visible"/>
                                                 </MenuFlyout>

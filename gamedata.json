@@ -199,21 +199,6 @@
       "note": "Keybinds not working, must use AutoApplyConfig with UPM or set before launch",
       "addons": [
         {
-          "Name": "FlashlightShadows",
-          "FileName": "FlashlightShadows",
-          "Description": ""
-        },
-        {
-          "Name": "LightsCastShadows",
-          "FileName": "LightsCastShadows",
-          "Description": ""
-        },
-        {
-          "Name": "MainWorldDrawDistance",
-          "FileName": "MainWorldDrawDistance",
-          "Description": ""
-        },
-        {
           "Name": "NoEnvRimLight",
           "FileName": "NoEnvRimLight",
           "Description": ""
@@ -224,23 +209,8 @@
           "Description": ""
         },
         {
-          "Name": "Optimizations",
-          "FileName": "Optimizations",
-          "Description": ""
-        },
-        {
           "Name": "SkipIntro",
           "FileName": "SkipIntro",
-          "Description": ""
-        },
-        {
-          "Name": "SlowerWeather",
-          "FileName": "SlowerWeather",
-          "Description": ""
-        },
-        {
-          "Name": "UnlockCutsceneFPS",
-          "FileName": "UnlockCutsceneFPS",
           "Description": ""
         }
       ],
@@ -1730,7 +1700,13 @@
       "mod_filename_prefixes": [],
       "mod_enabler_path": "",
       "note": "",
-      "addons": [],
+      "addons": [
+        {
+          "Name": "ShadowStepFix",
+          "FileName": "ShadowStepFix",
+          "Description": ""
+        }
+      ],
       "launch_options": "",
       "exe_path": "Dawnwalker/Binaries/Win64/Dawnwalker.exe",
       "install_folder": "The Blood of Dawnwalker",

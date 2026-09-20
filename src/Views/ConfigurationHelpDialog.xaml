@@ -1,0 +1,130 @@
+<ContentDialog x:Class="UltraPlusModManager.Views.ConfigurationHelpDialog"
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               Title="How to apply settings"
+               FontSize="{ThemeResource TextControlFontSize}"
+               CloseButtonText="Got it"
+               DefaultButton="Close">
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">680</x:Double>
+        <SolidColorBrush x:Key="AccentBrushPurple" Color="#8C55F4"/>
+        <Style x:Key="HelpBodyStyle" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="HelpHeadingStyle" TargetType="TextBlock" BasedOn="{StaticResource HelpBodyStyle}">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="HelpStepNumberStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{ThemeResource SubtitleTextBlockFontSize}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,16,0"/>
+        </Style>
+    </ContentDialog.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="20" Margin="0,0,12,4">
+            <Border Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="8" Padding="16">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="6" VerticalAlignment="Center">
+                        <TextBlock Text="Keep your game running" Style="{StaticResource HelpHeadingStyle}"/>
+                        <TextBlock Text="Change settings here. Apply them in-game by pressing the apply key."
+                                   Style="{StaticResource HelpBodyStyle}"/>
+                    </StackPanel>
+                    <Border Grid.Column="1" Background="{StaticResource AccentBrushPurple}"
+                            CornerRadius="6" Padding="16,10" VerticalAlignment="Center">
+                        <TextBlock Text="F12" Foreground="White" FontWeight="Bold"
+                                   FontSize="{ThemeResource SubtitleTextBlockFontSize}"/>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <Grid RowSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock Text="1" Style="{StaticResource HelpStepNumberStyle}"/>
+                <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock Text="Choose a starting point" Style="{StaticResource HelpHeadingStyle}"/>
+                    <TextBlock Text="New setup? Open Setup Wizard, follow the steps, then choose Save All."
+                               Style="{StaticResource HelpBodyStyle}"/>
+                </StackPanel>
+                <TextBlock Grid.Row="1" Text="2" Style="{StaticResource HelpStepNumberStyle}"/>
+                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
+                    <TextBlock Text="Fine-tune your settings" Style="{StaticResource HelpHeadingStyle}"/>
+                    <TextBlock Text="Changes in the configuration panel save automatically."
+                               Style="{StaticResource HelpBodyStyle}"/>
+                </StackPanel>
+                <TextBlock Grid.Row="2" Text="3" Style="{StaticResource HelpStepNumberStyle}"/>
+                <StackPanel Grid.Row="2" Grid.Column="1" Spacing="4">
+                    <TextBlock Text="Switch back to the game and press F12" Style="{StaticResource HelpHeadingStyle}"/>
+                    <TextBlock Text="Or use your custom Apply Settings key. Most changes need no restart; check the setting's description for exceptions."
+                               Style="{StaticResource HelpBodyStyle}"/>
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Spacing="8">
+                <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander.Header>
+                        <TextBlock Text="Which preset should I choose?" Style="{StaticResource HelpHeadingStyle}"/>
+                    </Expander.Header>
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="Apply uplus_recommended first, then a quality preset. Older guides call the baseline uplus_defaults."
+                                   Style="{StaticResource HelpBodyStyle}"/>
+                        <TextBlock Style="{StaticResource HelpBodyStyle}"><Run FontWeight="SemiBold" Text="Low"/><Run Text=" — favors performance"/><LineBreak/><Run FontWeight="SemiBold" Text="Medium"/><Run Text=" — balanced starting point"/><LineBreak/><Run FontWeight="SemiBold" Text="High"/><Run Text=" — favors quality"/><LineBreak/><Run FontWeight="SemiBold" Text="Very High / Epic"/><Run Text=" — much more demanding"/></TextBlock>
+                        <TextBlock Text="Missing quality presets? Launch the game once to generate them."
+                                   Style="{StaticResource HelpBodyStyle}"/>
+                    </StackPanel>
+                </Expander>
+                <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander.Header>
+                        <TextBlock Text="F12 not working?" Style="{StaticResource HelpHeadingStyle}"/>
+                    </Expander.Header>
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="• Disable Steam's F12 screenshot hotkey, or rebind one of the conflicting shortcuts."
+                                   Style="{StaticResource HelpBodyStyle}"/>
+                        <TextBlock Text="• Check your Apply Settings key under … → Configure Keybinds (supported games)."
+                                   Style="{StaticResource HelpBodyStyle}"/>
+                    </StackPanel>
+                </Expander>
+                <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander.Header>
+                        <TextBlock Text="Live changes and the overlay" Style="{StaticResource HelpHeadingStyle}"/>
+                    </Expander.Header>
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="Enable AutoApplyConfig on supported mods to apply settings and presets automatically. Otherwise, press your Apply Settings key."
+                                   Style="{StaticResource HelpBodyStyle}"/>
+                        <TextBlock Text="• Open the overlay: Ctrl + Shift + F11 (default)."
+                                   Style="{StaticResource HelpBodyStyle}"/>
+                        <TextBlock Text="• Keep Ultra+ Manager running and use borderless windowed mode."
+                                   Style="{StaticResource HelpBodyStyle}"/>
+                    </StackPanel>
+                </Expander>
+                <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander.Header>
+                        <TextBlock Text="Next launch and compatibility" Style="{StaticResource HelpHeadingStyle}"/>
+                    </Expander.Header>
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="Saved settings load on game startup. Ultra+ Manager can be closed unless you want its overlay."
+                                   Style="{StaticResource HelpBodyStyle}"/>
+                        <TextBlock Text="Avoid other Engine.ini mods with Ultra+: they can cause crashes or visual issues."
+                                   Style="{StaticResource HelpBodyStyle}"/>
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+                <HyperlinkButton Content="Quick Start guide" NavigateUri="https://theultraplace.com/installing/" Padding="0,4"/>
+                <HyperlinkButton Content="Full configuration guide" NavigateUri="https://theultraplace.com/configuration/" Padding="0,4"/>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

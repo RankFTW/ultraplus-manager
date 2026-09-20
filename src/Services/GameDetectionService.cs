@@ -91,6 +91,7 @@ namespace UltraPlusModManager.Services
                 var dataService = new DataPersistenceService();
                 var manualGames = dataService.LoadData<Dictionary<string, string>>("manual_games.json");
                 var manualExecutables = dataService.LoadData<Dictionary<string, string>>("manual_game_executables.json");
+                var manualEngines = dataService.LoadData<Dictionary<string, int>>("manual_game_engines.json");
                 foreach (var entry in manualGames)
                 {
                     // Resolve the manual game path in case it's a symlink
@@ -104,9 +105,26 @@ namespace UltraPlusModManager.Services
                     }
                     
                     if (!Directory.Exists(resolvedPath) || seenPaths.Contains(resolvedPath)) continue;
-                    if (!GameDatabase.SupportedGames.TryGetValue(entry.Key, out var config)) continue;
-                    
                     manualExecutables.TryGetValue(entry.Key, out var explicitExecutablePath);
+                    if (UnsupportedGameLayout.IsUnsupportedGameKey(entry.Key))
+                    {
+                        try
+                        {
+                            var layout = UnsupportedGameLayout.Detect(explicitExecutablePath);
+                            if (!string.Equals(_pathService.ResolvePath(layout.ProjectPath), resolvedPath, StringComparison.OrdinalIgnoreCase)) continue;
+                            manualEngines.TryGetValue(entry.Key, out var engineVersion);
+                            var manualGame = CreateUnsupportedGame(layout, entry.Key, engineVersion);
+                            seenPaths.Add(resolvedPath);
+                            games.Add(manualGame);
+                        }
+                        catch (Exception ex)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"Unable to load unsupported game {entry.Key}: {ex.Message}");
+                        }
+                        continue;
+                    }
+                    if (!GameDatabase.SupportedGames.TryGetValue(entry.Key, out var config)) continue;
+
                     if (string.IsNullOrEmpty(explicitExecutablePath) || !File.Exists(explicitExecutablePath))
                         explicitExecutablePath = null;
 
@@ -125,6 +143,36 @@ namespace UltraPlusModManager.Services
             }
             catch { }
             return games;
+        }
+
+        public Game CreateUnsupportedGame(UnsupportedGameLayout layout, string savedKey = null, int engineVersion = 5)
+        {
+            var modPrefix = UnsupportedGameLayout.GetModPrefix(engineVersion);
+            var thumbnailPath = Path.Combine(PathService.GetDataPath(), "Thumbnails", $"{savedKey ?? layout.Key}.jpg");
+            var game = new Game
+            {
+                Name = savedKey ?? layout.Key,
+                DisplayName = layout.DisplayName,
+                ThumbnailPath = File.Exists(thumbnailPath) ? thumbnailPath : null,
+                Path = layout.ProjectPath,
+                Platform = DetectPlatformFromPath(layout.ExecutablePath, "Manual"),
+                CachedExecutablePath = layout.ExecutablePath,
+                IsInstalled = true,
+                Config = new GameConfig
+                {
+                    game_name = layout.DisplayName,
+                    full_name = layout.DisplayName,
+                    ue_game_path = string.Empty,
+                    exe_path = Path.GetRelativePath(layout.ProjectPath, layout.ExecutablePath),
+                    executable_name = Path.GetFileName(layout.ExecutablePath),
+                    mod_filename_prefixes = new List<string> { modPrefix },
+                    note = $"Unsupported game using {modPrefix}. Compatibility is not guaranteed."
+                }
+            };
+            var (hasPak, hasUE4SS, winFolder) = CheckUltraPlusComponents(game, game.Name);
+            game.UpdateUltraPlusStatus(hasPak, hasUE4SS);
+            if (winFolder != null) game.CachedUE4SSPath = Path.Combine(winFolder, "ue4ss");
+            return game;
         }
 
         private List<Game> DetectSteamGames(HashSet<string> seenPaths = null)

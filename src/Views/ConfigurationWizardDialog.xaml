@@ -41,6 +41,17 @@
                     <TextBlock TextWrapping="Wrap" Opacity="0.85"
                                Text="This wizard sets up your configuration by applying the Ultra+ defaults and, optionally, a quality preset on top. The defaults are applied first to establish a clean baseline, then the quality preset adjusts the heavier visual settings."/>
 
+                    <!-- Info: selecting a preset -->
+                    <Border Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="6" Padding="12">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Selecting a preset?" FontWeight="SemiBold"/>
+                            <TextBlock TextWrapping="Wrap" Opacity="0.8" FontSize="{ThemeResource NormalFontSize}"
+                                       Text="Higher presets look better but cost more performance. Very High and Epic are usually much more demanding than the vanilla game and can significantly reduce your frame rate, especially with ray tracing variants enabled."/>
+                            <TextBlock TextWrapping="Wrap" Opacity="0.8" FontSize="{ThemeResource NormalFontSize}"
+                                       Text="If you are unsure, start with Medium or High, then move up only if you have performance to spare. You can always re-run this wizard or fine-tune individual settings afterwards."/>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Step 0: Reset all settings -->
                     <StackPanel x:Name="ResetSection" Spacing="6">
                         <TextBlock Text="Reset" FontWeight="SemiBold"/>
@@ -74,16 +85,12 @@
                         <StackPanel x:Name="OtherPresetOptions" Spacing="2"/>
                     </StackPanel>
 
-                    <!-- Info: selecting a preset -->
-                    <Border Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="6" Padding="12">
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="Selecting a preset?" FontWeight="SemiBold"/>
-                            <TextBlock TextWrapping="Wrap" Opacity="0.8" FontSize="{ThemeResource NormalFontSize}"
-                                       Text="Higher presets look better but cost more performance. Very High and Epic are usually much more demanding than the vanilla game and can significantly reduce your frame rate, especially with ray tracing variants enabled."/>
-                            <TextBlock TextWrapping="Wrap" Opacity="0.8" FontSize="{ThemeResource NormalFontSize}"
-                                       Text="If you are unsure, start with Medium or High, then move up only if you have performance to spare. You can always re-run this wizard or fine-tune individual settings afterwards."/>
-                        </StackPanel>
-                    </Border>
+                    <StackPanel x:Name="UpscalerSection" Spacing="6" Visibility="Collapsed">
+                        <TextBlock Text="4. Upscaler (optional)" FontWeight="SemiBold"/>
+                        <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="{ThemeResource NormalFontSize}"
+                                   Text="Choose the upscaler you use in-game. If changed here, this setting is applied after all selected presets."/>
+                        <controls:SettingEditorRow x:Name="UpscalerEditor"/>
+                    </StackPanel>
 
                 </StackPanel>
             </ScrollViewer>

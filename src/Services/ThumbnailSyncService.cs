@@ -14,6 +14,7 @@ namespace UltraPlusModManager.Services
     public class ThumbnailSyncService : IInitializableService
     {
         private readonly HttpClient _httpClient;
+        private readonly SteamArtworkService _steamArtworkService;
         private readonly string _s3BaseUrl = "https://d25cpafae92g0h.cloudfront.net/thumbnails/";
         private readonly string _localThumbnailsPath;
         private readonly TimeSpan _requestTimeout = TimeSpan.FromSeconds(10);
@@ -33,6 +34,7 @@ namespace UltraPlusModManager.Services
             // Use a longer timeout for the HttpClient itself, but we'll use per-request timeouts
             _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
             _httpClient.DefaultRequestHeaders.Add("User-Agent", "UltraPlusModManager/1.0");
+            _steamArtworkService = new SteamArtworkService(_httpClient);
             _localThumbnailsPath = Path.Combine(PathService.GetDataPath(), "Thumbnails");
         }
 
@@ -65,17 +67,35 @@ namespace UltraPlusModManager.Services
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 
-                System.Diagnostics.Debug.WriteLine($"Starting thumbnail sync for {games?.Count() ?? 0} games");
+                var snapshot = games?.ToList() ?? new List<Game>();
+                var syncedCount = 0;
+                foreach (var game in snapshot.Where(game => UnsupportedGameLayout.IsUnsupportedGameKey(game.Name)))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var localPath = Path.Combine(_localThumbnailsPath, $"{game.Name}.jpg");
+                    if (File.Exists(localPath)) continue;
+                    var appId = SteamManifestIndex.IsValidAppId(game.SteamAppId)
+                        ? game.SteamAppId
+                        : SteamManifestIndex.FindAppIdForPath(game.Path);
+                    if (await _steamArtworkService.DownloadMissingAsync(appId, localPath, cancellationToken))
+                    {
+                        syncedCount++;
+                        ThumbnailsUpdated?.Invoke();
+                    }
+                }
+                var supportedGames = snapshot.Where(game => !UnsupportedGameLayout.IsUnsupportedGameKey(game.Name)).ToList();
+                if (supportedGames.Count == 0) return syncedCount > 0;
+
+                System.Diagnostics.Debug.WriteLine($"Starting thumbnail sync for {supportedGames.Count} supported games");
                 var manifest = await GetThumbnailManifestAsync(cancellationToken);
                 if (manifest == null) 
                 {
                     System.Diagnostics.Debug.WriteLine("Failed to get thumbnail manifest");
-                    return false;
+                    return syncedCount > 0;
                 }
 
                 System.Diagnostics.Debug.WriteLine($"Got manifest with {manifest.thumbnails?.Count ?? 0} thumbnails");
-                var syncedCount = 0;
-                foreach (var game in games)
+                foreach (var game in supportedGames)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     

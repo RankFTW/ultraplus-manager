@@ -15,6 +15,39 @@ namespace UltraPlusModManager.Services
             @"""installdir""\s+""([^""]+)""",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
+        public static string FindAppIdForPath(string gamePath)
+        {
+            if (string.IsNullOrWhiteSpace(gamePath)) return string.Empty;
+
+            try
+            {
+                var directoryPath = File.Exists(gamePath) ? Path.GetDirectoryName(gamePath) : gamePath;
+                for (var directory = new DirectoryInfo(directoryPath); directory.Parent != null; directory = directory.Parent)
+                {
+                    var commonDirectory = directory.Parent;
+                    var steamAppsDirectory = commonDirectory.Parent;
+                    if (!commonDirectory.Name.Equals("common", StringComparison.OrdinalIgnoreCase) ||
+                        !string.Equals(steamAppsDirectory?.Name, "steamapps", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    var appIds = LoadAppIdsByInstallDirectory(steamAppsDirectory.FullName);
+                    return appIds.TryGetValue(directory.Name, out var appId) && IsValidAppId(appId)
+                        ? appId
+                        : string.Empty;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                System.Diagnostics.Debug.WriteLine($"Unable to resolve Steam App ID for {gamePath}: {ex.Message}");
+            }
+
+            return string.Empty;
+        }
+
+        public static bool IsValidAppId(string appId) =>
+            uint.TryParse(appId, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var value) && value > 0;
+
         public static IReadOnlyDictionary<string, string> LoadAppIdsByInstallDirectory(
             string steamAppsDirectory)
         {

@@ -38,7 +38,7 @@ namespace UltraPlusModManager.Services
                 var gameVersions = manifest.files
                     .Where(f => (requiresUltra ? f.filename.StartsWith(searchPrefix + " Ultra", StringComparison.OrdinalIgnoreCase) : f.filename.StartsWith(searchPrefix, StringComparison.OrdinalIgnoreCase)) &&
                                f.filename.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
-                               (platform == "GamePass" ? f.filename.Contains("gamepass", StringComparison.OrdinalIgnoreCase) : !f.filename.Contains("gamepass", StringComparison.OrdinalIgnoreCase)))
+                               ModDownloadPlatformPolicy.Matches(f.filename, platform, modFilenamePrefix))
                     .OrderByDescending(f => DateTime.Parse(f.updated, CultureInfo.InvariantCulture))
                     .Take(5)
                     .Select(f => new ModVersion

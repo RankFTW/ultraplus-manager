@@ -1330,6 +1330,12 @@ namespace UltraPlusModManager.ViewModels
         /// </summary>
         private void RestoreGameSelection(string previouslySelectedGameName)
         {
+            if (!_allGames.Any())
+            {
+                SelectedGame = null;
+                return;
+            }
+
             if (!string.IsNullOrEmpty(previouslySelectedGameName))
             {
                 var previousGame = _allGames.FirstOrDefault(g =>
@@ -1932,6 +1938,16 @@ namespace UltraPlusModManager.ViewModels
                 return false;
 
             return ConfigSettings.Any(s => string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Returns a staged clone of a setting, independent of its display category.
+        /// </summary>
+        public ConfigSetting GetWizardSetting(string key)
+        {
+            return ConfigSettings
+                .FirstOrDefault(s => string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase))
+                ?.Clone();
         }
 
         /// <summary>
@@ -2792,8 +2808,14 @@ namespace UltraPlusModManager.ViewModels
                 if (file == null) return;
 
                 var executablePath = file.Path;
+                UnsupportedGameLayout unsupportedLayout = null;
+                if (UnsupportedGameLayout.IsUnsupportedGameKey(game.Name))
+                {
+                    unsupportedLayout = UnsupportedGameLayout.Detect(executablePath);
+                    executablePath = unsupportedLayout.ExecutablePath;
+                }
                 var platform = DetectManualGamePlatform(executablePath);
-                var gameDirectory = InferManualGameRoot(executablePath, game.Config, platform);
+                var gameDirectory = unsupportedLayout?.ProjectPath ?? InferManualGameRoot(executablePath, game.Config, platform);
                 if (string.IsNullOrEmpty(gameDirectory) || !Directory.Exists(gameDirectory))
                 {
                     await ShowManualGameError(
@@ -2824,6 +2846,11 @@ namespace UltraPlusModManager.ViewModels
                 game.Platform = platform;
                 game.CachedExecutablePath = resolvedExecutablePath;
                 game.CachedUE4SSPath = null;
+                if (unsupportedLayout != null)
+                {
+                    game.Config.exe_path = Path.GetRelativePath(gameDirectory, resolvedExecutablePath);
+                    game.Config.executable_name = Path.GetFileName(resolvedExecutablePath);
+                }
                 
                 // Re-check UltraPlus components with new path
                 var (hasPak, hasUE4SS, winFolder) = _gameDetectionService.CheckUltraPlusComponents(game, game.Name);
@@ -2860,6 +2887,10 @@ namespace UltraPlusModManager.ViewModels
                     var manualExecutables = _dataService.LoadData<Dictionary<string, string>>("manual_game_executables.json");
                     if (manualExecutables.Remove(game.Name))
                         _dataService.SaveData("manual_game_executables.json", manualExecutables);
+
+                    var manualEngines = _dataService.LoadData<Dictionary<string, int>>("manual_game_engines.json");
+                    if (manualEngines.Remove(game.Name))
+                        _dataService.SaveData("manual_game_engines.json", manualEngines);
 
                     RefreshGames();
                 }
@@ -3002,17 +3033,8 @@ namespace UltraPlusModManager.ViewModels
             
             try
             {
-                var picker = new Windows.Storage.Pickers.FileOpenPicker();
-                picker.FileTypeFilter.Add(".exe");
-                picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder;
-                
-                var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
-                WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
-
-                var file = await picker.PickSingleFileAsync().AsTask();
-                if (file == null) return;
-                
-                var exePath = file.Path;
+                var exePath = await PickManualGameExecutableAsync();
+                if (exePath == null) return;
                 var platform = DetectManualGamePlatform(exePath);
 
                 // The executable name is a stronger identity signal than a fixed number of
@@ -3031,6 +3053,13 @@ namespace UltraPlusModManager.ViewModels
 
                 if (matchedGame != null)
                 {
+                    if (matchedGame.Value.Value.install_root_only != true &&
+                        string.IsNullOrEmpty(GameExecutableResolver.FindUnrealProjectPath(exePath)))
+                    {
+                        var selectedLauncher = exePath;
+                        exePath = await Task.Run(() => ManualGameFolderResolver.ResolveExecutable(
+                            Path.GetDirectoryName(selectedLauncher), platform));
+                    }
                     var gameDir = InferManualGameRoot(exePath, matchedGame.Value.Value, platform);
                     var resolvedExecutablePath = ValidateManualExecutable(
                         gameDir,
@@ -3105,14 +3134,7 @@ namespace UltraPlusModManager.ViewModels
                 }
                 else
                 {
-                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
-                    {
-                        Title = "Game Not Supported",
-                        Content = $"The selected executable '{selectedExecutableName}' is not in the supported games list. Please check that you selected the main executable for a supported game.",
-                        CloseButtonText = "OK",
-                        XamlRoot = App.MainWindow.Content.XamlRoot
-                    };
-                    await dialog.ShowAsync();
+                    await AddUnsupportedGameAsync(exePath);
                 }
             }
             catch (UnauthorizedAccessException)
@@ -3137,6 +3159,102 @@ namespace UltraPlusModManager.ViewModels
                 };
                 await dialog.ShowAsync();
             }
+        }
+
+        private async Task<string> PickManualGameExecutableAsync()
+        {
+            var choice = new ContentDialog
+            {
+                Title = "Select Game Location",
+                Content = "Recommended: select the individual game's installation folder and let the manager find the executable. This also avoids Game Pass executable permission errors.\n\nIf selecting an executable, use the game file under <GameProject>\\Binaries\\Win64 (or WinGDK), usually ending in -Shipping.exe. The .exe in the top-level install folder is often only a launcher.\n\nExample: Stalker2\\Binaries\\Win64\\Stalker2-Win64-Shipping.exe, rather than the root Stalker2.exe. If a root launcher is selected, the manager will try to locate the real game executable automatically.",
+                PrimaryButtonText = "Select Executable",
+                SecondaryButtonText = "Select Folder",
+                CloseButtonText = "Cancel",
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+            var result = await choice.ShowAsync();
+            if (result == ContentDialogResult.None) return null;
+
+            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
+            if (result == ContentDialogResult.Secondary)
+            {
+                var picker = new Windows.Storage.Pickers.FolderPicker
+                {
+                    SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder
+                };
+                picker.FileTypeFilter.Add("*");
+                WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+                var folder = await picker.PickSingleFolderAsync().AsTask();
+                if (folder == null) return null;
+                return await Task.Run(() => ManualGameFolderResolver.ResolveExecutable(folder.Path));
+            }
+
+            var filePicker = new Windows.Storage.Pickers.FileOpenPicker
+            {
+                SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder
+            };
+            filePicker.FileTypeFilter.Add(".exe");
+            WinRT.Interop.InitializeWithWindow.Initialize(filePicker, hwnd);
+            var file = await filePicker.PickSingleFileAsync().AsTask();
+            return file?.Path;
+        }
+
+        private async Task AddUnsupportedGameAsync(string selectedExecutablePath)
+        {
+            var layout = UnsupportedGameLayout.Detect(selectedExecutablePath);
+            if (_allGames.Any(game =>
+                string.Equals(game.Path, layout.ProjectPath, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(game.GetExecutablePath(), layout.ExecutablePath, StringComparison.OrdinalIgnoreCase)))
+            {
+                await ShowManualGameError("Game Already Added", "This game is already in your games list.");
+                return;
+            }
+
+            var engineSelector = new ComboBox
+            {
+                Header = "Game engine",
+                ItemsSource = new[] { "Unreal Engine 4 — UE4_Generic", "Unreal Engine 5 — UE5_Generic" },
+                SelectedIndex = 1,
+                HorizontalAlignment = HorizontalAlignment.Stretch
+            };
+            var content = new StackPanel { Spacing = 12 };
+            content.Children.Add(new TextBlock
+            {
+                Text = $"Add '{layout.DisplayName}'?\n\nExecutable: {layout.ExecutablePath}",
+                TextWrapping = TextWrapping.Wrap
+            });
+            content.Children.Add(engineSelector);
+            content.Children.Add(new TextBlock
+            {
+                Text = "Select the game's engine version to choose the matching generic mod. Compatibility is not guaranteed; the folder layout alone does not verify the engine version. Binary files will be installed beside the executable and PAK files into the project's Content\\Paks\\~mods folder.",
+                TextWrapping = TextWrapping.Wrap
+            });
+            var confirmation = new ContentDialog
+            {
+                Title = "Add Unsupported Game",
+                Content = content,
+                PrimaryButtonText = "Add Game",
+                CloseButtonText = "Cancel",
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+            if (await confirmation.ShowAsync() != ContentDialogResult.Primary) return;
+
+            var engineVersion = engineSelector.SelectedIndex == 0 ? 4 : 5;
+            var game = _gameDetectionService.CreateUnsupportedGame(layout, engineVersion: engineVersion);
+            var manualEngines = _dataService.LoadData<Dictionary<string, int>>("manual_game_engines.json");
+            manualEngines[game.Name] = engineVersion;
+            _dataService.SaveData("manual_game_engines.json", manualEngines);
+            var manualExecutables = _dataService.LoadData<Dictionary<string, string>>("manual_game_executables.json");
+            manualExecutables[game.Name] = layout.ExecutablePath;
+            _dataService.SaveData("manual_game_executables.json", manualExecutables);
+            var manualGames = _dataService.LoadData<Dictionary<string, string>>("manual_games.json");
+            manualGames[game.Name] = layout.ProjectPath;
+            _dataService.SaveData("manual_games.json", manualGames);
+
+            _allGames.Add(game);
+            FilterGames();
+            SelectedGame = game;
+            SyncThumbnailsInBackground();
         }
 
         private static string DetectManualGamePlatform(string executablePath)
@@ -3475,10 +3593,10 @@ namespace UltraPlusModManager.ViewModels
                 switch (SelectedGame.Platform)
                 {
                     case "Steam":
-                        startInfo.FileName = string.IsNullOrEmpty(launchArg) 
-                            ? $"steam://rungameid/{GetSteamAppId()}"
-                            : $"steam://rungameid/{GetSteamAppId()}//{launchArg}";
-                        startInfo.UseShellExecute = true;
+                        if (!SteamManifestIndex.IsValidAppId(SelectedGame.SteamAppId))
+                            SelectedGame.SteamAppId = SteamManifestIndex.FindAppIdForPath(SelectedGame.Path);
+                        startInfo = SteamLaunchService.CreateStartInfo(
+                            GamePathService.GetLaunchPath(SelectedGame), SelectedGame.SteamAppId, launchArg);
                         break;
                     case "Epic":
                         startInfo.FileName = $"com.epicgames.launcher://apps/{GetEpicAppId()}?action=launch&silent=true";
@@ -3510,11 +3628,6 @@ namespace UltraPlusModManager.ViewModels
                 };
                 await dialog.ShowAsync();
             }
-        }
-        
-        private string GetSteamAppId()
-        {
-            return SelectedGame?.SteamAppId ?? "";
         }
         
         private string GetEpicAppId()
@@ -3949,7 +4062,7 @@ namespace UltraPlusModManager.ViewModels
                 if (Directory.Exists(appDataThumbnailsPath))
                 {
                     var updatedFiles = Directory.GetFiles(appDataThumbnailsPath, "*.jpg").Select(f => Path.GetFileNameWithoutExtension(f)).ToHashSet();
-                    var gamesToUpdate = Games.Where(g => updatedFiles.Contains(g.Name)).ToList();
+                    var gamesToUpdate = _allGames.Where(g => updatedFiles.Contains(g.Name)).ToList();
                     
                     if (gamesToUpdate.Count > 0)
                     {

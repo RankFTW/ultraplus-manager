@@ -1,3 +1,17 @@
+## Version 2.0.0
+- New capability to add unsupported UE4/UE5 games and install generic U+
+
+## Version 1.9.10
+- Make status check independent of UPM being focused so users are not misled
+- Status check more efficient and reports errors if unable to read status
+
+## Version 1.9.9
+- Add preset saving system with description
+- Couple minor visual tweaks
+
+## Version 1.9.8
+- Tell users to install ultimate ASI loader if they dont have it and are trying to use ASI addons
+
 ## Version 1.9.7
 - Fix issue with copying log
 

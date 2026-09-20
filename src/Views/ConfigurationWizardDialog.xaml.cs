@@ -35,6 +35,7 @@ namespace UltraPlusModManager.Views
         private readonly List<ConfigSetting> _customSettings;
         private readonly List<ConfigSetting> _postProcessingSettings;
         private readonly List<ConfigSetting> _systemSettings;
+        private readonly List<ConfigSetting> _primarySettings = new();
         private readonly Dictionary<string, string> _originalValues = new();
 
         public ConfigurationWizardDialog(
@@ -110,6 +111,20 @@ namespace UltraPlusModManager.Views
                 _originalValues[setting.Key] = setting.Value;
 
             SystemSettingsItems.ItemsSource = _systemSettings;
+        }
+
+        /// <summary>
+        /// Adds the staged Upscaler editor to the primary page before the dialog is shown.
+        /// </summary>
+        public void ConfigureUpscalerSetting(ConfigSetting setting)
+        {
+            _primarySettings.Clear();
+            UpscalerSection.Visibility = setting == null ? Visibility.Collapsed : Visibility.Visible;
+            UpscalerEditor.DataContext = setting;
+            if (setting == null) return;
+
+            _primarySettings.Add(setting);
+            _originalValues[setting.Key] = setting.Value;
         }
 
         private void OnOpened(ContentDialog sender, ContentDialogOpenedEventArgs args)
@@ -260,6 +275,7 @@ namespace UltraPlusModManager.Views
             CollectChanges(_systemSettings, result);
             CollectChanges(_customSettings, result);
             CollectChanges(_postProcessingSettings, result);
+            CollectChanges(_primarySettings, result);
             return result;
         }
 

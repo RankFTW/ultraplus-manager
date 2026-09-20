@@ -33,7 +33,7 @@ namespace UltraPlusModManager.Services
             if (!preferences.Guidance.HasSeenManualGameGuidance)
             {
                 await ShowGuidanceDialog("Add Manual Game", 
-                    "Please select the games root installation folder.");
+                    "Select the game's executable (.exe), or use Select Install Folder for Game Pass games whose executables cannot be opened by the file picker. For unsupported Unreal Engine games, choose UE4 or UE5 to use the matching generic mod.");
                 
                 preferences.Guidance.HasSeenManualGameGuidance = true;
                 _dataService.SaveData("preferences.json", preferences);
