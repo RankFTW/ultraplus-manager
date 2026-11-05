@@ -605,7 +605,7 @@
                                                             <Button.Flyout>
                                                                 <MenuFlyout>
                                                                     <MenuFlyoutItem Text="Download and Install" Click="DownloadAddon_Click" CommandParameter="{Binding}"/>
-                                                                    <MenuFlyoutItem Text="Install from ZIP" Click="InstallAddon_Click" CommandParameter="{Binding}"/>
+                                                                    <MenuFlyoutItem Text="Install from File" Click="InstallAddon_Click" CommandParameter="{Binding}"/>
                                                                 </MenuFlyout>
                                                             </Button.Flyout>
                                                         </Button>
@@ -749,7 +749,10 @@
                                                 <MenuFlyout>
                                                     <MenuFlyoutItem x:Name="OverflowSetupWizardItem" Text="Setup Wizard" Click="SetupWizard_Click" Visibility="Collapsed"/>
                                                     <MenuFlyoutItem x:Name="OverflowFaqItem" Text="FAQ" Click="Faq_Click" Visibility="Visible"/>
-                                                    <MenuFlyoutItem x:Name="OverflowKeybindsItem" Text="Configure Keybinds" Click="ConfigureKeybinds_Click" Visibility="Collapsed"/>
+                                                    <MenuFlyoutItem x:Name="OverflowKeybindsItem" Text="Configure Keybinds" Click="ConfigureKeybinds_Click"
+                                                                    Visibility="{Binding ShowKeybindsButton}"/>
+                                                    <MenuFlyoutItem Text="Console Settings" Click="ConsoleSettings_Click"
+                                                                    Visibility="{Binding SelectedGame.HasUltraPlusUE4SS, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                                     <MenuFlyoutSubItem x:Name="OverflowShowItem" Text="Show..." Visibility="Collapsed">
                                                         <ToggleMenuFlyoutItem Text="Show Defaults" IsChecked="{Binding ShowDefaults, Mode=TwoWay}"/>
                                                         <ToggleMenuFlyoutItem Text="Show Performance Costs" IsChecked="{Binding ShowPerformanceCost, Mode=TwoWay}"/>

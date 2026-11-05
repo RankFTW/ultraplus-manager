@@ -18,6 +18,13 @@ namespace UltraPlusModManager.Services
         public string UnrealProjectPath { get; set; }
         public string PreferredExecutableName { get; set; }
         public string ExplicitExecutablePath { get; set; }
+
+        /// <summary>
+        /// Optional <c>executable_directory</c> from game_config.json: the directory, relative to the
+        /// install root, of the executable that loads UE4SS. When set, executable discovery and install-root
+        /// inference use it instead of Binaries\Win* assumptions.
+        /// </summary>
+        public string ExecutableDirectory { get; set; }
     }
 
     /// <summary>
@@ -116,7 +123,7 @@ namespace UltraPlusModManager.Services
                 .Where(name => !string.IsNullOrEmpty(name))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            return EnumerateExecutableCandidates(searchRoots)
+            return EnumerateCandidatesForResolution(options, searchRoots)
                 .Select(candidate => new
                 {
                     Candidate = candidate,
@@ -184,6 +191,12 @@ namespace UltraPlusModManager.Services
             catch
             {
                 return null;
+            }
+
+            var executableDirectoryRoot = ExecutableDirectoryLayout.InferInstallRoot(fullExecutablePath, options.ExecutableDirectory);
+            if (executableDirectoryRoot != null)
+            {
+                return executableDirectoryRoot;
             }
 
             foreach (var configuredPath in GetConfiguredExecutablePaths(options))
@@ -335,6 +348,43 @@ namespace UltraPlusModManager.Services
                 string.Equals(relativeSegments[0], "Content", StringComparison.OrdinalIgnoreCase))
             {
                 AddCandidate(candidates, Path.Combine(rootPath, Path.Combine(relativeSegments.Skip(1).ToArray())));
+            }
+
+            return candidates;
+        }
+
+        /// <summary>
+        /// Games with an <c>executable_directory</c> only ever load from that directory, so only its
+        /// executables are candidates; everything else keeps the bounded Unreal-aware scan.
+        /// </summary>
+        private static IEnumerable<ExecutableCandidate> EnumerateCandidatesForResolution(
+            GameExecutableSearchOptions options,
+            IEnumerable<string> searchRoots)
+        {
+            var executableDirectory = ExecutableDirectoryLayout.GetDirectory(options.InstallRootPath, options.ExecutableDirectory);
+            if (executableDirectory == null)
+            {
+                return EnumerateExecutableCandidates(searchRoots);
+            }
+
+            var candidates = new List<ExecutableCandidate>();
+            if (!Directory.Exists(executableDirectory))
+            {
+                return candidates;
+            }
+
+            try
+            {
+                foreach (var executablePath in Directory.EnumerateFiles(executableDirectory, "*.exe", SearchOption.TopDirectoryOnly))
+                {
+                    long size = 0;
+                    try { size = new FileInfo(executablePath).Length; } catch { }
+                    candidates.Add(new ExecutableCandidate(executablePath, 0, size));
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Treat an unreadable executable directory as having no candidates.
             }
 
             return candidates;

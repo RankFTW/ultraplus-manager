@@ -20,7 +20,7 @@ namespace UltraPlusModManager.Services
             if (!preferences.Guidance.HasSeenInstallModGuidance)
             {
                 await ShowGuidanceDialog("Install Ultra+ Mod", 
-                    "Please select a compatible ZIP file that contains the game name and 'Ultra' in the filename. The mod will be extracted and installed to your game directory.");
+                    "Please select a compatible ZIP or 7z file that contains the game name and 'Ultra' in the filename. The mod will be extracted and installed to your game directory.");
                 
                 preferences.Guidance.HasSeenInstallModGuidance = true;
                 _dataService.SaveData("preferences.json", preferences);
@@ -59,7 +59,7 @@ namespace UltraPlusModManager.Services
             if (!preferences.Guidance.HasSeenAddonInstallGuidance)
             {
                 await ShowGuidanceDialog("Install Add-on", 
-                    "Please select the correct add-on ZIP file that contains both the game name and add-on identifier in the filename. Add-ons are installed separately from the main mod.");
+                    "Please select the correct add-on ZIP or 7z file that contains both the game name and add-on identifier in the filename. Add-ons are installed separately from the main mod.");
                 
                 preferences.Guidance.HasSeenAddonInstallGuidance = true;
                 _dataService.SaveData("preferences.json", preferences);
@@ -72,7 +72,7 @@ namespace UltraPlusModManager.Services
             if (!preferences.Guidance.HasSeenLaunchGameGuidance)
             {
                 await ShowGuidanceDialog("Launch Game", 
-                    "This launch button is provided for convenience only. You can launch your game normally through Steam, Epic, or other platforms - UltraPlus will work regardless of how you start the game.");
+                    "You can normally launch your game through Steam, Epic, or other platforms. If the game specifies a launch script, this button runs that script instead. Use this button or run the script directly when the game requires it for UltraPlus.");
                 
                 preferences.Guidance.HasSeenLaunchGameGuidance = true;
                 _dataService.SaveData("preferences.json", preferences);

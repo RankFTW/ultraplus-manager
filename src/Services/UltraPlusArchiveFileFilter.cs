@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 
 namespace UltraPlusModManager.Services
@@ -14,11 +16,18 @@ namespace UltraPlusModManager.Services
             "UObjectCacheMod"
         };
 
-        public static bool ShouldInstallWithUserManagedUE4SS(string archivePath)
+        public static bool ShouldInstallWithUserManagedUE4SS(string archivePath, string? launchScript = null)
         {
             if (string.IsNullOrWhiteSpace(archivePath)) return false;
 
             var normalizedPath = archivePath.Replace('\\', '/');
+
+            if (!string.IsNullOrWhiteSpace(launchScript))
+            {
+                LaunchScriptService.ValidateFileName(launchScript);
+                var fileName = normalizedPath.Substring(normalizedPath.LastIndexOf('/') + 1);
+                if (fileName.Equals(launchScript, StringComparison.OrdinalIgnoreCase)) return true;
+            }
 
             foreach (var modDirectory in UltraPlusModDirectories)
             {

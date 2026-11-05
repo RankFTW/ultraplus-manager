@@ -58,12 +58,20 @@ namespace UltraPlusModManager.Services
 
         public static bool IsReasonableUnrealExecutablePath(
             string? executablePath,
-            string? configuredUnrealProjectPath)
+            string? configuredUnrealProjectPath,
+            string? configuredExecutableDirectory = null)
         {
             if (string.IsNullOrWhiteSpace(executablePath) ||
                 !Path.GetExtension(executablePath).Equals(".exe", StringComparison.OrdinalIgnoreCase))
             {
                 return false;
+            }
+
+            // Games that declare executable_directory keep their executable outside Binaries\Win*;
+            // the declared directory is the corroborating evidence instead.
+            if (ExecutableDirectoryLayout.IsConfigured(configuredExecutableDirectory))
+            {
+                return ExecutableDirectoryLayout.InferInstallRoot(executablePath, configuredExecutableDirectory) != null;
             }
 
             var binaryDirectory = Path.GetDirectoryName(executablePath);

@@ -16,6 +16,10 @@ namespace UltraPlusModManager.Services
         {
             if (game == null || string.IsNullOrWhiteSpace(game.Path)) return null;
 
+            // The project folder cannot be derived from an executable outside Binaries\Win*.
+            if (HasExecutableDirectory(game))
+                return GetConfiguredProjectPath(game, pathService);
+
             var executablePath = GetExecutablePath(game, pathService);
             var projectPath = GameExecutableResolver.FindUnrealProjectPath(executablePath);
             if (!string.IsNullOrEmpty(projectPath) && Directory.Exists(projectPath))
@@ -35,6 +39,9 @@ namespace UltraPlusModManager.Services
             if (game == null || string.IsNullOrWhiteSpace(game.Path)) return null;
 
             if (game.Config?.install_root_only == true)
+                return ResolveExistingPath(game.Path, pathService);
+
+            if (HasExecutableDirectory(game))
                 return ResolveExistingPath(game.Path, pathService);
 
             var projectPath = GetGameContentPath(game, pathService);
@@ -61,6 +68,22 @@ namespace UltraPlusModManager.Services
             return Path.Combine(contentPath, "Content", "Paks", "~mods");
         }
 
+        /// <summary>True when the game declares <c>executable_directory</c> (its executable is outside Binaries\Win*).</summary>
+        public static bool HasExecutableDirectory(Game game) =>
+            game != null && ExecutableDirectoryLayout.IsConfigured(game.Config?.executable_directory);
+
+        /// <summary>
+        /// The configured <c>executable_directory</c> under the install root, resolved through symlinks,
+        /// or null for games using the standard Binaries\Win* layout.
+        /// </summary>
+        public static string GetConfiguredExecutableDirectory(Game game, IPathResolutionService pathService = null)
+        {
+            if (game == null || string.IsNullOrWhiteSpace(game.Path)) return null;
+
+            var directory = ExecutableDirectoryLayout.GetDirectory(game.Path, game.Config?.executable_directory);
+            return directory == null ? null : ResolveExistingPath(directory, pathService);
+        }
+
         public static string GetBinariesPath(Game game, IPathResolutionService pathService = null)
         {
             var executablePath = GetExecutablePath(game, pathService);
@@ -77,13 +100,19 @@ namespace UltraPlusModManager.Services
         }
 
         /// <summary>
-        /// Finds the Win folder (Win64, WinGDK, etc.) in the game's binaries directory.
+        /// Finds the folder that holds the game's UE4SS injection files: the configured
+        /// <c>executable_directory</c> when the game declares one, otherwise the Win folder (Win64, WinGDK, etc.)
+        /// in the game's binaries directory.
         /// </summary>
         /// <param name="game">The game to search.</param>
         /// <param name="pathService">Optional path resolution service for resolving symlinks.</param>
         /// <returns>The resolved Win folder path, or null if not found.</returns>
         public static string FindWinFolder(Game game, IPathResolutionService pathService = null)
         {
+            var configuredExecutableDirectory = GetConfiguredExecutableDirectory(game, pathService);
+            if (configuredExecutableDirectory != null)
+                return Directory.Exists(configuredExecutableDirectory) ? configuredExecutableDirectory : null;
+
             var executablePath = GetExecutablePath(game, pathService);
             var executableDirectory = string.IsNullOrEmpty(executablePath) ? null : Path.GetDirectoryName(executablePath);
             if (!string.IsNullOrEmpty(executableDirectory) &&
@@ -186,7 +215,7 @@ namespace UltraPlusModManager.Services
             var ue4ssPath = GetUE4SSPath(game, pathService);
             if (ue4ssPath != null)
             {
-                var configPath = Path.Combine(ue4ssPath, "Mods", "UltraPlusExtensions", "scripts", "config", "UltraPlusConfig.ini");
+                var configPath = ExecutableDirectoryLayout.GetConfigPath(ue4ssPath);
                 
                 // Resolve the config path
                 var resolvedConfigPath = pathService?.ResolvePath(configPath) ?? configPath;
@@ -241,7 +270,8 @@ namespace UltraPlusModManager.Services
                 GamePassExecutablePath = game.Config?.gamepass_exe_path,
                 UnrealProjectPath = game.Config?.ue_game_path,
                 PreferredExecutableName = game.Config?.executable_name,
-                ExplicitExecutablePath = null
+                ExplicitExecutablePath = null,
+                ExecutableDirectory = game.Config?.executable_directory
             });
 
             if (string.IsNullOrEmpty(resolvedExecutablePath)) return null;

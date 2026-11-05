@@ -37,7 +37,7 @@ namespace UltraPlusModManager.Services
 
                 var gameVersions = manifest.files
                     .Where(f => (requiresUltra ? f.filename.StartsWith(searchPrefix + " Ultra", StringComparison.OrdinalIgnoreCase) : f.filename.StartsWith(searchPrefix, StringComparison.OrdinalIgnoreCase)) &&
-                               f.filename.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                               ModArchive.HasSupportedExtension(f.filename) &&
                                ModDownloadPlatformPolicy.Matches(f.filename, platform, modFilenamePrefix))
                     .OrderByDescending(f => DateTime.Parse(f.updated, CultureInfo.InvariantCulture))
                     .Take(5)
@@ -70,7 +70,7 @@ namespace UltraPlusModManager.Services
 
                 IEnumerable<ModFileEntry> query = manifest.files
                     .Where(f => f.filename.StartsWith(gameKey + " ", StringComparison.OrdinalIgnoreCase) &&
-                               f.filename.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                               ModArchive.HasSupportedExtension(f.filename) &&
                                (string.IsNullOrEmpty(addonName) || MatchesAddonName(f.filename, gameKey, addonName)))
                     .OrderByDescending(f => DateTime.Parse(f.updated, CultureInfo.InvariantCulture));
                 

@@ -562,6 +562,29 @@ namespace UltraPlusModManager.Views
             await ViewModel.OpenKeybindsDialog(this.XamlRoot);
         }
 
+        private async void ConsoleSettings_Click(object sender, RoutedEventArgs e)
+        {
+            var game = ViewModel.SelectedGame;
+            if (game == null || ViewModel.IsLoading) return;
+            try
+            {
+                var path = Services.GamePathService.GetUE4SSPath(game) ?? game.CachedUE4SSPath;
+                var dialog = new ConsoleSettingsDialog(game.Name, game.DisplayName, path) { XamlRoot = XamlRoot };
+                await dialog.ShowAsync();
+            }
+            catch (Exception exception)
+            {
+                System.Diagnostics.Debug.WriteLine($"Console Settings failed for {game.Name}: {exception.Message}");
+                await new ContentDialog
+                {
+                    Title = "Console Settings",
+                    Content = exception.Message,
+                    CloseButtonText = "OK",
+                    XamlRoot = XamlRoot
+                }.ShowAsync();
+            }
+        }
+
         private async void SetupWizard_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
             var (hasDefaults, qualityPresets, otherPresets) = ViewModel.GetWizardPresets();
@@ -983,7 +1006,8 @@ namespace UltraPlusModManager.Views
 
             OverflowRestoreDefaultsItem.Visibility = overflowRestoreDefaults ? Visibility.Visible : Visibility.Collapsed;
             OverflowShareItem.Visibility = overflowShare ? Visibility.Visible : Visibility.Collapsed;
-            OverflowKeybindsItem.Visibility = overflowKeybinds ? Visibility.Visible : Visibility.Collapsed;
+            // Keybind availability is bound to the view model, not the toolbar width.
+            // Writing Visibility here would replace that binding and leave it stale on game switches.
             OverflowFaqItem.Visibility = overflowFaq ? Visibility.Visible : Visibility.Collapsed;
             OverflowShowItem.Visibility = overflowShow ? Visibility.Visible : Visibility.Collapsed;
             OverflowSetupWizardItem.Visibility = overflowSetupWizard ? Visibility.Visible : Visibility.Collapsed;

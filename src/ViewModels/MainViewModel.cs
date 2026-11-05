@@ -1517,7 +1517,7 @@ namespace UltraPlusModManager.ViewModels
                 var winFolder = SelectedGame.FindWinFolder();
                 if (winFolder != null)
                 {
-                    configPath = Path.Combine(winFolder, "ue4ss", "Mods", "UltraPlusExtensions", "scripts", "config", "UltraPlusConfig.ini");
+                    configPath = ExecutableDirectoryLayout.GetConfigPath(Path.Combine(winFolder, ExecutableDirectoryLayout.UE4SSDirectoryName));
                 }
             }
             
@@ -1533,6 +1533,9 @@ namespace UltraPlusModManager.ViewModels
         {
             try
             {
+                // Installs, updates and external refreshes can add/remove keybinds.ini
+                // without changing the selected game or the toolbar dimensions.
+                OnPropertyChanged(nameof(ShowKeybindsButton));
                 if (SelectedGame?.HasUltraPlus == true)
                 {
                     var configPath = SelectedGame.GetConfigPath();
@@ -1876,7 +1879,7 @@ namespace UltraPlusModManager.ViewModels
                 ScrollToSettingRequested?.Invoke(firstChanged);
             }
 
-            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
             timer.Tick += (s, e) =>
             {
                 foreach (var setting in ConfigSettings)
@@ -2584,8 +2587,7 @@ namespace UltraPlusModManager.ViewModels
                                     if (installedAddon != null)
                                     {
                                         newAddon.IsInstalled = true;
-                                        var versionMatch = System.Text.RegularExpressions.Regex.Match(installedAddon.Version, @"v([\d\.]+(?:[-_][\w\d]+)?)");
-                                        newAddon.InstalledVersion = versionMatch.Success ? "v" + versionMatch.Groups[1].Value.TrimEnd('.') : "Unknown";
+                                        newAddon.InstalledVersion = AddonVersionLabel.FromRegistryVersion(installedAddon.Version) ?? "Unknown";
                                     }
                                 }
                             }
@@ -3053,12 +3055,19 @@ namespace UltraPlusModManager.ViewModels
 
                 if (matchedGame != null)
                 {
-                    if (matchedGame.Value.Value.install_root_only != true &&
-                        string.IsNullOrEmpty(GameExecutableResolver.FindUnrealProjectPath(exePath)))
+                    var matchedConfig = matchedGame.Value.Value;
+                    var needsExecutableLookup = ExecutableDirectoryLayout.IsConfigured(matchedConfig.executable_directory)
+                        ? ExecutableDirectoryLayout.InferInstallRoot(exePath, matchedConfig.executable_directory) == null
+                        : string.IsNullOrEmpty(GameExecutableResolver.FindUnrealProjectPath(exePath));
+                    if (matchedConfig.install_root_only != true && needsExecutableLookup)
                     {
                         var selectedLauncher = exePath;
                         exePath = await Task.Run(() => ManualGameFolderResolver.ResolveExecutable(
-                            Path.GetDirectoryName(selectedLauncher), platform));
+                            Path.GetDirectoryName(selectedLauncher),
+                            platform,
+                            matchedConfig.executable_directory,
+                            matchedConfig.exe_path,
+                            matchedConfig.executable_name));
                     }
                     var gameDir = InferManualGameRoot(exePath, matchedGame.Value.Value, platform);
                     var resolvedExecutablePath = ValidateManualExecutable(
@@ -3186,7 +3195,24 @@ namespace UltraPlusModManager.ViewModels
                 WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
                 var folder = await picker.PickSingleFolderAsync().AsTask();
                 if (folder == null) return null;
-                return await Task.Run(() => ManualGameFolderResolver.ResolveExecutable(folder.Path));
+                var selectedFolder = folder.Path;
+                return await Task.Run(() =>
+                {
+                    // Games whose executable lives outside Binaries\Win* are recognised by their executable_directory.
+                    foreach (var config in GameDatabase.SupportedGames.Values
+                                 .Where(candidate => ExecutableDirectoryLayout.IsConfigured(candidate.executable_directory)))
+                    {
+                        var executable = ManualGameFolderResolver.TryResolveExecutableInDirectory(
+                            selectedFolder,
+                            DetectManualGamePlatform(selectedFolder),
+                            config.executable_directory,
+                            config.exe_path,
+                            config.executable_name);
+                        if (executable != null) return executable;
+                    }
+
+                    return ManualGameFolderResolver.ResolveExecutable(selectedFolder);
+                });
             }
 
             var filePicker = new Windows.Storage.Pickers.FileOpenPicker
@@ -3287,7 +3313,8 @@ namespace UltraPlusModManager.ViewModels
                 Platform = platform,
                 ConfiguredExecutablePath = config?.exe_path,
                 GamePassExecutablePath = config?.gamepass_exe_path,
-                UnrealProjectPath = config?.ue_game_path
+                UnrealProjectPath = config?.ue_game_path,
+                ExecutableDirectory = config?.executable_directory
             });
         }
 
@@ -3303,8 +3330,11 @@ namespace UltraPlusModManager.ViewModels
                 return null;
             }
 
+            var hasExecutableDirectory = ExecutableDirectoryLayout.IsConfigured(config?.executable_directory);
             if (config?.install_root_only != true &&
-                string.IsNullOrEmpty(GameExecutableResolver.FindUnrealProjectPath(executablePath)))
+                (hasExecutableDirectory
+                    ? ExecutableDirectoryLayout.InferInstallRoot(executablePath, config.executable_directory) == null
+                    : string.IsNullOrEmpty(GameExecutableResolver.FindUnrealProjectPath(executablePath))))
             {
                 return null;
             }
@@ -3317,7 +3347,8 @@ namespace UltraPlusModManager.ViewModels
                 ConfiguredExecutablePath = config?.exe_path,
                 GamePassExecutablePath = config?.gamepass_exe_path,
                 UnrealProjectPath = config?.ue_game_path,
-                PreferredExecutableName = config?.executable_name
+                PreferredExecutableName = config?.executable_name,
+                ExecutableDirectory = config?.executable_directory
             });
 
             return string.Equals(
@@ -3377,7 +3408,7 @@ namespace UltraPlusModManager.ViewModels
             await _guidanceService.ShowAddonInstallGuidanceAsync();
             
             var picker = new Windows.Storage.Pickers.FileOpenPicker();
-            picker.FileTypeFilter.Add(".zip");
+            foreach (var extension in ModArchive.SupportedExtensions) picker.FileTypeFilter.Add(extension);
             picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Downloads;
             
             var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
@@ -3415,12 +3446,16 @@ namespace UltraPlusModManager.ViewModels
                     var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                     {
                         Title = "Add-on Installation Failed",
-                        Content = "Failed to install the add-on. Please ensure the ZIP file is valid and contains the correct PAK files.",
+                        Content = "Failed to install the add-on. Please ensure the ZIP or 7z file is valid and contains the correct PAK files.",
                         CloseButtonText = "OK",
                         XamlRoot = App.MainWindow.Content.XamlRoot
                     };
                     await dialog.ShowAsync();
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                // The user cancelled from the progress dialog; the install was rolled back.
             }
             catch (Exception ex)
             {
@@ -3553,7 +3588,8 @@ namespace UltraPlusModManager.ViewModels
         
         private async void LaunchGame()
         {
-            if (SelectedGame == null) return;
+            var game = SelectedGame;
+            if (game == null) return;
             
             await _guidanceService.ShowLaunchGameGuidanceAsync();
             
@@ -3562,9 +3598,9 @@ namespace UltraPlusModManager.ViewModels
                 var launchArg = "";
                 
                 // Show launch options dialog for Steam games if options are defined
-                if (SelectedGame.Platform == "Steam" && SelectedGame.Config?.launch_options != null)
+                if (game.Platform == "Steam" && game.Config?.launch_options != null)
                 {
-                    var options = SelectedGame.Config.launch_options;
+                    var options = game.Config.launch_options;
                     if (options.dx11 == true || options.dx12 == true)
                     {
                         var items = new List<string>();
@@ -3588,28 +3624,36 @@ namespace UltraPlusModManager.ViewModels
                     }
                 }
                 
-                var startInfo = new System.Diagnostics.ProcessStartInfo();
-                
-                switch (SelectedGame.Platform)
+                // An explicit script takes precedence over Steam/Epic URIs and GameLaunchHelper.
+                var startInfo = string.IsNullOrWhiteSpace(game.Config?.launch_script)
+                    ? null
+                    : LaunchScriptService.CreateStartInfo(
+                        GamePathService.GetExecutablePath(game), game.Config.launch_script, launchArg);
+
+                if (startInfo == null)
                 {
-                    case "Steam":
-                        if (!SteamManifestIndex.IsValidAppId(SelectedGame.SteamAppId))
-                            SelectedGame.SteamAppId = SteamManifestIndex.FindAppIdForPath(SelectedGame.Path);
-                        startInfo = SteamLaunchService.CreateStartInfo(
-                            GamePathService.GetLaunchPath(SelectedGame), SelectedGame.SteamAppId, launchArg);
-                        break;
-                    case "Epic":
-                        startInfo.FileName = $"com.epicgames.launcher://apps/{GetEpicAppId()}?action=launch&silent=true";
-                        startInfo.UseShellExecute = true;
-                        break;
-                    default:
-                        var exePath = GamePathService.GetLaunchPath(SelectedGame);
-                        if (!string.IsNullOrEmpty(exePath) && File.Exists(exePath))
-                        {
-                            startInfo.FileName = exePath;
-                            startInfo.WorkingDirectory = Path.GetDirectoryName(exePath);
-                        }
-                        break;
+                    startInfo = new System.Diagnostics.ProcessStartInfo();
+                    switch (game.Platform)
+                    {
+                        case "Steam":
+                            if (!SteamManifestIndex.IsValidAppId(game.SteamAppId))
+                                game.SteamAppId = SteamManifestIndex.FindAppIdForPath(game.Path);
+                            startInfo = SteamLaunchService.CreateStartInfo(
+                                GamePathService.GetLaunchPath(game), game.SteamAppId, launchArg);
+                            break;
+                        case "Epic":
+                            startInfo.FileName = $"com.epicgames.launcher://apps/{GetEpicAppId()}?action=launch&silent=true";
+                            startInfo.UseShellExecute = true;
+                            break;
+                        default:
+                            var exePath = GamePathService.GetLaunchPath(game);
+                            if (!string.IsNullOrEmpty(exePath) && File.Exists(exePath))
+                            {
+                                startInfo.FileName = exePath;
+                                startInfo.WorkingDirectory = Path.GetDirectoryName(exePath);
+                            }
+                            break;
+                    }
                 }
                 
                 if (!string.IsNullOrEmpty(startInfo.FileName))
@@ -3619,6 +3663,7 @@ namespace UltraPlusModManager.ViewModels
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Debug.WriteLine($"Game launch failed for {game.Name}: {ex.Message}");
                 var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                 {
                     Title = "Game Launch Failed",
@@ -4204,8 +4249,7 @@ namespace UltraPlusModManager.ViewModels
                                         .FirstOrDefault();
                                     if (installed != null)
                                     {
-                                        var match = System.Text.RegularExpressions.Regex.Match(installed.Version, @"v([\d\.]+(?:[-_][\w\d]+)?)");
-                                        installedVersion = match.Success ? "v" + match.Groups[1].Value.TrimEnd('.') : null;
+                                        installedVersion = AddonVersionLabel.FromRegistryVersion(installed.Version);
                                     }
                                 }
                                 

@@ -301,6 +301,15 @@ namespace UltraPlusModManager.Models
         public string gamepass_install_folder { get; set; }
         public string dlss_dll_path { get; set; }
 
+        /// <summary>Optional .bat or .cmd filename beside the executable, used instead of the normal launcher.</summary>
+        public string launch_script { get; set; }
+
+        /// <summary>
+        /// Directory of the executable that loads UE4SS, relative to the install root, with forward slashes
+        /// (for example "platform/steam"). Replaces the Binaries/Win* lookups when set. Empty or null for the standard layout.
+        /// </summary>
+        public string executable_directory { get; set; }
+
         /// <summary>
         /// Path of a third-party mod enabler file, relative to the game executable's folder.
         /// Empty or null when the game needs no enabler.

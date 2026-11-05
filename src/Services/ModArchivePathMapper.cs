@@ -21,12 +21,17 @@ namespace UltraPlusModManager.Services
             "xinput1_4.dll"
         };
 
+        /// <param name="configuredExecutableDirectory">
+        /// Optional <c>executable_directory</c> from game_config.json (relative to the install root).
+        /// When set, entries under it install to <c>installRoot/executable_directory/...</c>.
+        /// </param>
         public static string ResolveDestinationPath(
             string archivePath,
             string installRootPath,
             string unrealProjectPath,
             string executablePath,
-            bool installRootOnly)
+            bool installRootOnly,
+            string configuredExecutableDirectory = null)
         {
             var segments = GetSafeSegments(archivePath);
             if (segments.Length == 0)
@@ -36,6 +41,12 @@ namespace UltraPlusModManager.Services
 
             if (installRootOnly)
             {
+                return CombineSafely(installRootPath, segments);
+            }
+
+            if (ExecutableDirectoryLayout.StartsWithExecutableDirectory(segments, configuredExecutableDirectory))
+            {
+                EnsureDirectoryAvailable(installRootPath, "game install directory");
                 return CombineSafely(installRootPath, segments);
             }
 

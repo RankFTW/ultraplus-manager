@@ -665,8 +665,9 @@ namespace UltraPlusModManager.Services
 
         private string GetParserConfigDirectory(string configPath, Game game)
         {
-            // Check if this is a legacy path (in Binaries/Win* folder)
-            if (configPath.Contains("binaries", StringComparison.OrdinalIgnoreCase) && !configPath.Contains("ue4ss", StringComparison.OrdinalIgnoreCase))
+            // Check if this is a legacy path (beside the executable: in a Binaries/Win* folder, or the game's executable_directory)
+            if (!configPath.Contains("ue4ss", StringComparison.OrdinalIgnoreCase) &&
+                (configPath.Contains("binaries", StringComparison.OrdinalIgnoreCase) || GamePathService.HasExecutableDirectory(game)))
             {
                 // Legacy path - find UE4SS location
                 if (game != null)

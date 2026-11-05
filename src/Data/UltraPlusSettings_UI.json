@@ -20,7 +20,8 @@
     "DLAAFix",
     "Denoiser",
     "Upscaler",
-    "ScreenPercentage"
+    "ScreenPercentage",
+    "AMD_NRD_Denoiser"
   ],
   "U+ Custom": [
     "FGCutscenes",
@@ -80,7 +81,8 @@
     "WeatherFogEmissiveIntensity",
     "WeatherIntensityNormalization",
     "UnlockCutscenes",
-    "CutsceneAnimationRate"
+    "CutsceneAnimationRate",
+    "GameCVarProfiles"
   ],
   "Lighting": [
     "DirectionalLightIntensity",
@@ -164,7 +166,10 @@
   ],
   "Shadows": [
     "ExtendedShadowQuality",
-    "VirtualShadows"
+    "VirtualShadows",
+    "MeshShadows",
+    "FoliageShadows",
+    "ContactShadows"
   ],
   "Raytracing": [
     "RTAO",
@@ -190,7 +195,14 @@
     "RayTracingCullingAngle",
     "RTAOSamples",
     "RTShadowSamples",
-    "RaytracedEffects"
+    "RaytracedEffects",
+    "PTIndirectDownsample",
+    "RayTracingAOIntensity",
+    "RayTracingAORadius",
+    "RayTracingMode",
+    "PT_EnableSharc",
+    "PT_OptimizedReflections",
+    "PT_OptimizedShadows"
   ],
   "Draw Distance": [
     "GrassDensity",
@@ -235,6 +247,17 @@
     "ScalabilityTextureQuality",
     "ScalabilityViewDistanceQuality",
     "ScalabilityPreset"
+  ],
+  "Fixes": [
+    "ClothStutterFix",
+    "DisplayMetricsStutterFix",
+    "DistanceFieldStutterFix",
+    "MeshUploadStutterFix",
+    "RayTracingStutterFix",
+    "RenderTargetStutterFix",
+    "ShaderCompileStutterFix",
+    "SteamInputStutterFix",
+    "VirtualTextureStutterFix"
   ],
   "Debugging": [
     "DebugLogging"

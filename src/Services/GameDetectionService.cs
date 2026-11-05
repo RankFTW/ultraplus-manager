@@ -60,13 +60,14 @@ namespace UltraPlusModManager.Services
             games.AddRange(manualGames);
             
             var steamGames = DetectSteamGames(seenPaths);
-            var gamePassGames = DetectGamePassGames(seenPaths);
             var epicGames = DetectEpicGames(seenPaths);
             var gogGames = DetectGOGGames(seenPaths);
             var eaGames = DetectEAGames(seenPaths);
             var ubisoftGames = DetectUbisoftGames(seenPaths);
             var battleNetGames = DetectBattleNetGames(seenPaths);
             var rockstarGames = DetectRockstarGames(seenPaths);
+            // Launcher metadata takes precedence over shared-library filesystem discovery.
+            var gamePassGames = DetectGamePassGames(seenPaths);
             
             games.AddRange(steamGames);
             games.AddRange(gamePassGames);
@@ -332,7 +333,7 @@ namespace UltraPlusModManager.Services
             {
                 try
                 {
-                    AddDetectedGameFromRoot(games, gamingRoot, "GamePass", seenPaths);
+                    AddDetectedGameFromRoot(games, gamingRoot, "Unknown", seenPaths);
 
                     foreach (var gameDirectory in Directory.GetDirectories(gamingRoot))
                     {
@@ -423,15 +424,15 @@ namespace UltraPlusModManager.Services
                 System.Diagnostics.Debug.WriteLine($"GamePass PackageManager enumeration failed: {ex.Message}");
             }
 
-            // Mutable XboxGames installs remain a standalone fallback when PackageManager is
-            // unavailable or does not expose a matching package. Optional package directories
-            // discovered above are deliberately excluded.
+            // Shared libraries can contain other stores' games. Without package metadata,
+            // require installation-local Xbox evidence rather than assuming GamePass.
+            // Optional package directories discovered above are deliberately excluded.
             foreach (var candidate in installCandidateIndex.EnumerateBaseGameCandidates())
             {
                 AddDetectedGameFromRoot(
                     games,
                     candidate.DirectoryPath,
-                    "GamePass",
+                    "Unknown",
                     seenPaths,
                     candidate.IdentityName);
             }
@@ -879,22 +880,7 @@ namespace UltraPlusModManager.Services
 
         private static string DetectPlatformFromPath(string path, string fallbackPlatform)
         {
-            if (string.IsNullOrWhiteSpace(path)) return fallbackPlatform;
-            if (path.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) ||
-                path.Contains("XboxGames", StringComparison.OrdinalIgnoreCase) ||
-                File.Exists(Path.Combine(path, "MicrosoftGame.config")) ||
-                File.Exists(Path.Combine(path, "Content", "MicrosoftGame.config")) ||
-                File.Exists(Path.Combine(path, "Content", "GameLaunchHelper.exe")))
-            {
-                return "GamePass";
-            }
-
-            if (path.Contains(@"steamapps\common", StringComparison.OrdinalIgnoreCase)) return "Steam";
-            if (path.Contains("Epic Games", StringComparison.OrdinalIgnoreCase)) return "Epic";
-            if (path.Contains("GOG Galaxy", StringComparison.OrdinalIgnoreCase)) return "GOG";
-            if (path.Contains("EA Games", StringComparison.OrdinalIgnoreCase)) return "EA";
-            if (path.Contains("Ubisoft", StringComparison.OrdinalIgnoreCase)) return "Ubisoft";
-            return fallbackPlatform;
+            return GamePlatformDetection.Detect(path, fallbackPlatform);
         }
 
         private static string NormalizeName(string name)
@@ -1270,7 +1256,8 @@ namespace UltraPlusModManager.Services
                 if (!hasStrongPublicNameEvidence &&
                     !GameIdentityMatchPolicy.IsReasonableUnrealExecutablePath(
                         game.CachedExecutablePath,
-                        config.ue_game_path))
+                        config.ue_game_path,
+                        config.executable_directory))
                 {
                     System.Diagnostics.Debug.WriteLine(
                         $"Rejected weak game identity match for {gameKey} at {gamePath}: executable was not under the configured Unreal project Binaries directory");
@@ -1359,6 +1346,10 @@ namespace UltraPlusModManager.Services
         private string GetGameRootFromExecutable(string exePath, GameConfig config)
         {
             var exeDir = Path.GetDirectoryName(exePath);
+            // Games with executable_directory: the install root is whatever precedes that directory.
+            var executableDirectoryRoot = ExecutableDirectoryLayout.InferInstallRoot(exePath, config.executable_directory);
+            if (executableDirectoryRoot != null) return executableDirectoryRoot;
+
             if (string.IsNullOrEmpty(exeDir)) return null;
             
             // Work backwards using ue_game_path

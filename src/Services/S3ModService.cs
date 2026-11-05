@@ -61,49 +61,22 @@ namespace UltraPlusModManager.Services
             }
         }
 
-        public async Task<byte[]> DownloadModAsync(ModVersion mod)
-        {
-            try
-            {
-                return await _httpClient.GetByteArrayAsync(mod.DownloadUrl);
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Failed to download mod: {ex.Message}");
-                throw new Exception($"Download failed: {ex.Message}");
-            }
-        }
-
         /// <summary>
-        /// Downloads a mod to a temp file with progress reporting, streaming directly to disk.
-        /// Uses no overall timeout — only a read timeout per chunk to prevent stalls.
+        /// Downloads a mod or add-on archive to a temp file with progress reporting, streaming
+        /// directly to disk. No overall timeout, so large files on slow connections finish.
         /// </summary>
         public async Task<string> DownloadModToFileAsync(
             ModVersion mod,
-            IProgress<(long bytesDownloaded, long totalBytes)> progress = null,
+            IProgress<ArchiveTransferProgress> progress = null,
             System.Threading.CancellationToken cancellationToken = default)
         {
-            var tempFile = Path.Combine(Path.GetTempPath(), $"umm_download_{Guid.NewGuid()}.zip");
+            // The archive format is detected from content, so the temp name carries no extension.
+            var tempFile = Path.Combine(Path.GetTempPath(), $"umm_download_{Guid.NewGuid()}.tmp");
             try
             {
-                using var request = new HttpRequestMessage(HttpMethod.Get, mod.DownloadUrl);
-                using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-                response.EnsureSuccessStatusCode();
-
-                var totalBytes = response.Content.Headers.ContentLength ?? mod.Size;
-
-                using var contentStream = await response.Content.ReadAsStreamAsync(cancellationToken);
-                using var fileStream = new FileStream(tempFile, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 81920);
-
-                var buffer = new byte[81920];
-                long bytesDownloaded = 0;
-                int bytesRead;
-
-                while ((bytesRead = await contentStream.ReadAsync(buffer, 0, buffer.Length, cancellationToken)) > 0)
+                using (var fileStream = new FileStream(tempFile, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 81920))
                 {
-                    await fileStream.WriteAsync(buffer, 0, bytesRead, cancellationToken);
-                    bytesDownloaded += bytesRead;
-                    progress?.Report((bytesDownloaded, totalBytes));
+                    await ArchiveDownload.CopyToAsync(_httpClient, mod.DownloadUrl, fileStream, mod.Size, progress, cancellationToken);
                 }
 
                 return tempFile;

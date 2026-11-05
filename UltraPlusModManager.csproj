@@ -13,8 +13,8 @@
     <AssemblyName>UltraPlusManager</AssemblyName>
 	<ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\Icon\U_LOGO_3.ico</ApplicationIcon>
-    <AssemblyVersion>1.9.7.0</AssemblyVersion>
-    <FileVersion>1.9.7.0</FileVersion>
+    <AssemblyVersion>2.0.5.0</AssemblyVersion>
+    <FileVersion>2.0.5.0</FileVersion>
 	<EnableMsixTooling>true</EnableMsixTooling>
     <Platforms>x64</Platforms>
   </PropertyGroup>
@@ -27,6 +27,7 @@
     <PackageReference Include="System.Text.Json" Version="9.0.8" />
     <PackageReference Include="Microsoft.Win32.Registry" Version="5.0.0" />
     <PackageReference Include="System.Management" Version="8.0.0" />
+    <PackageReference Include="SharpCompress" Version="0.50.7" />
   </ItemGroup>
   
   <!-- Debug configuration: enable symbols for debugging -->
