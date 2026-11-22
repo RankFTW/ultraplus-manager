@@ -1,37 +1,134 @@
 {
   "Version": "0.0.0",
   "SupportedGames": {
+    "1348ExVoto": {
+      "game_name": "1348ExVoto",
+      "full_name": "1348 Ex Voto",
+      "ue_game_path": "P1348",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/1348exvoto",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "P1348/Binaries/Win64/P1348-Win64-Shipping.exe",
+      "install_folder": "1348"
+    },
     "Avowed": {
       "game_name": "Avowed",
       "full_name": "Avowed",
       "ue_game_path": "Alabama",
       "nexus_url": "https://www.nexusmods.com/avowed/mods/38",
-      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Avowed",
+      "wiki_url": "https://theultraplace.com/games/avowed",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
-      "addons": [],
+      "addons": [
+        {
+          "Name": "DisableVRS",
+          "FileName": "DisableVRS",
+          "Description": ""
+        },
+        {
+          "Name": "EnhancedRT",
+          "FileName": "EnhancedRT",
+          "Description": ""
+        },
+        {
+          "Name": "FixPuddles",
+          "FileName": "FixPuddles",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Alabama/Binaries/Win64/Avowed-Win64-Shipping.exe",
       "install_folder": "Avowed",
       "gamepass_install_folder": "Avowed",
       "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "BeastOfReincarnation": {
+      "game_name": "BeastOfReincarnation",
+      "full_name": "Beast of Reincarnation",
+      "ue_game_path": "BeastOfReincarnation",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/beastofreincarnation",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "bitfix/sig.lua",
+      "note": "Requires mod enabler: [Download from Nexus](https://www.nexusmods.com/beastofreincarnation/mods/14)",
+      "addons": [
+        {
+          "Name": "MoreShadows",
+          "FileName": "MoreShadows",
+          "Description": ""
+        },
+        {
+          "Name": "StopChangingEverything",
+          "FileName": "StopChangingEverything",
+          "Description": ""
+        },
+        {
+          "Name": "StopChangingGraphics",
+          "FileName": "StopChangingGraphics",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "BeastOfReincarnation/Binaries/Win64/BeastOfReincarnation-Win64-Shipping.exe",
+      "install_folder": "BeastOfReincarnation",
+      "dlss_dll_path": "Engine/Plugins/Marketplace/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "Bellwright": {
+      "game_name": "Bellwright",
+      "full_name": "Bellwright",
+      "ue_game_path": "Bellwright",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/bellwright",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "Bellwright/Binaries/Win64/BellwrightGame-Win64-Shipping.exe",
+      "install_folder": "Bellwright",
+      "dlss_dll_path": "Bellwright/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "Bloodlines2": {
       "game_name": "Bloodlines2",
       "full_name": "Bloodlines 2",
       "ue_game_path": "Bloodlines2",
       "nexus_url": "https://www.nexusmods.com/vtmbloodlines2/mods/56",
-      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Bloodlines-2",
+      "wiki_url": "https://theultraplace.com/games/bloodlines2",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Bloodlines2/Binaries/Win64/Bloodlines2-Win64-Shipping.exe",
       "install_folder": "Bloodlines 2",
       "dlss_dll_path": "Bloodlines2/Plugins/NVidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -41,14 +138,17 @@
       "full_name": "Borderlands 4",
       "ue_game_path": "OakGame",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/borderlands4",
       "gamepass": false,
       "no_pak": false,
-      "no_ue4ss": false,
+      "no_ue4ss": true,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "OakGame/Binaries/Win64/Borderlands4.exe",
       "install_folder": "Borderlands 4",
       "dlss_dll_path": "Engine/Plugins/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -58,70 +158,285 @@
       "full_name": "The Callisto Protocol",
       "ue_game_path": "TheCallistoProtocol",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/callistoprotocol",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "TheCallistoProtocol/Binaries/Win64/TheCallistoProtocol-Win64-Shipping.exe",
       "install_folder": "The Callisto Protocol",
       "dlss_dll_path": "TheCallistoProtocol/Binaries/Win64/nvngx_dlss.dll"
+    },
+    "CodeVein": {
+      "game_name": "CodeVein",
+      "full_name": "CODE VEIN",
+      "ue_game_path": "CodeVein",
+      "nexus_url": "https://www.nexusmods.com/codevein/mods/808",
+      "wiki_url": "https://theultraplace.com/games/codevein",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "CodeVein/Binaries/Win64/CodeVein-Win64-Shipping.exe",
+      "install_folder": "CODE VEIN"
+    },
+    "CodeVein2": {
+      "game_name": "CodeVein2",
+      "full_name": "CODE VEIN 2",
+      "ue_game_path": "CodeVein2",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/codevein2",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "Keybinds not working, must use AutoApplyConfig with UPM or set before launch",
+      "addons": [
+        {
+          "Name": "NoEnvRimLight",
+          "FileName": "NoEnvRimLight",
+          "Description": ""
+        },
+        {
+          "Name": "NoEnvRimLight_NoCharacterLight",
+          "FileName": "NoEnvRimLight_NoCharacterLight",
+          "Description": ""
+        },
+        {
+          "Name": "SkipIntro",
+          "FileName": "SkipIntro",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "CodeVein2/Binaries/Win64/CodeVein2-Win64-Shipping.exe",
+      "install_folder": "CodeVein2",
+      "dlss_dll_path": "Engine/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "ConanExiles": {
+      "game_name": "ConanExiles",
+      "full_name": "Conan Exiles",
+      "ue_game_path": "ConanSandbox",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/conanexiles",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "ConanSandbox/Binaries/Win64/ConanSandbox-Win64-Shipping.exe",
+      "install_folder": "Conan Exiles",
+      "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "CrisolTheaterOfIdols": {
+      "game_name": "CrisolTheaterOfIdols",
+      "full_name": "Crisol Theater of Idols",
+      "ue_game_path": "CRToiPrototype",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/crisoltheaterofidols",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "CRToiPrototype/Binaries/Win64/CRToiPrototype-Win64-Shipping.exe",
+      "install_folder": "Crisol Theater of Idols",
+      "dlss_dll_path": "CRToiPrototype/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "CronosTheNewDawn": {
       "game_name": "CronosTheNewDawn",
       "full_name": "Cronos. The New Dawn",
       "ue_game_path": "Cronos",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/cronosthenewdawn",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Cronos/Binaries/Win64/Cronos-Win64-Shipping.exe",
       "install_folder": "Cronos. The New Dawn",
       "dlss_dll_path": "Cronos/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "CthulhuTCA": {
+      "game_name": "CthulhuTCA",
+      "full_name": "Cthulhu: The Cosmic Abyss",
+      "ue_game_path": "Deeper",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/cthulhutca",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "Deeper/Binaries/Win64/CthulhuTCA-Win64-Shipping.exe",
+      "install_folder": "CthulhuTCA",
+      "dlss_dll_path": "Deeper/Plugins/NVidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "Cyberpunk2077": {
       "game_name": "Cyberpunk2077",
       "full_name": "Cyberpunk 2077",
       "ue_game_path": "Cyberpunk2077",
       "nexus_url": "https://www.nexusmods.com/cyberpunk2077/mods/10490",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/cyberpunk2077",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": true,
-      "mod_filename_prefix": "Cyberpunk Ultra Plus",
-      "note": "",
+      "mod_filename_prefixes": [
+        "Cyberpunk2077 Ultra Plus",
+        "Cyberpunk2077 UltraPlus"
+      ],
+      "mod_enabler_path": "",
+      "note": "If you have not installed prequisites, you will need to install them before using this mod. [Instructions on Nexus](https://www.nexusmods.com/cyberpunk2077/mods/10490)",
       "addons": [
         {
           "Name": "Ultra Skin",
           "FileName": "Ultra Skin",
           "Description": ""
+        },
+        {
+          "Name": "Underware",
+          "FileName": "Underware",
+          "Description": ""
         }
       ],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "bin/x64/Cyberpunk2077.exe",
       "install_folder": "Cyberpunk 2077"
     },
-    "EchoesOfTheEnd": {
-      "game_name": "EchoesOfTheEnd",
-      "full_name": "Echoes of the End",
-      "ue_game_path": "TheDarken",
+    "DeadAsDisco": {
+      "game_name": "DeadAsDisco",
+      "full_name": "Dead as Disco",
+      "ue_game_path": "Pagoda",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/deadasdisco",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "Pagoda/Binaries/Win64/PagodaSteam-Win64-Shipping.exe",
+      "install_folder": "Dead as Disco",
+      "dlss_dll_path": "Pagoda/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "DeepRockRogueCore": {
+      "game_name": "DeepRockRogueCore",
+      "full_name": "Deep Rock Galactic RogueCore",
+      "ue_game_path": "RogueCore",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/deeprockroguecore",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "RogueCore/Binaries/Win64/RogueCore-Win64-Shipping.exe",
+      "install_folder": "Deep Rock Galactic RogueCore",
+      "dlss_dll_path": "RogueCore/Plugins/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "DragonSwordAwakening": {
+      "game_name": "DragonSwordAwakening",
+      "full_name": "DragonSword Awakening",
+      "ue_game_path": "DS",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/dragonswordawakening",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "DS/Binaries/Win64/DSClient-Win64-Shipping.exe",
+      "install_folder": "DragonSword  Awakening",
+      "dlss_dll_path": "Engine/Plugins/DLSS/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "DuneAwakening": {
+      "game_name": "DuneAwakening",
+      "full_name": "Dune Awakening",
+      "ue_game_path": "DuneSandbox",
       "nexus_url": "",
       "wiki_url": "",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "Must launch directly from game executable without BattleEye - can not launch from steam or other methods - singleplayer only",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "DuneSandbox/Binaries/Win64/DuneSandbox-Win64-Shipping.exe",
+      "install_folder": "DuneAwakening",
+      "dlss_dll_path": "Engine/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "EchoesOfTheEnd": {
+      "game_name": "EchoesOfTheEnd",
+      "full_name": "Echoes of the End",
+      "ue_game_path": "TheDarken",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/echoesoftheend",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "TheDarken/Binaries/Win64/TheDarken-Win64-Shipping.exe",
       "install_folder": "Echoes_of_the_End",
       "dlss_dll_path": "TheDarken/Plugins/Marketplace/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -130,15 +445,18 @@
       "game_name": "EternalStrands",
       "full_name": "Eternal Strands",
       "ue_game_path": "EternalStrands",
-      "nexus_url": "https://www.nexusmods.com/avowed/mods/38",
-      "wiki_url": "",
+      "nexus_url": "https://www.nexusmods.com/eternalstrands/mods/10",
+      "wiki_url": "https://theultraplace.com/games/eternalstrands",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "EternalStrands/Binaries/Win64/EternalStrandsSteam-Win64-Shipping.exe",
       "gamepass_exe_path": "Content/EternalStrands/Binaries/WinGDK/EternalStrands-WinGDK-Shipping.exe",
       "install_folder": "EternalStrands",
@@ -150,16 +468,19 @@
       "full_name": "Everspace 2",
       "ue_game_path": "ES2",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/everspace2",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
-      "note": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "Must remove the tm from the game folder name and launch with UPM",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "ES2/Binaries/Win64/ES2-Win64-Shipping.exe",
-      "install_folder": "EVERSPACE\u2122 2",
+      "install_folder": "EVERSPACE 2",
       "dlss_dll_path": "ES2/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "Expedition33": {
@@ -167,12 +488,13 @@
       "full_name": "Clair Obscur: Expedition 33",
       "ue_game_path": "Sandfall",
       "nexus_url": "https://www.nexusmods.com/clairobscurexpedition33/mods/175",
-      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Expedition-33",
+      "wiki_url": "https://theultraplace.com/games/expedition33",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -196,6 +518,11 @@
           "Description": ""
         },
         {
+          "Name": "OverworldDepthOfField",
+          "FileName": "OverworldDepthOfField",
+          "Description": ""
+        },
+        {
           "Name": "OverworldDrawDistance",
           "FileName": "OverworldDrawDistance",
           "Description": ""
@@ -204,8 +531,15 @@
           "Name": "RenoDXBattleDelayFix",
           "FileName": "RenoDXBattleDelayFix",
           "Description": ""
+        },
+        {
+          "Name": "VersosDraftsDrawDistance",
+          "FileName": "VersosDraftsDrawDistance",
+          "Description": ""
         }
       ],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Sandfall/Binaries/Win64/Sandfall-Win64-Shipping.exe",
       "gamepass_exe_path": "Content/Sandfall/Binaries/WinGDK/Sandfall-WinGDK-Shipping.exe",
       "install_folder": "Expedition 33",
@@ -217,98 +551,287 @@
       "full_name": "Star Wars Jedi: Fallen Order",
       "ue_game_path": "SwGame",
       "nexus_url": "https://www.nexusmods.com/starwarsjedifallenorder/mods/778",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/fallenorder",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "SwGame/Binaries/Win64/SwGame-Win64-Shipping.exe",
       "install_folder": "Jedi Fallen Order"
+    },
+    "Fatekeeper": {
+      "game_name": "Fatekeeper",
+      "full_name": "Fatekeeper",
+      "ue_game_path": "SLASHER",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/fatekeeper",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "SLASHER/Binaries/Win64/SLASHER-Win64-Shipping.exe",
+      "install_folder": "Fatekeeper",
+      "dlss_dll_path": "SLASHER/Plugins/NVIDIA/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "ForeverSkies": {
       "game_name": "ForeverSkies",
       "full_name": "Forever Skies",
       "ue_game_path": "ProjectZeppelin",
       "nexus_url": "",
-      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Forever-Skies",
+      "wiki_url": "https://theultraplace.com/games/foreverskies",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "ProjectZeppelin/Binaries/Win64/ForeverSkies-Win64-Shipping.exe",
       "install_folder": "Forever Skies",
       "dlss_dll_path": "ProjectZeppelin/Plugins/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "GearsOfWarEDay": {
+      "game_name": "GearsOfWarEDay",
+      "full_name": "Gears of War E-Day",
+      "ue_game_path": "FairlightConcept",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/gearsofwareday",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "U+ will launch the game without EAC - singleplayer only. Must launch with UPM to disable EAC. If you are a gamepass user and have a crash on launch see wiki.",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "EACbegone.bat",
+      "install_folder": "GoWEDay",
+      "dlss_dll_path": "Engine/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "Ghostrunner2": {
       "game_name": "Ghostrunner2",
       "full_name": "Ghostrunner 2",
       "ue_game_path": "Ghostrunner2",
       "nexus_url": "https://www.nexusmods.com/ghostrunner2/mods/33",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/ghostrunner2",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "GhostRunner2/Game/Binaries/Win64/Ghostrunner2-Win64-Shipping.exe",
       "install_folder": "Ghostrunner2",
       "dlss_dll_path": "Ghostrunner2/Plugins/DLSS/Binaries/ThirdParty/Win64"
+    },
+    "GhostwireTokyo": {
+      "game_name": "GhostwireTokyo",
+      "full_name": "Ghostwire: Tokyo",
+      "ue_game_path": "Snowfall",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/ghostwiretokyo",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "Snowfall/Binaries/Win64/GWT.exe",
+      "install_folder": "Ghostwire Tokyo",
+      "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "Gothic1Remake": {
+      "game_name": "Gothic1Remake",
+      "full_name": "Gothic 1 Remake",
+      "ue_game_path": "G1R",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/gothic1remake",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [
+        {
+          "Name": "LightsCastShadows",
+          "FileName": "LightsCastShadows",
+          "Description": ""
+        },
+        {
+          "Name": "ReduceOverContrast",
+          "FileName": "ReduceOverContrast",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "G1R/Binaries/Win64/G1R-Win64-Shipping.exe",
+      "install_folder": "Gothic 1 Remake",
+      "dlss_dll_path": "G1R/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "Grounded2": {
       "game_name": "Grounded2",
       "full_name": "Grounded 2",
       "ue_game_path": "Augusta",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/grounded2",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Augusta/Binaries/WinGRTS/Grounded2-WinGRTS-Shipping.exe",
       "install_folder": "Grounded2",
       "dlss_dll_path": "Engine/Plugins/Marketplace/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "HaloCampaignEvolved": {
+      "game_name": "HaloCampaignEvolved",
+      "full_name": "Halo Campaign Evolved",
+      "ue_game_path": "Meteorite",
+      "nexus_url": "https://www.nexusmods.com/halocampaignevolved/mods/68",
+      "wiki_url": "https://theultraplace.com/games/halocampaignevolved",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "Suggest trying 0.45 reflection roughness with 0.25 roughness fade length combined with ReflectionHitLighting, HighQualityTracing, no SSR, and Nanite RT fix for optimal performance and visual balance. Always use ultra reflections in game. RT presets are for full RT package",
+      "addons": [
+        {
+          "Name": "InputLatencyFix",
+          "FileName": "InputLatencyFix",
+          "Description": ""
+        },
+        {
+          "Name": "LumenNiagaraRayTracingFix",
+          "FileName": "LumenNiagaraRayTracingFix",
+          "Description": ""
+        },
+        {
+          "Name": "LumenReflectionCheckerboard",
+          "FileName": "LumenReflectionCheckerboard",
+          "Description": ""
+        },
+        {
+          "Name": "NaniteRayTracingFix",
+          "FileName": "NaniteRayTracingFix",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "Meteorite/Binaries/Win64/HaloCampaignEvolved.exe",
+      "install_folder": "Halo Campaign Evolved",
+      "dlss_dll_path": "Engine/Plugins/Halo.External/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "HellIsUs": {
       "game_name": "HellIsUs",
       "full_name": "Hell is Us",
       "ue_game_path": "HellIsUs",
       "nexus_url": "",
-      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Hell-is-Us",
+      "wiki_url": "https://theultraplace.com/games/hellisus",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "HellIsUs/Binaries/Win64/HellIsUs-Win64-Shipping.exe",
       "install_folder": "Hell Is Us",
       "dlss_dll_path": "HellIsUs/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "Hellraiser": {
+      "game_name": "Hellraiser",
+      "full_name": "Clive Barker's Hellraiser Revival",
+      "ue_game_path": "Hellraiser",
+      "nexus_url": "",
+      "wiki_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "Hellraiser/Binaries/Win64/Hellraiser-Win64-Shipping.exe",
+      "install_folder": "Clive Barker's Hellraiser Revival",
+      "dlss_dll_path": "Hellraiser/Plugins/NVIDIA/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "HighOnLife2": {
+      "game_name": "HighOnLife2",
+      "full_name": "High On Life 2",
+      "ue_game_path": "HighOnLife2",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/highonlife2",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "HighOnLife2/Binaries/Win64/HighOnLife2-Win64-Shipping.exe",
+      "install_folder": "HighOnLife2",
+      "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "Hogwarts": {
       "game_name": "Hogwarts",
       "full_name": "Hogwarts Legacy",
       "ue_game_path": "Phoenix",
       "nexus_url": "https://www.nexusmods.com/hogwartslegacy/mods/660",
-      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Hogwarts-Legacy",
+      "wiki_url": "https://theultraplace.com/games/hogwarts",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Phoenix/Binaries/Win64/HogwartsLegacy.exe",
       "install_folder": "Hogwarts Legacy",
       "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -318,42 +841,109 @@
       "full_name": "Immortals of Aveum",
       "ue_game_path": "P3",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/immortalsofaveum",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "x64/Windows/P3/Binaries/Win64/ImmortalsOfAveum-Win64-Shipping.exe",
       "install_folder": "Immortals of Aveum",
       "dlss_dll_path": "x64/Windows/P3/Plugins/NVIDIA/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "IncursionRedRiver": {
+      "game_name": "IncursionRedRiver",
+      "full_name": "PROJECT QUARANTINE",
+      "ue_game_path": "Test_C",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/incursionredriver",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "SevGame/Binaries/Win64/SevGame-Win64-Shipping.exe",
+      "install_folder": "ROMEO IS A DEAD MAN",
+      "dlss_dll_path": "SevGame/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "INDUSTRIA2": {
+      "game_name": "INDUSTRIA2",
+      "full_name": "INDUSTRIA 2",
+      "ue_game_path": "Industria_2",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/industria2",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [
+        {
+          "Name": "DisableBadPostProcessing",
+          "FileName": "DisableBadPostProcessing",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "Industria_2/Binaries/Win64/Industria_2-Win64-Shipping.exe",
+      "install_folder": "INDUSTRIA 2",
+      "dlss_dll_path": "Engine/Plugins/Marketplace/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "LegoBatmanLegacy": {
+      "game_name": "LegoBatmanLegacy",
+      "full_name": "LEGO Batman - Legacy of the Dark Knight",
+      "ue_game_path": "LEGOBatmanLotDK",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/legobatmanlegacy",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "LEGOBatmanLotDK/Binaries/Win64/LEGOBatmanLotDK-Win64-Shipping.exe",
+      "install_folder": "LEGO Batman - Legacy of the Dark Knight",
+      "dlss_dll_path": "Engine/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "LiesOfP": {
       "game_name": "LiesOfP",
       "full_name": "Lies of P",
       "ue_game_path": "LiesofP",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/liesofp",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
-        {
-          "Name": "HDR",
-          "FileName": "HDR",
-          "Description": ""
-        },
         {
           "Name": "RayTracing",
           "FileName": "RayTracing",
           "Description": ""
         }
       ],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "LiesofP/Binaries/Win64/LOP-Win64-Shipping.exe",
       "install_folder": "Lies of P",
       "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -363,14 +953,23 @@
       "full_name": "Lords of the Fallen",
       "ue_game_path": "LOTF2",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/lordsofthefallen",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "Requires disable EAC script to launch the game: [Download from Nexus](https://www.nexusmods.com/lordsofthefallen2023/mods/54)",
-      "addons": [],
+      "addons": [
+        {
+          "Name": "LetThereBeShadows",
+          "FileName": "LetThereBeShadows",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "LOTF2/Binaries/Win64/LOTF2-Win64-Shipping.exe",
       "install_folder": "Lords of the Fallen",
       "dlss_dll_path": "LOTF2/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -380,29 +979,53 @@
       "full_name": "Lost Soul Aside",
       "ue_game_path": "Projectlsa",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/lostsoulaside",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "Not currently working due to patch breaking UE4SS",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Projectlsa/Binaries/Win64/ProjectlsaSteam-Win64-Shipping.exe",
       "install_folder": "Lost Soul Aside",
       "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "LunaAbyss": {
+      "game_name": "LunaAbyss",
+      "full_name": "Luna Abyss",
+      "ue_game_path": "LunaAbyss",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/lunaabyss",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "LunaAbyss/Binaries/Win64/LunaAbyss-Win64-Shipping.exe",
+      "install_folder": "Luna Abyss",
+      "dlss_dll_path": "Engine/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "MafiaTheOldCountry": {
       "game_name": "MafiaTheOldCountry",
       "full_name": "Mafia: The Old Country",
       "ue_game_path": "MafiaTheOldCountry",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/mafiatheoldcountry",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -416,23 +1039,54 @@
           "Description": ""
         }
       ],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "MafiaTheOldCountry/Binaries/Win64/MafiaTheOldCountry.exe",
       "install_folder": "Mafia The Old Country",
       "dlss_dll_path": "MafiaTheOldCountry/Plugins/ThirdParty/Nvidia-DLSS/4.8.1.0/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "MechWarrior5Clans": {
+      "game_name": "MechWarrior5Clans",
+      "full_name": "MechWarrior 5 Clans",
+      "ue_game_path": "MW5Clans",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/mechwarrior5clans",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "MW5Clans/Binaries/Win64/MechWarrior-Win64-Shipping.exe",
+      "install_folder": "MechWarrior 5 Clans",
+      "dlss_dll_path": "MW5Clans/Binaries/ThirdParty/NVIDIA/NGX/Win64/nvngx_dlss.dll"
     },
     "MetalEden": {
       "game_name": "MetalEden",
       "full_name": "Metal Eden",
       "ue_game_path": "MetalEden",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/metaleden",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
-      "note": "Requires mod enabler",
-      "addons": [],
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "Mod enabler packaged with main mod",
+      "addons": [
+        {
+          "Name": "DisableMeshLights",
+          "FileName": "DisableMeshLights",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "MetalEden/Binaries/Win64/MetalEden-Win64-Shipping.exe",
       "install_folder": "Metal Eden",
       "dlss_dll_path": "MetalEden/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -442,46 +1096,107 @@
       "full_name": "Metal Gear Solid Delta: Snake Eater",
       "ue_game_path": "MGSDelta",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/metalgearsoliddelta",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "MGSDelta/Binaries/Win64/MGSDelta-Win64-Shipping.exe",
       "install_folder": "MGSDelta",
       "dlss_dll_path": "Engine/Plugins/Marketplace/nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "MortalShell2": {
+      "game_name": "MortalShell2",
+      "full_name": "Mortal Shell II",
+      "ue_game_path": "MortalShell2",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/mortalshell2",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [
+        {
+          "Name": "GrassShadows",
+          "FileName": "GrassShadows",
+          "Description": ""
+        },
+        {
+          "Name": "MortalShell2NaniteBufferFix",
+          "FileName": "MortalShell2NaniteBufferFix",
+          "Description": ""
+        },
+        {
+          "Name": "MortalShell2SingleLayerWaterFix",
+          "FileName": "MortalShell2SingleLayerWaterFix",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "MortalShell2/Binaries/Win64/MortalShell2-Win64-Shipping.exe",
+      "install_folder": "Sparta",
+      "dlss_dll_path": "MortalShell2/Plugins/NVidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "NinjaGaiden2": {
       "game_name": "NinjaGaiden2",
       "full_name": "Ninja Gaiden 2 Black",
       "ue_game_path": "NINJAGAIDEN2BLACK",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/ninjagaiden2",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "NINJAGAIDEN2BLACK/Binaries/Win64/NINJAGAIDEN2BLACK-Win64-Shipping.exe",
       "install_folder": "NINJAGAIDEN2BLACK",
       "dlss_dll_path": "NINJAGAIDEN2BLACK/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "NobodyWantsToDie": {
+      "game_name": "NobodyWantsToDie",
+      "full_name": "Nobody Wants To Die",
+      "ue_game_path": "detnoir",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/nobodywantstodie",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "install_folder": "NobodyWantsToDie"
     },
     "Oblivion": {
       "game_name": "Oblivion",
       "full_name": "The Elder Scrolls IV: Oblivion Remastered",
       "ue_game_path": "OblivionRemastered",
       "nexus_url": "https://www.nexusmods.com/oblivionremastered/mods/27",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/oblivion",
       "gamepass": false,
       "no_pak": false,
-      "no_ue4ss": false,
+      "no_ue4ss": true,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -495,6 +1210,8 @@
           "Description": ""
         }
       ],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "OblivionRemastered/Binaries/Win64/OblivionRemastered-Win64-Shipping.exe",
       "install_folder": "Oblivion Remastered",
       "dlss_dll_path": "Engine/Plugins/Marketplace/nvidia/DLSS/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -504,63 +1221,169 @@
       "full_name": "Of Ash and Steel",
       "ue_game_path": "ofAshAndSteelGame",
       "nexus_url": "",
-      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Of-Ash-and-Steel",
+      "wiki_url": "https://theultraplace.com/games/ofashandsteel",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "ofAshAndSteelGame/Binaries/Win64/ofAshAndSteelGame-Win64-Shipping.exe",
       "install_folder": "ofAshAndSteel",
       "dlss_dll_path": "ofAshAndSteelGame/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "Outward2": {
+      "game_name": "Outward2",
+      "full_name": "Outward 2 Playtest",
+      "ue_game_path": "otw2_ue",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/outward2",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "otw2_ue/Binaries/Win64/otw2_ue.exe",
+      "install_folder": "Outward 2 Playtest",
+      "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "Palworld": {
+      "game_name": "Palworld",
+      "full_name": "Palworld",
+      "ue_game_path": "Pal",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/palworld",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": {
+        "dx11": true,
+        "dx12": true
+      },
+      "launch_script": "",
+      "exe_path": "Pal/Binaries/Win64/Palworld-Win64-Shipping.exe",
+      "install_folder": "Palworld",
+      "dlss_dll_path": "Pal/Binaries/Win64/nvngx_dlss.dll"
     },
     "Persona3Reload": {
       "game_name": "Persona3Reload",
       "full_name": "Persona3Reload",
       "ue_game_path": "P3R",
+      "nexus_url": "https://www.nexusmods.com/persona3reload/mods/71",
+      "wiki_url": "https://theultraplace.com/games/persona3reload",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [
+        {
+          "Name": "EnableRT",
+          "FileName": "EnableRT",
+          "Description": ""
+        },
+        {
+          "Name": "TAASamples",
+          "FileName": "TAASamples",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "P3R/Binaries/Win64/P3R.exe",
+      "install_folder": "P3R"
+    },
+    "PhantomBladeZero": {
+      "game_name": "PhantomBladeZero",
+      "full_name": "Phantom Blade Zero",
+      "ue_game_path": "ProjectPBZ",
       "nexus_url": "",
       "wiki_url": "",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
-      "exe_path": "P3R/Binaries/Win64/P3R.exe",
-      "install_folder": "P3R"
+      "launch_options": "",
+      "launch_script": "",
+      "executable_directory": "platform/steam",
+      "exe_path": "platform/steam/PBZ.exe",
+      "install_folder": "PBZ"
     },
     "ProjectSilverfish": {
       "game_name": "ProjectSilverfish",
       "full_name": "Project Silverfish",
       "ue_game_path": "Silverfish",
       "nexus_url": "",
-      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Project-Silverfish",
+      "wiki_url": "https://theultraplace.com/games/projectsilverfish",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Silverfish/Binaries/Win64/Silverfish-Win64-Shipping.exe",
       "install_folder": "Project Silverfish"
+    },
+    "QuarantineZone": {
+      "game_name": "QuarantineZone",
+      "full_name": "Quarantine Zone The Last Check",
+      "ue_game_path": "QZSim",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/quarantinezone",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "QZSim/Binaries/Win64/QZSim-Win64-Shipping.exe",
+      "install_folder": "Quarantine Zone The Last Check",
+      "dlss_dll_path": "Engine/Plugins/Marketplace/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "Remnant2": {
       "game_name": "Remnant2",
       "full_name": "Remnant 2",
       "ue_game_path": "Remnant2",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/remnant2",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Remnant2/Binaries/Win64/Remnant2-Win64-Shipping.exe",
       "install_folder": "Remnant2",
       "dlss_dll_path": "Remnant2/Plugins/Shared/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -570,14 +1393,17 @@
       "full_name": "Returnal",
       "ue_game_path": "Returnal",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/returnal",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Returnal/Binaries/Win64/Returnal-Win64-Shipping.exe",
       "install_folder": "Returnal",
       "dlss_dll_path": "Engine/Binaries/ThirdParty/NVIDIA/NGX/Win64/nvngx_dlss.dll"
@@ -587,14 +1413,17 @@
       "full_name": "RoboCop: Rogue City",
       "ue_game_path": "Game",
       "nexus_url": "https://www.nexusmods.com/robocoproguecity/mods/2",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/robocop",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Game/Binaries/Win64/RoboCop-Win64-Shipping.exe",
       "install_folder": "RoboCop Rogue City",
       "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -604,48 +1433,125 @@
       "full_name": "RoboCop: Rogue City - Unfinished Business",
       "ue_game_path": "Game",
       "nexus_url": "https://www.nexusmods.com/robocoproguecity/mods/2",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/robocopunfinishedbusiness",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Game/Binaries/Win64/RoboCopUnfinishedBusiness-Win64-Shipping.exe",
       "install_folder": "RoboCop Rogue City - Unfinished Business",
       "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "RomeoIsADeadMan": {
+      "game_name": "RomeoIsADeadMan",
+      "full_name": "ROMEO IS A DEAD MAN",
+      "ue_game_path": "SevGame",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/romeoisadeadman",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [
+        {
+          "Name": "NoLetterBox",
+          "FileName": "NoLetterBox",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "SevGame/Binaries/Win64/SevGame-Win64-Shipping.exe",
+      "install_folder": "ROMEO IS A DEAD MAN",
+      "dlss_dll_path": "SevGame/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "Runescape": {
       "game_name": "Runescape",
       "full_name": "RuneScape",
       "ue_game_path": "RSDragonwilds",
       "nexus_url": "https://www.nexusmods.com/runescapedragonwilds/mods/3",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/runescape",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "RSDragonwilds/Binaries/Win64/RSDragonwilds-Win64-Shipping.exe",
       "install_folder": "RSDragonwilds",
       "dlss_dll_path": "RSDragonwilds/Plugins/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "Samson": {
+      "game_name": "Samson",
+      "full_name": "Samson",
+      "ue_game_path": "CJ",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/samson",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [
+        {
+          "Name": "FewerPuddles",
+          "FileName": "FewerPuddles",
+          "Description": ""
+        },
+        {
+          "Name": "InteriorBloom",
+          "FileName": "InteriorBloom",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "CJ/Binaries/Win64/CJSteam-Win64-Shipping.exe",
+      "install_folder": "Samson",
+      "dlss_dll_path": "CJ/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "SilentHill2": {
       "game_name": "SilentHill2",
       "full_name": "Silent Hill 2",
       "ue_game_path": "SHProto",
       "nexus_url": "https://www.nexusmods.com/silenthill2/mods/24",
-      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Silent-Hill-2",
+      "wiki_url": "https://theultraplace.com/games/silenthill2",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
-      "addons": [],
+      "addons": [
+        {
+          "Name": "NoCharacterLight",
+          "FileName": "NoCharacterLight",
+          "Description": ""
+        },
+        {
+          "Name": "RTShadows",
+          "FileName": "RTShadows",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "SHProto/Binaries/Win64/SHProto-Win64-Shipping.exe",
       "install_folder": "SILENT HILL 2",
       "dlss_dll_path": "SHProto/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -655,31 +1561,74 @@
       "full_name": "Silent Hill f",
       "ue_game_path": "SHf",
       "nexus_url": "",
-      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Silent-Hill-f",
+      "wiki_url": "https://theultraplace.com/games/silenthillf",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
-      "addons": [],
+      "addons": [
+        {
+          "Name": "MoreShadows",
+          "FileName": "MoreShadows",
+          "Description": ""
+        },
+        {
+          "Name": "NoFakeLights",
+          "FileName": "NoFakeLights",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "SHf/Binaries/Win64/SHf-Win64-Shipping.exe",
       "install_folder": "SILENT HILL f",
       "dlss_dll_path": "Engine/Plugins/Marketplace/NVIDIA/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
-    "SpeciesUnknown": {
-      "game_name": "SpeciesUnknown",
-      "full_name": "Species Unknown",
-      "ue_game_path": "SpeciesUnknown",
+    "SilentHillTownfall": {
+      "game_name": "SilentHillTownfall",
+      "full_name": "Silent Hill Townfall",
+      "ue_game_path": "Townfall",
       "nexus_url": "",
       "wiki_url": "",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [
+        {
+          "Name": "NaniteRayTracingBufferFix",
+          "FileName": "NaniteRayTracingBufferFix",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "Townfall/Binaries/Win64/Townfall-Win64-Shipping.exe",
+      "install_folder": "Townfall",
+      "dlss_dll_path": "Engine/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "SpeciesUnknown": {
+      "game_name": "SpeciesUnknown",
+      "full_name": "Species Unknown",
+      "ue_game_path": "SpeciesUnknown",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/speciesunknown",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "SpeciesUnknown/Binaries/Win64/SpeciesUnknown-Win64-Shipping.exe",
       "install_folder": "Species Unknown"
     },
@@ -688,14 +1637,17 @@
       "full_name": "SquirrelWithAGun",
       "ue_game_path": "SquirrelGun",
       "nexus_url": "",
-      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Squirrel-with-a-Gun",
+      "wiki_url": "https://theultraplace.com/games/squirrelwithagun",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "SquirrelGun/Binaries/Win64/SquirrelGun-Win64-Shipping.exe",
       "install_folder": "SquirrelWithAGun"
     },
@@ -704,37 +1656,109 @@
       "full_name": "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
       "ue_game_path": "Stalker2",
       "nexus_url": "https://www.nexusmods.com/stalker2heartofchornobyl/mods/484",
-      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Stalker-2",
+      "wiki_url": "https://theultraplace.com/games/stalker2",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
-      "note": "",
-      "addons": [
-        {
-          "Name": "FSR3-FG",
-          "FileName": "FSR3-FG",
-          "Description": ""
-        }
-      ],
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "For easy configuration - set Upscaler according to what you are using and then select uplus_recommended preset. Strongly recommend applying lighting_overhaul_v2 preset for best possible visuals.",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Stalker2/Binaries/Win64/Stalker2-Win64-Shipping.exe",
       "install_folder": "S.T.A.L.K.E.R. 2 Heart of Chornobyl",
-      "dlss_dll_path": "Engine/Plugins/Marketplace/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+      "dlss_dll_path": "Stalker2/Plugins/Rendering/NVIDIA/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
-    "StellarBlade": {
-      "game_name": "StellarBlade",
-      "full_name": "",
-      "ue_game_path": "SB",
+    "StarRupture": {
+      "game_name": "StarRupture",
+      "full_name": "StarRupture",
+      "ue_game_path": "StarRupture",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/starrupture",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "StarRupture/Binaries/Win64/StarRuptureGameSteam-Win64-Shipping.exe",
+      "install_folder": "StarRupture",
+      "dlss_dll_path": "StarRupture/Plugins/NVidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "StarWarsGalacticRacer": {
+      "game_name": "StarWarsGalacticRacer",
+      "full_name": "STAR WARS Galactic Racer",
+      "ue_game_path": "Griffin",
       "nexus_url": "",
       "wiki_url": "",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [
+        {
+          "Name": "NaniteRayTracingBufferFix",
+          "FileName": "NaniteRayTracingBufferFix",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "Griffin/Binaries/Win64/SWGR-Win64-Shipping.exe",
+      "install_folder": "STAR WARS Galactic Racer",
+      "dlss_dll_path": "Engine/Plugins/Marketplace/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "StarWarsZeroCompany": {
+      "game_name": "StarWarsZeroCompany",
+      "full_name": "Star Wars Zero Company",
+      "ue_game_path": "SWZeroCompany",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/starwarszerocompany",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "SWZeroCompany/Binaries/Win64/SWZeroCompany.exe",
+      "install_folder": "Star Wars Zero Company",
+      "dlss_dll_path": "SWZeroCompany/Plugins/External/DLSS/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "StellarBlade": {
+      "game_name": "StellarBlade",
+      "full_name": "Stellar Blade",
+      "ue_game_path": "SB",
+      "nexus_url": "https://www.nexusmods.com/stellarblade/mods/660",
+      "wiki_url": "https://theultraplace.com/games/stellarblade",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [
+        {
+          "Name": "ReduceFog",
+          "FileName": "ReduceFog",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "SB/Binaries/Win64/SB-Win64-Shipping.exe",
       "install_folder": "StellarBlade",
       "dlss_dll_path": "SB/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -744,31 +1768,57 @@
       "full_name": "Still Wakes The Deep",
       "ue_game_path": "Habitat",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/stillwakesthedeep",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Habitat/Binaries/Win64/StillWakesTheDeep.exe",
       "install_folder": "Still Wakes the Deep",
       "dlss_dll_path": "Habitat/Plugins/NVidia/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "Subnautica2": {
+      "game_name": "Subnautica2",
+      "full_name": "Subnautica 2",
+      "ue_game_path": "Subnautica2",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/subnautica2",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "Subnautica2/Binaries/Win64/Subnautica2-Win64-Shipping.exe",
+      "install_folder": "Subnautica2",
+      "dlss_dll_path": "Subnautica2/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "Survivor": {
       "game_name": "Survivor",
       "full_name": "Star Wars Jedi: Survivor",
       "ue_game_path": "SwGame",
       "nexus_url": "https://www.nexusmods.com/starwarsjedisurvivor/mods/236",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/survivor",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "SwGame/Binaries/Win64/JediSurvivor.exe",
       "install_folder": "Jedi Survivor",
       "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -778,14 +1828,17 @@
       "full_name": "Sword of the Sea",
       "ue_game_path": "Surfer",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/swordofthesea",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Surfer/Binaries/Win64/SwordOfTheSea-Win64-Shipping.exe",
       "install_folder": "Sword of the Sea"
     },
@@ -794,31 +1847,99 @@
       "full_name": "The Alters",
       "ue_game_path": "TheAlters",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/thealters",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "TheAlters/Binaries/Win64/TheAlters-Win64-Shipping.exe",
       "install_folder": "The Alters",
       "dlss_dll_path": "Engine/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "TheAscent": {
+      "game_name": "TheAscent",
+      "full_name": "The Ascent",
+      "ue_game_path": "TheAscent",
+      "nexus_url": "https://www.nexusmods.com/theascent/mods/37",
+      "wiki_url": "https://theultraplace.com/games/theascent",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [
+        {
+          "Name": "NoBlackBars",
+          "FileName": "NoBlackBars",
+          "Description": ""
+        },
+        {
+          "Name": "NoCharacterLight",
+          "FileName": "NoCharacterLight",
+          "Description": ""
+        },
+        {
+          "Name": "NoLensDirt",
+          "FileName": "NoLensDirt",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "TheAscent/Binaries/Win64/TheAscent-Win64-Shipping.exe",
+      "install_folder": "The Ascent",
+      "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "TheBloodOfDawnwalker": {
+      "game_name": "TheBloodOfDawnwalker",
+      "full_name": "The Blood of Dawnwalker",
+      "ue_game_path": "Dawnwalker",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/thebloodofdawnwalker",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [
+        {
+          "Name": "ShadowStepFix",
+          "FileName": "ShadowStepFix",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "Dawnwalker/Binaries/Win64/Dawnwalker.exe",
+      "install_folder": "The Blood of Dawnwalker",
+      "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "TheForeverWinter": {
       "game_name": "TheForeverWinter",
       "full_name": "The Forever Winter",
       "ue_game_path": "ForeverWinter",
       "nexus_url": "",
-      "wiki_url": "https://github.com/The-Ultra-Place-Collaboration/UltraPlus-wiki/wiki/The-Forever-Winter",
+      "wiki_url": "https://theultraplace.com/games/theforeverwinter",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Windows/ForeverWinter/Binaries/Win64/ForeverWinter-Win64-Shipping.exe",
       "install_folder": "The Forever Winter",
       "dlss_dll_path": "Windows/ForeverWinter/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -828,14 +1949,17 @@
       "full_name": "The Last Caretaker",
       "ue_game_path": "Voyage",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/thelastcaretaker",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
-      "note": "Not currently working due to UE 5.7 engine upgrade",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Voyage/Binaries/Win64/VoyageSteam-Win64-Shipping.exe",
       "install_folder": "Voyage",
       "dlss_dll_path": "Voyage/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -845,12 +1969,13 @@
       "full_name": "TheOuterWorlds2",
       "ue_game_path": "Arkansas",
       "nexus_url": "https://www.nexusmods.com/theouterworlds2/mods/21",
-      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Outer-Worlds-2",
+      "wiki_url": "https://theultraplace.com/games/theouterworlds2",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [
         {
@@ -859,23 +1984,96 @@
           "Description": ""
         }
       ],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Arkansas/Binaries/Win64/TheOuterWorlds2-Win64-Shipping.exe",
       "install_folder": "TheOuterWorlds2",
       "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "TheSinkingCity": {
+      "game_name": "TheSinkingCity",
+      "full_name": "The Sinking City",
+      "ue_game_path": "The Sinking City Remastered\\TSCGame",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/thesinkingcity",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "The Sinking City Remastered/TSCGame/Binaries/Win64/TheSinkingCityRemastered-Win64-Shipping.exe",
+      "install_folder": "The Sinking City",
+      "dlss_dll_path": "Engine/Plugins/Marketplace/DLSS/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "TheSinkingCity2": {
+      "game_name": "TheSinkingCity2",
+      "full_name": "The Sinking City 2",
+      "ue_game_path": "PlayGround",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/thesinkingcity2",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "PlayGround/Binaries/Win64/TheSinkingCity2.exe",
+      "install_folder": "The Sinking City 2",
+      "dlss_dll_path": "Engine/Plugins/FrogwaresPlugins/ThirdPartyPlugins/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "TheWitcher3": {
+      "game_name": "TheWitcher3",
+      "full_name": "The Witcher 3",
+      "ue_game_path": "TheWitcher3",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/thewitcher3",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": true,
+      "mod_filename_prefixes": [
+        "TheWitcher3 Ultra Plus",
+        "TheWitcher3 UltraPlus"
+      ],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [
+        {
+          "Name": "Unlocked",
+          "FileName": "Unlocked",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "bin/x64_dx12/witcher3.exe",
+      "install_folder": "The Witcher 3"
     },
     "TitanQuest2": {
       "game_name": "TitanQuest2",
       "full_name": "Titan Quest II",
       "ue_game_path": "TQ2",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/titanquest2",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "TQ2/Binaries/Win64/TQ2-Win64-Shipping.exe",
       "install_folder": "Titan Quest II",
       "dlss_dll_path": "Engine/Plugins/GrimThirdParty/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -885,65 +2083,190 @@
       "full_name": "Tormented Souls 2",
       "ue_game_path": "TormentedSouls2",
       "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/tormentedsouls2",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "TormentedSouls2/Binaries/Win64/TormentedSouls2-Win64-Shipping.exe",
+      "install_folder": "Tormented Souls 2",
+      "dlss_dll_path": "TormentedSouls2/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "ValorMortis": {
+      "game_name": "ValorMortis",
+      "full_name": "Valor Mortis",
+      "ue_game_path": "ValorMortis",
+      "nexus_url": "",
       "wiki_url": "",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
-      "addons": [],
-      "exe_path": "TormentedSouls2/Binaries/Win64/TormentedSouls2-Win64-Shipping.exe",
-      "install_folder": "Tormented Souls 2",
-      "dlss_dll_path": "TormentedSouls2/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+      "addons": [
+        {
+          "Name": "NaniteRayTracingBufferFix",
+          "FileName": "NaniteRayTracingBufferFix",
+          "Description": ""
+        },
+        {
+          "Name": "NoSparkle",
+          "FileName": "NoSparkle",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "ValorMortis/Binaries/Win64/ValorMortis-Win64-Shipping.exe",
+      "install_folder": "Valor Mortis",
+      "dlss_dll_path": "ValorMortis/Plugins/Marketplace/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "Voidbreaker": {
       "game_name": "Voidbreaker",
       "full_name": "VOIDBREAKER",
       "ue_game_path": "VOIDBREAKER",
       "nexus_url": "",
-      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/VOIDBREAKER",
+      "wiki_url": "https://theultraplace.com/games/voidbreaker",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "VOIDBREAKER/Binaries/Win64/VOIDBREAKER-Win64-Shipping.exe",
       "install_folder": "VOIDBREAKER",
       "dlss_dll_path": "VOIDBREAKER/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "VoidlingBound": {
+      "game_name": "VoidlingBound",
+      "full_name": "Voidling Bound",
+      "ue_game_path": "VoidlingWrangler",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/voidlingbound",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "VoidlingWrangler/Binaries/Win64/VoidlingWrangler-Win64-Shipping.exe",
+      "install_folder": "Voidling Bound"
     },
     "Voidtrain": {
       "game_name": "Voidtrain",
       "full_name": "Voidtrain",
       "ue_game_path": "Voidtrain",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/voidtrain",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Voidtrain/Binaries/Win64/Voidtrain-Win64-Shipping.exe",
       "install_folder": "Voidtrain",
       "dlss_dll_path": "VoidTrain/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "VOIN": {
+      "game_name": "VOIN",
+      "full_name": "VOIN",
+      "ue_game_path": "VOIN",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/voin",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "Must launch with dx12 to use Lumen",
+      "addons": [],
+      "launch_options": {
+        "dx11": true,
+        "dx12": true
+      },
+      "launch_script": "",
+      "exe_path": "VOIN/Binaries/Win64/VOIN-Win64-Shipping.exe",
+      "install_folder": "VOIN",
+      "dlss_dll_path": "VOIN/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "Wayfinder": {
+      "game_name": "Wayfinder",
+      "full_name": "Wayfinder",
+      "ue_game_path": "Atlas",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/wayfinder",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "Atlas/Binaries/Win64/Wayfinder.exe",
+      "install_folder": "Wayfinder",
+      "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
+    "Windrose": {
+      "game_name": "Windrose",
+      "full_name": "Windrose",
+      "ue_game_path": "R5",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/windrose",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "R5/Binaries/Win64/Windrose-Win64-Shipping.exe",
+      "install_folder": "Windrose",
+      "dlss_dll_path": "R5/Builds/WindowsServer/R5/Plugins/3rdParty/DLSS/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "Witchfire": {
       "game_name": "Witchfire",
       "full_name": "Witchfire",
       "ue_game_path": "Witchfire",
       "nexus_url": "",
-      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Witchfire",
+      "wiki_url": "https://theultraplace.com/games/witchfire",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
       "note": "",
       "addons": [],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Witchfire/Binaries/Win64/Witchfire-Win64-Shipping.exe",
       "install_folder": "Witchfire",
       "dlss_dll_path": "Witchfire/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -953,13 +2276,14 @@
       "full_name": "Wuchang: Fallen Feathers",
       "ue_game_path": "Project_Plague",
       "nexus_url": "",
-      "wiki_url": "https://gitlab.com/ultra-plus/ultraplus-wiki/-/wikis/Wuchang",
+      "wiki_url": "https://theultraplace.com/games/wuchang",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
-      "note": "",
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "Hardware Lumen requires manual edits to config in appdata, see Wiki",
       "addons": [
         {
           "Name": "FG_Fix",
@@ -977,6 +2301,8 @@
           "Description": ""
         }
       ],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "Project_Plague/Binaries/Win64/Project_Plague-Win64-Shipping.exe",
       "gamepass_exe_path": "Content/Project_Plague/Binaries/WinGDK/Project_Plague-WinGDK-Shipping.exe",
       "install_folder": "Wuchang Fallen Feathers",
@@ -988,22 +2314,42 @@
       "full_name": "Black Myth: Wukong",
       "ue_game_path": "b1",
       "nexus_url": "",
-      "wiki_url": "",
+      "wiki_url": "https://theultraplace.com/games/wukong",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
-      "mod_filename_prefix": "",
-      "note": "Requires mod enabler: [Download from Nexus](https://www.nexusmods.com/blackmythwukong/mods/133)",
-      "addons": [],
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "Requires mod enabler: [Download from Nexus](https://www.nexusmods.com/blackmythwukong/mods/133) - majority of lighting settings are for non RT - reflection quality, RayReconstruction, RayTracingCullingRadius and RTGI_Bounces are for RT",
+      "addons": [
+        {
+          "Name": "NoCharacterLight",
+          "FileName": "NoCharacterLight",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
       "exe_path": "b1/Binaries/Win64/b1-Win64-Shipping.exe",
       "install_folder": "BlackMythWukong",
       "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     }
   },
   "GameSearchTerms": {
+    "1348ExVoto": [
+      "1348 Ex Voto",
+      "1348ExVoto"
+    ],
     "Avowed": [
       "Avowed"
+    ],
+    "BeastOfReincarnation": [
+      "Beast of Reincarnation",
+      "BeastOfReincarnation"
+    ],
+    "Bellwright": [
+      "Bellwright"
     ],
     "Bloodlines2": [
       "Bloodlines 2",
@@ -1015,17 +2361,57 @@
     ],
     "CallistoProtocol": [
       "CallistoProtocol",
-      "TheCallistoProtocol",
-      "The Callisto Protocol"
+      "The Callisto Protocol",
+      "TheCallistoProtocol"
+    ],
+    "CodeVein": [
+      "CODE VEIN",
+      "CODEVEIN"
+    ],
+    "CodeVein2": [
+      "CODE VEIN 2",
+      "CODEVEIN2"
+    ],
+    "ConanExiles": [
+      "Conan Exiles",
+      "ConanExiles"
+    ],
+    "CrisolTheaterOfIdols": [
+      "Crisol Theater of Idols",
+      "CrisolTheaterOfIdols"
     ],
     "CronosTheNewDawn": [
-      "Cronos.TheNewDawn",
       "Cronos. The New Dawn",
+      "Cronos.TheNewDawn",
       "CronosTheNewDawn"
+    ],
+    "CthulhuTCA": [
+      "Cthulhu- The Cosmic Abyss",
+      "Cthulhu: The Cosmic Abyss",
+      "Cthulhu:TheCosmicAbyss",
+      "CthulhuTCA"
     ],
     "Cyberpunk2077": [
       "Cyberpunk 2077",
       "Cyberpunk2077"
+    ],
+    "DeadAsDisco": [
+      "Dead as Disco",
+      "DeadAsDisco"
+    ],
+    "DeepRockRogueCore": [
+      "Deep Rock Galactic RogueCore",
+      "DeepRockGalacticRogueCore",
+      "DeepRockRogueCore"
+    ],
+    "DragonSwordAwakening": [
+      "DragonSword  Awakening",
+      "DragonSword Awakening",
+      "DragonSwordAwakening"
+    ],
+    "DuneAwakening": [
+      "Dune Awakening",
+      "DuneAwakening"
     ],
     "EchoesOfTheEnd": [
       "Echoes of the End",
@@ -1033,13 +2419,12 @@
       "Echoes_of_the_End"
     ],
     "EternalStrands": [
-      "EternalStrands",
-      "Eternal Strands"
+      "Eternal Strands",
+      "EternalStrands"
     ],
     "Everspace2": [
-      "Everspace 2",
-      "Everspace2",
-      "EVERSPACE\u2122 2"
+      "EVERSPACE 2",
+      "Everspace2"
     ],
     "Expedition33": [
       "Clair Obscur- Expedition 33",
@@ -1049,118 +2434,209 @@
       "Expedition33"
     ],
     "FallenOrder": [
-      "Star Wars Jedi: Fallen Order",
       "FallenOrder",
       "Jedi Fallen Order",
-      "StarWarsJedi:FallenOrder",
       "JediFallenOrder",
-      "Star Wars Jedi- Fallen Order"
+      "Star Wars Jedi- Fallen Order",
+      "Star Wars Jedi: Fallen Order",
+      "StarWarsJedi:FallenOrder"
+    ],
+    "Fatekeeper": [
+      "Fatekeeper"
     ],
     "ForeverSkies": [
-      "ForeverSkies",
-      "Forever Skies"
+      "Forever Skies",
+      "ForeverSkies"
+    ],
+    "GearsOfWarEDay": [
+      "Gears of War E-Day",
+      "GearsOfWarEDay",
+      "GearsofWarE-Day",
+      "GoWEDay"
     ],
     "Ghostrunner2": [
       "Ghostrunner 2",
       "Ghostrunner2"
     ],
+    "GhostwireTokyo": [
+      "Ghostwire Tokyo",
+      "Ghostwire- Tokyo",
+      "Ghostwire: Tokyo",
+      "Ghostwire:Tokyo",
+      "GhostwireTokyo"
+    ],
+    "Gothic1Remake": [
+      "Gothic 1 Remake",
+      "Gothic1Remake"
+    ],
     "Grounded2": [
-      "Grounded2",
-      "Grounded 2"
+      "Grounded 2",
+      "Grounded2"
+    ],
+    "HaloCampaignEvolved": [
+      "Halo Campaign Evolved",
+      "HaloCampaignEvolved"
     ],
     "HellIsUs": [
-      "HellIsUs",
-      "Hell Is Us"
+      "Hell Is Us",
+      "HellIsUs"
+    ],
+    "Hellraiser": [
+      "Clive Barker's Hellraiser Revival",
+      "CliveBarker'sHellraiserRevival",
+      "Clive Barkers Hellraiser Revival",
+      "CliveBarkersHellraiserRevival",
+      "Hellraiser"
+    ],
+    "HighOnLife2": [
+      "High On Life 2",
+      "HighOnLife2"
     ],
     "Hogwarts": [
+      "Hogwarts",
       "Hogwarts Legacy",
-      "HogwartsLegacy",
-      "Hogwarts"
+      "HogwartsLegacy"
     ],
     "ImmortalsOfAveum": [
-      "ImmortalsofAveum",
-      "Immortals of Aveum"
+      "Immortals of Aveum",
+      "ImmortalsOfAveum"
+    ],
+    "IncursionRedRiver": [
+      "IncursionRedRiver",
+      "PROJECT QUARANTINE",
+      "PROJECTQUARANTINE"
+    ],
+    "INDUSTRIA2": [
+      "INDUSTRIA 2",
+      "INDUSTRIA2"
+    ],
+    "LegoBatmanLegacy": [
+      "LEGO Batman - Legacy of the Dark Knight",
+      "LEGOBatman-LegacyoftheDarkKnight",
+      "LegoBatmanLegacy"
     ],
     "LiesOfP": [
-      "LiesOfP",
-      "Lies of P"
+      "Lies of P",
+      "LiesOfP"
     ],
     "LordsOfTheFallen": [
       "Lords of the Fallen",
-      "LordsoftheFallen"
+      "LordsOfTheFallen"
     ],
     "LostSoulAside": [
       "Lost Soul Aside",
       "LostSoulAside"
     ],
+    "LunaAbyss": [
+      "Luna Abyss",
+      "LunaAbyss"
+    ],
     "MafiaTheOldCountry": [
-      "Mafia: The Old Country",
-      "MafiaTheOldCountry",
+      "Mafia The Old Country",
       "Mafia- The Old Country",
+      "Mafia: The Old Country",
       "Mafia:TheOldCountry",
-      "Mafia The Old Country"
+      "MafiaTheOldCountry"
+    ],
+    "MechWarrior5Clans": [
+      "MechWarrior 5 Clans",
+      "MechWarrior5Clans"
     ],
     "MetalEden": [
       "Metal Eden",
       "MetalEden"
     ],
     "MetalGearSolidDelta": [
-      "MetalGearSolidDelta",
-      "MetalGearSolidDelta:SnakeEater",
       "MGSDelta",
       "Metal Gear Solid Delta- Snake Eater",
-      "Metal Gear Solid Delta: Snake Eater"
+      "Metal Gear Solid Delta: Snake Eater",
+      "MetalGearSolidDelta",
+      "MetalGearSolidDelta:SnakeEater"
+    ],
+    "MortalShell2": [
+      "Mortal Shell II",
+      "MortalShell2",
+      "MortalShellII",
+      "Sparta"
     ],
     "NinjaGaiden2": [
-      "NinjaGaiden2",
-      "NinjaGaiden2Black",
-      "Ninja Gaiden 2 Black"
+      "NINJAGAIDEN2BLACK",
+      "Ninja Gaiden 2 Black",
+      "NinjaGaiden2"
+    ],
+    "NobodyWantsToDie": [
+      "Nobody Wants To Die",
+      "NobodyWantsToDie"
     ],
     "Oblivion": [
       "Oblivion",
       "Oblivion Remastered",
-      "TheElderScrollsIV:OblivionRemastered",
+      "The Elder Scrolls IV- Oblivion Remastered",
       "The Elder Scrolls IV: Oblivion Remastered",
-      "The Elder Scrolls IV- Oblivion Remastered"
+      "TheElderScrollsIV:OblivionRemastered"
     ],
     "OfAshAndSteel": [
-      "OfAshAndSteel",
-      "Of Ash and Steel"
+      "Of Ash and Steel",
+      "OfAshAndSteel"
+    ],
+    "Outward2": [
+      "Outward 2 Playtest",
+      "Outward2",
+      "Outward2Playtest"
+    ],
+    "Palworld": [
+      "Palworld"
     ],
     "Persona3Reload": [
       "Persona3Reload"
     ],
+    "PhantomBladeZero": [
+      "Phantom Blade Zero",
+      "PhantomBladeZero"
+    ],
     "ProjectSilverfish": [
-      "ProjectSilverfish",
-      "Project Silverfish"
+      "Project Silverfish",
+      "ProjectSilverfish"
+    ],
+    "QuarantineZone": [
+      "Quarantine Zone The Last Check",
+      "QuarantineZone",
+      "QuarantineZoneTheLastCheck"
     ],
     "Remnant2": [
-      "Remnant2",
-      "Remnant 2"
+      "Remnant 2",
+      "Remnant2"
     ],
     "Returnal": [
       "Returnal"
     ],
     "Robocop": [
-      "RoboCop:RogueCity",
       "RoboCop Rogue City",
+      "RoboCop- Rogue City",
       "RoboCop: Rogue City",
-      "RoboCop- Rogue City"
+      "RoboCop:RogueCity"
     ],
     "RobocopUnfinishedBusiness": [
-      "RobocopUnfinishedBusiness",
       "RoboCop Rogue City - Unfinished Business",
-      "RoboCop:RogueCity-UnfinishedBusiness",
+      "RoboCop- Rogue City - Unfinished Business",
       "RoboCop: Rogue City - Unfinished Business",
-      "RoboCop- Rogue City - Unfinished Business"
+      "RoboCop:RogueCity-UnfinishedBusiness",
+      "RobocopUnfinishedBusiness"
+    ],
+    "RomeoIsADeadMan": [
+      "ROMEO IS A DEAD MAN",
+      "ROMEOISADEADMAN"
     ],
     "Runescape": [
-      "RuneScape",
-      "RSDragonwilds"
+      "RSDragonwilds",
+      "RuneScape"
+    ],
+    "Samson": [
+      "Samson"
     ],
     "SilentHill2": [
-      "SILENT HILL 2",
       "SHProto",
+      "SILENT HILL 2",
       "SilentHill",
       "SilentHill2"
     ],
@@ -1168,26 +2644,47 @@
       "SILENT HILL f",
       "SilentHillF"
     ],
+    "SilentHillTownfall": [
+      "Silent Hill Townfall",
+      "SilentHillTownfall",
+      "Townfall"
+    ],
     "SpeciesUnknown": [
-      "SpeciesUnknown",
-      "Species Unknown"
+      "Species Unknown",
+      "SpeciesUnknown"
     ],
     "SquirrelWithAGun": [
       "SquirrelWithAGun"
     ],
     "Stalker2": [
-      "Stalker2",
+      "S.T.A.L.K.E.R. 2 Heart of Chornobyl",
       "S.T.A.L.K.E.R. 2- Heart of Chornobyl",
       "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
-      "S.T.A.L.K.E.R. 2 Heart of Chornobyl",
-      "S.T.A.L.K.E.R.2:HeartofChornobyl"
+      "S.T.A.L.K.E.R.2:HeartofChornobyl",
+      "Stalker2"
+    ],
+    "StarRupture": [
+      "StarRupture"
+    ],
+    "StarWarsGalacticRacer": [
+      "STAR WARS Galactic Racer",
+      "STARWARSGalacticRacer"
+    ],
+    "StarWarsZeroCompany": [
+      "Star Wars Zero Company",
+      "StarWarsZeroCompany"
     ],
     "StellarBlade": [
+      "Stellar Blade",
       "StellarBlade"
     ],
     "StillWakesTheDeep": [
-      "StillWakesTheDeep",
-      "Still Wakes The Deep"
+      "Still Wakes The Deep",
+      "StillWakesTheDeep"
+    ],
+    "Subnautica2": [
+      "Subnautica 2",
+      "Subnautica2"
     ],
     "Survivor": [
       "Jedi Survivor",
@@ -1197,12 +2694,20 @@
       "StarWarsJedi:Survivor"
     ],
     "SwordOfTheSea": [
-      "SwordOfTheSea",
-      "Sword of the Sea"
+      "Sword of the Sea",
+      "SwordOfTheSea"
     ],
     "TheAlters": [
-      "TheAlters",
-      "The Alters"
+      "The Alters",
+      "TheAlters"
+    ],
+    "TheAscent": [
+      "The Ascent",
+      "TheAscent"
+    ],
+    "TheBloodOfDawnwalker": [
+      "The Blood of Dawnwalker",
+      "TheBloodOfDawnwalker"
     ],
     "TheForeverWinter": [
       "The Forever Winter",
@@ -1214,42 +2719,69 @@
       "Voyage"
     ],
     "TheOuterWorlds2": [
-      "TheOuterWorlds2",
-      "The Outer Worlds 2"
+      "The Outer Worlds 2",
+      "TheOuterWorlds2"
+    ],
+    "TheSinkingCity": [
+      "The Sinking City",
+      "TheSinkingCity"
+    ],
+    "TheSinkingCity2": [
+      "The Sinking City 2",
+      "TheSinkingCity2"
+    ],
+    "TheWitcher3": [
+      "The Witcher 3",
+      "TheWitcher3"
     ],
     "TitanQuest2": [
-      "TitanQuest2",
       "Titan Quest II",
       "Titan Quest II: Revenge of the Titans",
+      "TitanQuest2",
       "TitanQuestII"
     ],
     "TormentedSouls2": [
-      "TormentedSouls2",
-      "Tormented Souls 2"
+      "Tormented Souls 2",
+      "TormentedSouls2"
+    ],
+    "ValorMortis": [
+      "Valor Mortis",
+      "ValorMortis"
     ],
     "Voidbreaker": [
       "VOIDBREAKER"
     ],
+    "VoidlingBound": [
+      "Voidling Bound",
+      "VoidlingBound"
+    ],
     "Voidtrain": [
       "Voidtrain"
+    ],
+    "VOIN": [],
+    "Wayfinder": [
+      "Wayfinder"
+    ],
+    "Windrose": [
+      "Windrose"
     ],
     "Witchfire": [
       "Witchfire"
     ],
     "Wuchang": [
-      "Wuchang- Fallen Feathers",
       "Wuchang",
-      "Wuchang:FallenFeathers",
+      "Wuchang Fallen Feathers",
+      "Wuchang- Fallen Feathers",
       "Wuchang: Fallen Feathers",
-      "Wuchang Fallen Feathers"
+      "Wuchang:FallenFeathers"
     ],
     "Wukong": [
-      "BlackMyth",
       "Black Myth- Wukong",
       "Black Myth: Wukong",
+      "BlackMyth",
+      "BlackMyth:Wukong",
       "BlackMythWukong",
-      "Wukong",
-      "BlackMyth:Wukong"
+      "Wukong"
     ]
   }
 }

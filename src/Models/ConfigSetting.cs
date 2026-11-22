@@ -16,6 +16,42 @@ namespace UltraPlusModManager.Models
         private string _performanceCost;
         private string _friendlyName;
         private bool _useFriendlyName = true;
+        private string _defaultValue;
+        private int _highlightDurationSeconds = 30;
+        private DispatcherTimer _highlightTimer;
+        private bool _highlightingEnabled;
+
+        public void ConfigureHighlighting(int seconds)
+        {
+            _highlightingEnabled = true;
+            _highlightDurationSeconds = Services.SettingHighlightPolicy.NormalizeDuration(seconds);
+            _highlightTimer?.Stop();
+            IsHighlighted = _highlightDurationSeconds == -1 &&
+                Services.SettingHighlightPolicy.DiffersFromDefault(Value, NormalizeNumericValue(DefaultValue));
+        }
+
+        public void HighlightChange()
+        {
+            if (!_highlightingEnabled) return;
+            _highlightTimer?.Stop();
+            if (_highlightDurationSeconds == -1)
+            {
+                IsHighlighted = Services.SettingHighlightPolicy.DiffersFromDefault(Value, NormalizeNumericValue(DefaultValue));
+                return;
+            }
+            IsHighlighted = true;
+            if (_highlightTimer == null)
+            {
+                _highlightTimer = new DispatcherTimer();
+                _highlightTimer.Tick += (_, _) =>
+                {
+                    _highlightTimer.Stop();
+                    IsHighlighted = false;
+                };
+            }
+            _highlightTimer.Interval = TimeSpan.FromSeconds(_highlightDurationSeconds);
+            _highlightTimer.Start();
+        }
         
         public string Key { get; set; }
         public string FriendlyName
@@ -48,7 +84,10 @@ namespace UltraPlusModManager.Models
             get => _value; 
             set 
             { 
-                _value = NormalizeNumericValue(value);
+                var normalizedValue = NormalizeNumericValue(value);
+                var changed = _value != normalizedValue;
+                _value = normalizedValue;
+                if (changed) HighlightChange();
                 OnPropertyChanged(); 
             } 
         }
@@ -98,7 +137,17 @@ namespace UltraPlusModManager.Models
                 OnPropertyChanged();
             }
         }
-        public string DefaultValue { get; set; }
+        public string DefaultValue
+        {
+            get => _defaultValue;
+            set
+            {
+                _defaultValue = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(DefaultValueVisibility));
+                if (_highlightingEnabled && _highlightDurationSeconds == -1) HighlightChange();
+            }
+        }
         public string PerformanceCost 
         { 
             get => _performanceCost; 

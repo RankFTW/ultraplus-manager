@@ -1,3 +1,33 @@
+## Version 2.0.8
+- Add a temporary new settings section upon installing a new mod version that has new settings
+- Add Game → More → Change Mod Source if you want to change to UE generic cause outdated mod or wrong detection etc
+
+## Version 2.0.7
+- Fix "I manage my own UE4SS" missing new U+ files
+- Add option in preferences for users that really like highlighted settings
+
+## Version 2.0.6
+- Improve epic game detection
+- List saved presets for a game in the dropdown
+- Add ability to assign a saved preset to a keybind
+
+## Version 2.0.5
+- Improve 7z extraction
+
+## Version 2.0.4
+- Add 7z support
+- Add progress bars for downloads and extraction
+
+## Version 2.0.3
+- Add support for games with unique paths (looking at you PBZ)
+- Increase setting highlight time to 30 seconds
+
+## Version 2.0.2
+- Add launch script support
+
+## Version 2.0.1
+- Add ability to enable/disable console and change keybind
+
 ## Version 2.0.0
 - New capability to add unsupported UE4/UE5 games and install generic U+
 

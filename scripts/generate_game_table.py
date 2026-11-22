@@ -3,7 +3,28 @@ import json
 import sys
 from game_whitelist import GAME_WHITELIST
 
-STATUS_MAP = {"green": "✅", "yellow": "⚠️", "red": "        "}
+STATUS_MAP = {"green": "✅", "yellow": "⚠️", "red": ""}
+
+MARKDOWN_HEADER = """---
+layout: default
+title: Game Status
+permalink: /game-status/
+---
+
+
+# Supported Games
+
+| Game | Status | Nexus | Wiki | Notes |
+|------|--------|-------|------|-------|
+"""
+
+
+def escape_markdown_table_cell(value):
+    return str(value).replace("\\", "\\\\").replace("|", "\\|").replace("\r\n", "<br>").replace("\n", "<br>")
+
+
+def format_markdown_link(icon, url):
+    return f"[{icon}]({url})" if icon and url else icon
 
 def generate_table():
     status_file = "scripts/game_status.json"
@@ -70,8 +91,28 @@ def generate_table():
     
     with open("GAMES_TABLE.html", 'w', encoding='utf-8') as f:
         f.write(html)
+
+    # Generate Markdown
+    markdown_rows = []
+    for game in games_data:
+        nexus_icon, nexus_url = game['nexus']
+        wiki_icon, wiki_url = game['wiki']
+        markdown_rows.append(
+            "| {name} | {status} | {nexus} | {wiki} | {notes} |".format(
+                name=escape_markdown_table_cell(game['name']),
+                status=game['status'],
+                nexus=format_markdown_link(nexus_icon, nexus_url),
+                wiki=format_markdown_link(wiki_icon, wiki_url),
+                notes=escape_markdown_table_cell(game['notes']),
+            )
+        )
+
+    markdown = MARKDOWN_HEADER + "\n".join(markdown_rows) + "\n"
+
+    with open("GAMES_TABLE.md", 'w', encoding='utf-8') as f:
+        f.write(markdown)
     
-    print(f"Generated table with {len(games_data)} games -> GAMES_TABLE.html")
+    print(f"Generated tables with {len(games_data)} games -> GAMES_TABLE.html, GAMES_TABLE.md")
 
 if __name__ == "__main__":
     generate_table()

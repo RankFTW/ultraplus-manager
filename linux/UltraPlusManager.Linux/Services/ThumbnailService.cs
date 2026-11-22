@@ -19,6 +19,7 @@ public class ThumbnailService : IThumbnailService, IDisposable
 {
     private readonly IPathService _pathService;
     private readonly HttpClient _httpClient;
+    private readonly UltraPlusModManager.Services.SteamArtworkService _steamArtwork;
     private readonly string _cloudFrontBaseUrl = "https://d25cpafae92g0h.cloudfront.net/thumbnails/";
     private readonly string _localThumbnailsPath;
     private readonly string _packagedThumbnailsPath;
@@ -31,6 +32,7 @@ public class ThumbnailService : IThumbnailService, IDisposable
         _pathService = pathService;
         _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         _httpClient.DefaultRequestHeaders.Add("User-Agent", "UltraPlusManager.Linux/1.0");
+        _steamArtwork = new UltraPlusModManager.Services.SteamArtworkService(_httpClient);
         
         // Local cache in Data folder
         _localThumbnailsPath = _pathService.CombinePath(_pathService.GetDataPath(), "Thumbnails");
@@ -73,18 +75,30 @@ public class ThumbnailService : IThumbnailService, IDisposable
         {
             cancellationToken.ThrowIfCancellationRequested();
             
-            Console.WriteLine($"Starting thumbnail sync for {games?.Count() ?? 0} games");
+            var snapshot = games?.ToList() ?? new List<Game>();
+            var syncedCount = 0;
+            foreach (var game in snapshot.Where(GenericGameService.IsGeneric))
+            {
+                if (await _steamArtwork.DownloadMissingAsync(game.SteamAppId ?? "",
+                    Path.Combine(_localThumbnailsPath, $"{game.Name}.jpg"), cancellationToken))
+                {
+                    syncedCount++;
+                    ThumbnailsUpdated?.Invoke();
+                }
+            }
+            var supported = snapshot.Where(game => !GenericGameService.IsGeneric(game)).ToList();
+            if (supported.Count == 0) return syncedCount > 0;
+            Console.WriteLine($"Starting thumbnail sync for {supported.Count} supported games");
             var manifest = await GetThumbnailManifestAsync(cancellationToken);
             if (manifest == null)
             {
                 Console.WriteLine("Failed to get thumbnail manifest");
-                return false;
+                return syncedCount > 0;
             }
 
             Console.WriteLine($"Got manifest with {manifest.Thumbnails?.Count ?? 0} thumbnails");
-            var syncedCount = 0;
             
-            foreach (var game in games ?? Enumerable.Empty<Game>())
+            foreach (var game in supported)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 

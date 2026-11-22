@@ -17,6 +17,24 @@ namespace UltraPlusModManager.ViewModels
         private double _fontSize;
         private bool _overlayHotkeyEnabled;
         private string _overlayHotkeyText;
+        private int _highlightDurationIndex;
+        private static readonly int[] HighlightDurations = { 5, 10, 30, 60, 120, -1 };
+        public string[] HighlightDurationOptions { get; } = new[] { "5 seconds", "10 seconds", "30 seconds", "1 minute", "2 minutes", "Always" };
+        public int HighlightDurationIndex
+        {
+            get => _highlightDurationIndex;
+            set
+            {
+                if (value < 0 || value >= HighlightDurations.Length || value == _highlightDurationIndex) return;
+                _highlightDurationIndex = value;
+                var preferences = _dataService.LoadData<Models.UserPreferences>("preferences.json");
+                preferences.SettingHighlightDurationSeconds = HighlightDurations[value];
+                _dataService.SaveData("preferences.json", preferences);
+                if (App.MainWindow.Content is Views.MainPage page)
+                    page.ViewModel.UpdateSettingHighlightDuration(HighlightDurations[value]);
+                OnPropertyChanged();
+            }
+        }
 
         public bool ShowCategories
         {
@@ -129,6 +147,8 @@ namespace UltraPlusModManager.ViewModels
             
             var preferences = _dataService.LoadData<Models.UserPreferences>("preferences.json");
             _showCategories = preferences.ShowCategories;
+            _highlightDurationIndex = Array.IndexOf(HighlightDurations,
+                SettingHighlightPolicy.NormalizeDuration(preferences.SettingHighlightDurationSeconds));
             _hideDescriptions = preferences.HideDescriptions;
             _fontSize = preferences.FontSize > 0 ? preferences.FontSize : 14;
             _overlayHotkeyEnabled = preferences.OverlayHotkeyEnabled;

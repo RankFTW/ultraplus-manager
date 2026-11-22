@@ -574,11 +574,11 @@ public class ConfigRefreshTests : IDisposable
 
         public string? GetInstalledVersion(Game game) => null;
         public Task<bool> InstallModAsync(Game game) => Task.FromResult(false);
-        public Task<bool> InstallFromS3Async(Game game) => Task.FromResult(false);
-        public Task<bool> InstallModVersionAsync(Game game, ModVersion modVersion) => Task.FromResult(false);
-        public Task<bool> InstallFromFileAsync(Game game, string zipFilePath) => Task.FromResult(false);
+        public Task<bool> InstallFromS3Async(Game game, IProgress<UltraPlusModManager.Services.ArchiveTransferProgress>? progress = null, System.Threading.CancellationToken cancellationToken = default) => Task.FromResult(false);
+        public Task<bool> InstallModVersionAsync(Game game, ModVersion modVersion, IProgress<UltraPlusModManager.Services.ArchiveTransferProgress>? progress = null, System.Threading.CancellationToken cancellationToken = default) => Task.FromResult(false);
+        public Task<bool> InstallFromFileAsync(Game game, string archiveFilePath, IProgress<UltraPlusModManager.Services.ArchiveTransferProgress>? progress = null, System.Threading.CancellationToken cancellationToken = default) => Task.FromResult(false);
         public Task<bool> UninstallModAsync(Game game) => Task.FromResult(false);
-        public Task<byte[]> DownloadModAsync(ModVersion modVersion) => Task.FromResult(Array.Empty<byte>());
+        public Task<byte[]> DownloadModAsync(ModVersion modVersion, IProgress<UltraPlusModManager.Services.ArchiveTransferProgress>? progress = null, System.Threading.CancellationToken cancellationToken = default) => Task.FromResult(Array.Empty<byte>());
     }
 
     /// <summary>

@@ -64,8 +64,9 @@ public class ModVersionService : IModVersionService, IDisposable
             // Filter files by game key and platform
             var gameVersions = manifest.files
                 .Where(f => MatchesGameKey(f.filename, searchPrefix, requiresUltra) &&
-                           f.filename.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
-                           MatchesPlatform(f.filename, platform))
+                           UltraPlusModManager.Services.ModArchive.HasSupportedExtension(f.filename) &&
+                           MatchesPlatform(f.filename,
+                               modFilenamePrefix is "UE4_Generic" or "UE5_Generic" ? null : platform))
                 .OrderByDescending(f => ParseDate(f.updated))
                 .Take(5)
                 .Select(f => new ModVersion

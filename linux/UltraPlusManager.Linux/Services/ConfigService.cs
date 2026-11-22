@@ -185,8 +185,11 @@ public class ConfigService : IConfigService
         var binariesPath = Path.Combine(contentPath, "Binaries");
         
         // Find Win folder (Win64, WinGDK, etc.)
-        string? winFolder = null;
-        if (Directory.Exists(binariesPath))
+        string? winFolder = UltraPlusModManager.Services.ExecutableDirectoryLayout.GetDirectory(
+                game.Path, game.Config?.executable_directory)
+            ?? (GenericGameService.IsGeneric(game)
+                ? Path.GetDirectoryName(Path.Combine(game.Path, game.Config?.exe_path ?? "")) : null);
+        if (winFolder == null && Directory.Exists(binariesPath))
         {
             try
             {

@@ -18,6 +18,10 @@ namespace UltraPlusModManager.Models
         public string Version { get; set; }
         public bool IsInstalled { get; set; }
         public string SteamAppId { get; set; }
+        public string ModSourceError { get; set; }
+        public string ModSourceDisplay => Config?.mod_filename_prefixes?.FirstOrDefault() is string prefix &&
+            (prefix == UnsupportedGameLayout.ModPrefix || prefix == UnsupportedGameLayout.UE4ModPrefix)
+                ? prefix : "Automatic (game-specific)";
         private bool _hasUltraPlus;
         private bool _hasUltraPlusPak;
         private bool _hasUltraPlusUE4SS;

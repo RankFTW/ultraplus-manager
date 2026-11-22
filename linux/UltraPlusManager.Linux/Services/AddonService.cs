@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
 using UltraPlusManager.Linux.Models;
+using UltraPlusModManager.Services;
 
 namespace UltraPlusManager.Linux.Services;
 
@@ -58,7 +58,11 @@ public class AddonService : IAddonService
         return result;
     }
 
-    public async Task<bool> InstallAddonAsync(Game game, GameAddon addon)
+    public async Task<bool> InstallAddonAsync(
+        Game game,
+        GameAddon addon,
+        IProgress<ArchiveTransferProgress>? progress = null,
+        System.Threading.CancellationToken cancellationToken = default)
     {
         if (game == null || string.IsNullOrEmpty(game.Path) || string.IsNullOrEmpty(addon?.Name))
             return false;
@@ -67,10 +71,11 @@ public class AddonService : IAddonService
         if (!available.TryGetValue(addon.Name, out var latest) || string.IsNullOrEmpty(latest.DownloadUrl))
             return false;
 
-        byte[] zipData;
+        byte[] archiveData;
         try
         {
-            zipData = await _httpClient.GetByteArrayAsync(latest.DownloadUrl);
+            archiveData = await ArchiveDownload.DownloadBytesAsync(
+                _httpClient, latest.DownloadUrl, latest.Size, progress, cancellationToken);
         }
         catch
         {
@@ -83,18 +88,18 @@ public class AddonService : IAddonService
         // Resolve symlinks before extracting install_root_only entries relative to game.Path
         // (see PathResolutionService for why this matters on Linux specifically).
         var resolvedGamePath = _pathResolutionService.ResolvePath(game.Path) ?? game.Path;
-        var installedFiles = new List<string>();
+        // Rolls back on any exit without Commit, restoring files the add-on replaced.
+        using var transaction = new ArchiveInstallTransaction();
 
         try
         {
-            using var stream = new MemoryStream(zipData);
-            using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+            using var archive = ModArchive.Open(archiveData);
             var installRootOnly = game.Config?.install_root_only ?? false;
 
-            foreach (var entry in archive.Entries)
+            await Task.Run(() => archive.ReadFiles((entry, openEntry) =>
             {
-                if (string.IsNullOrEmpty(entry.Name) || !AddonFilePlacement.IsSupportedAddonFile(entry.FullName))
-                    continue;
+                if (!AddonFilePlacement.IsSupportedAddonFile(entry.FullName))
+                    return;
 
                 // .asi and RED archive/.xl files have their own fixed destination (next to
                 // the exe, or archive/pc/mod) that ResolveDestinationPath resolves correctly
@@ -114,30 +119,23 @@ public class AddonService : IAddonService
                     destination = AddonFilePlacement.ResolveDestinationPath(entry.FullName, pakTargetDir, executableDir, redArchiveModsDir);
                 }
                 if (string.IsNullOrEmpty(destination))
-                    continue;
+                    return;
 
-                var destDir = Path.GetDirectoryName(destination);
-                if (!string.IsNullOrEmpty(destDir) && !Directory.Exists(destDir))
-                    Directory.CreateDirectory(destDir);
+                using var entryStream = openEntry();
+                transaction.WriteFile(destination, entryStream, cancellationToken);
+            }, progress, cancellationToken));
 
-                using var entryStream = entry.Open();
-                using var fileStream = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None);
-                await entryStream.CopyToAsync(fileStream);
-                installedFiles.Add(destination);
-            }
-
+            var installedFiles = transaction.WrittenFiles.ToList();
             if (installedFiles.Count == 0)
                 return false;
 
             SaveInstalledAddon(game.Name, addon.Name, latest.Version, installedFiles);
+            transaction.Commit();
             return true;
         }
         catch
         {
-            foreach (var file in installedFiles)
-            {
-                try { if (File.Exists(file)) File.Delete(file); } catch { }
-            }
+            // Disposing the uncommitted transaction rolls the install back.
             return false;
         }
     }
@@ -251,6 +249,11 @@ public class AddonService : IAddonService
 
     private string? GetWinFolder(Game game)
     {
+        var executableDirectory = UltraPlusModManager.Services.ExecutableDirectoryLayout.GetDirectory(
+            game.Path, game.Config?.executable_directory);
+        if (executableDirectory != null)
+            return _pathService.DirectoryExists(executableDirectory) ? executableDirectory : null;
+
         var subPath = game.Config?.ue_game_path ?? game.Name;
         var basePath = _pathService.CombinePath(game.Path, subPath, "Binaries");
         if (_pathService.DirectoryExists(basePath))

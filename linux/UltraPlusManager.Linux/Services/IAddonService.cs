@@ -1,6 +1,9 @@
+using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using UltraPlusManager.Linux.Models;
+using UltraPlusModManager.Services;
 
 namespace UltraPlusManager.Linux.Services;
 
@@ -16,9 +19,14 @@ public interface IAddonService
     Task<List<GameAddon>> GetAddonsAsync(Game game);
 
     /// <summary>
-    /// Downloads and installs the latest version of an addon for a game.
+    /// Downloads and installs the latest version of an addon for a game, reporting download
+    /// and then extraction progress. Cancelling rolls the install back and returns false.
     /// </summary>
-    Task<bool> InstallAddonAsync(Game game, GameAddon addon);
+    Task<bool> InstallAddonAsync(
+        Game game,
+        GameAddon addon,
+        IProgress<ArchiveTransferProgress>? progress = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Removes a previously installed addon's tracked files.

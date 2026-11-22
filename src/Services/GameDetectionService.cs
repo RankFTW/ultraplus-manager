@@ -80,8 +80,48 @@ namespace UltraPlusModManager.Services
             
             var registryGames = DetectRegistryGames(games);
             games.AddRange(registryGames);
+
+            var preferences = new DataPersistenceService().LoadData<UserPreferences>("preferences.json");
+            if (preferences.GenericModOverrides != null)
+            {
+                for (var index = 0; index < games.Count; index++)
+                {
+                    if (!preferences.GenericModOverrides.TryGetValue(games[index].Name, out var source) ||
+                        source == null || (source.EngineVersion != 4 && source.EngineVersion != 5)) continue;
+                    try
+                    {
+                        games[index] = CreateGenericOverride(games[index], source);
+                    }
+                    catch (Exception exception)
+                    {
+                        // Never silently download the game-specific mod when an explicit override fails.
+                        System.Diagnostics.Debug.WriteLine($"Generic override unavailable for {games[index].Name}: {exception.Message}");
+                        var game = games[index];
+                        game.Config = System.Text.Json.JsonSerializer.Deserialize<GameConfig>(
+                            System.Text.Json.JsonSerializer.Serialize(game.Config));
+                        game.Config.mod_filename_prefixes = new List<string>
+                        {
+                            UnsupportedGameLayout.GetModPrefix(source.EngineVersion)
+                        };
+                        game.ModSourceError = "The saved generic mod executable is unavailable or invalid. Use More → Change Mod Source to correct it. " + exception.Message;
+                    }
+                }
+            }
             
             return games;
+        }
+
+        public Game CreateGenericOverride(Game original, GenericModOverride source)
+        {
+            if (source.EngineVersion != 4 && source.EngineVersion != 5)
+                throw new ArgumentException("Select Unreal Engine 4 or 5.");
+            var layout = UnsupportedGameLayout.Detect(source.ExecutablePath);
+            var game = CreateUnsupportedGame(layout, original.Name, source.EngineVersion);
+            game.DisplayName = original.DisplayName;
+            game.SteamAppId = original.SteamAppId;
+            game.Platform = original.Platform;
+            game.ThumbnailPath = original.ThumbnailPath;
+            return game;
         }
         
         private List<Game> LoadManualGames(HashSet<string> seenPaths)
@@ -589,61 +629,55 @@ namespace UltraPlusModManager.Services
         {
             var games = new List<Game>();
             seenPaths ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            
-            try
+            var epicRootDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic");
+            var installations = EpicInstallationDiscovery.Discover(
+                epicRootDirectory, _pathService.ResolvePath,
+                message => System.Diagnostics.Debug.WriteLine(message));
+
+            foreach (var manifest in installations)
             {
-                var epicRootDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic");
-                if (!Directory.Exists(epicRootDirectory)) return games;
-
-                var manifestsDirectory = Path.Combine(epicRootDirectory, "EpicGamesLauncher", "Data", "Manifests");
-                if (!Directory.Exists(manifestsDirectory)) return games;
-
-                foreach (var manifestFile in Directory.GetFiles(manifestsDirectory, "*.item"))
+                try
                 {
-                    try
+                    var installLocation = manifest.InstallLocation;
+                    if (seenPaths.Contains(installLocation))
                     {
-                        var manifestJsonData = File.ReadAllText(manifestFile);
-                        var manifest = System.Text.Json.JsonSerializer.Deserialize<EpicManifestFile>(manifestJsonData);
-
-                        if (manifest == null || string.IsNullOrWhiteSpace(manifest.InstallLocation)) continue;
-                        if (manifest.AppCategories?.Length > 0 &&
-                            !manifest.AppCategories.Contains("games", StringComparer.OrdinalIgnoreCase)) continue;
-                        if (!string.IsNullOrEmpty(manifest.AppName) &&
-                            !string.IsNullOrEmpty(manifest.MainGameAppName) &&
-                            !manifest.AppName.Equals(manifest.MainGameAppName, StringComparison.OrdinalIgnoreCase)) continue;
-                        
-                        // Resolve the install location in case it's a symlink
-                        var resolvedInstallLocation = _pathService.ResolvePath(manifest.InstallLocation);
-                        if (resolvedInstallLocation == null)
-                        {
-                            _pathLog.AddIssue(manifest.InstallLocation, PathResolutionError.BrokenSymlink,
-                                $"Epic game install location could not be resolved: {manifest.DisplayName}",
-                                manifest.DisplayName);
-                            continue;
-                        }
-                        
-                        if (!Directory.Exists(resolvedInstallLocation) || seenPaths.Contains(resolvedInstallLocation)) continue;
-
-                        var dirName = Path.GetFileName(resolvedInstallLocation);
-                        var matchedGame = FindMatchingGame(dirName);
-                        if (matchedGame == null) continue;
-
-                        var game = ScanForSupportedGame(
-                            resolvedInstallLocation,
-                            matchedGame.Value,
-                            "Epic",
-                            identityEvidence: new[] { manifest.DisplayName });
-                        if (game == null) continue;
-                        if (!game.Config.install_root_only && string.IsNullOrEmpty(game.CachedExecutablePath)) continue;
-                        if (!seenPaths.Add(resolvedInstallLocation)) continue;
-
-                        games.Add(game);
+                        System.Diagnostics.Debug.WriteLine($"Skipping Epic {manifest.AppName}: already detected at {installLocation}");
+                        continue;
                     }
-                    catch { }
+                    var folderName = Path.GetFileName(installLocation);
+                    var matches = GameDatabase.SupportedGames.Where(entry =>
+                    {
+                        var config = entry.Value;
+                        var aliases = new[] { entry.Key, config.game_name, config.full_name, config.install_folder };
+                        var searchTerms = GameDatabase.GameSearchTerms.TryGetValue(entry.Key, out var terms)
+                            ? terms.AsEnumerable() : Enumerable.Empty<string>();
+                        var allAliases = aliases.Concat(searchTerms).ToArray();
+                        return EpicInstallationDiscovery.MatchesAlias(manifest.DisplayName, allAliases) ||
+                               EpicInstallationDiscovery.MatchesAlias(folderName, allAliases);
+                    }).ToList();
+                    if (matches.Count != 1)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Skipping Epic {manifest.AppName} ({manifest.DisplayName}): {(matches.Count == 0 ? "no supported-game identity match" : "ambiguous supported-game identity")}");
+                        continue;
+                    }
+
+                    // The launcher executable can be a bootstrapper. Never use it as the
+                    // deployment target; the configured resolver must locate the real binary.
+                    var game = ScanForSupportedGame(installLocation, matches[0], "Epic",
+                        identityEvidence: new[] { manifest.DisplayName });
+                    if (game == null || (!game.Config.install_root_only &&
+                        (string.IsNullOrEmpty(game.CachedExecutablePath) || !File.Exists(game.CachedExecutablePath))))
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Skipping Epic {manifest.AppName}: missing or mismatched supported executable/layout at {installLocation} (launcher executable: {manifest.LaunchExecutable})");
+                        continue;
+                    }
+                    if (seenPaths.Add(installLocation)) games.Add(game);
+                }
+                catch (Exception exception)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Epic detection failed for {manifest.AppName} at {manifest.InstallLocation}: {exception.Message}");
                 }
             }
-            catch { }
-            
             return games;
         }
         
@@ -1369,15 +1403,6 @@ namespace UltraPlusModManager.Services
             return Path.GetDirectoryName(Path.GetDirectoryName(exeDir));
         }
         
-        private class EpicManifestFile
-        {
-            public string[] AppCategories { get; set; }
-            public string DisplayName { get; set; }
-            public string InstallLocation { get; set; }
-            public string CatalogItemId { get; set; }
-            public string AppName { get; set; }
-            public string MainGameAppName { get; set; }
-        }
 
 
 

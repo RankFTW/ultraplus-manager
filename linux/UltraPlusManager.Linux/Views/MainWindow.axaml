@@ -122,11 +122,14 @@
                 </Border>
                 
                 <!-- Row 2: Search Box -->
-                <TextBox Grid.Row="2" 
+                <StackPanel Grid.Row="2" Spacing="8" Margin="0,0,0,10">
+                <TextBox
                          Watermark="Search games..." 
                          Text="{Binding SearchText}" 
                          Margin="0,0,0,10"
                          Padding="10,8"/>
+                <Button Content="+ Add Manual Game" Command="{Binding AddManualGameCommand}" HorizontalAlignment="Stretch"/>
+                </StackPanel>
                 
                 <!-- Row 3: Game Title -->
                 <Grid Grid.Row="3" Margin="0,0,0,5">
@@ -363,16 +366,20 @@
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="Or install from file: " FontSize="12" Opacity="0.7" 
                                                    VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                        <Button Content="Browse ZIP..."
+                                        <Button Content="Browse Archive..."
                                                 Command="{Binding InstallFromFileCommand}"
                                                 FontSize="12"
                                                 Padding="8,4"
-                                                ToolTip.Tip="Install mod from a local ZIP file"/>
+                                                ToolTip.Tip="Install mod from a local ZIP or 7z file"/>
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
                             
                             <!-- Uninstall Button - visible when mod is installed -->
+                                <Button Content="Console Settings" Click="ConsoleSettings_Click"
+                                    IsVisible="{Binding SelectedGame.HasUltraPlus}"
+                                    IsEnabled="{Binding !IsLoading}" Margin="0,0,0,8"
+                                    HorizontalAlignment="Left"/>
                             <Button Content="Uninstall Mod" 
                                     Command="{Binding UninstallModCommand}"
                                     IsVisible="{Binding SelectedGame.HasUltraPlus}"
@@ -381,8 +388,10 @@
                             <!-- Loading Indicator for Install/Uninstall -->
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
                                         IsVisible="{Binding IsLoading}">
-                                <ProgressBar IsIndeterminate="True" Width="100" Height="4" Margin="0,0,8,0"/>
-                                <TextBlock Text="Processing..." FontSize="12" Opacity="0.8"/>
+                                <ProgressBar IsIndeterminate="{Binding !IsTransferDeterminate}"
+                                             Minimum="0" Maximum="100" Value="{Binding TransferPercent}"
+                                             Width="100" Height="4" Margin="0,0,8,0"/>
+                                <TextBlock Text="{Binding TransferStatus}" FontSize="12" Opacity="0.8"/>
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -542,7 +551,8 @@
                            VerticalAlignment="Center"
                            FontSize="12"/>
                 <ProgressBar Grid.Column="1" 
-                             IsIndeterminate="True" 
+                             IsIndeterminate="{Binding !IsTransferDeterminate}"
+                             Minimum="0" Maximum="100" Value="{Binding TransferPercent}"
                              IsVisible="{Binding IsLoading}"
                              Width="100"
                              Height="4"/>
@@ -554,8 +564,14 @@
                 Background="#80000000" 
                 IsVisible="{Binding IsLoading}">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                <ProgressBar IsIndeterminate="True" Width="40" Height="40"/>
-                <TextBlock Text="Processing..." HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                <ProgressBar IsIndeterminate="{Binding !IsTransferDeterminate}"
+                             Minimum="0" Maximum="100" Value="{Binding TransferPercent}"
+                             Width="300" Height="6"/>
+                <TextBlock Text="{Binding TransferStatus}" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                <Button Content="Cancel"
+                        Command="{Binding CancelTransferCommand}"
+                        IsVisible="{Binding CanCancelTransfer}"
+                        HorizontalAlignment="Center" Margin="0,12,0,0"/>
             </StackPanel>
         </Border>
     </Grid>

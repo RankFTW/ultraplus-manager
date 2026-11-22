@@ -45,6 +45,14 @@ namespace UltraPlusModManager.Services
             }
         }
 
+        public IReadOnlyList<string> GetAvailablePresetNames(string gameKey, IEnumerable<string> installedPresetNames)
+        {
+            return installedPresetNames
+                .Concat(GetPresets(gameKey).Select(preset => preset.Name))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
         public IReadOnlyList<SavedGamePreset> GetAllPresets()
         {
             lock (_syncRoot)
@@ -125,6 +133,34 @@ namespace UltraPlusModManager.Services
             if (GetPreset(gameKey, presetName) != null) return false;
             SavePreset(gameKey, gameDisplayName, presetName, description, settings);
             return true;
+        }
+
+        public static bool IsSupportedHotkey(uint modifiers, uint key) =>
+            (modifiers & ~7u) == 0 && (modifiers & 3u) != 0 &&
+            ((key >= 0x30 && key <= 0x39) || (key >= 0x41 && key <= 0x5A) ||
+             (key >= 0x60 && key <= 0x6F) ||
+             (key >= 0x70 && key <= 0x7A));
+
+        public void SetHotkey(string gameKey, string presetName, uint modifiers, uint key)
+        {
+            if (key != 0 && !IsSupportedHotkey(modifiers, key))
+                throw new ArgumentException("Use Ctrl or Alt with a letter, number, numpad key, or F1–F11.");
+
+            lock (_syncRoot)
+            {
+                var library = LoadLibrary();
+                var preset = library.Presets.FirstOrDefault(item =>
+                    string.Equals(item.GameKey, gameKey, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(item.Name, presetName, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new ArgumentException("The saved preset no longer exists.");
+                if (key != 0 && library.Presets.Any(item => item != preset &&
+                    string.Equals(item.GameKey, preset.GameKey, StringComparison.OrdinalIgnoreCase) &&
+                    item.HotkeyKey == key && item.HotkeyModifiers == modifiers))
+                    throw new ArgumentException("This shortcut is already assigned to another preset for this game.");
+                preset.HotkeyModifiers = key == 0 ? 0 : modifiers;
+                preset.HotkeyKey = key;
+                SaveLibrary(library);
+            }
         }
 
         public bool DeletePreset(string gameKey, string presetName)

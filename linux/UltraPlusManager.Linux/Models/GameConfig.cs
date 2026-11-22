@@ -28,6 +28,8 @@ public class GameConfig
     public string? install_folder { get; set; }
     public string? gamepass_install_folder { get; set; }
     public string? dlss_dll_path { get; set; }
+    public string? launch_script { get; set; }
+    public string? executable_directory { get; set; }
     public List<GameAddon>? addons { get; set; } = new();
 
     [JsonConverter(typeof(LaunchOptionsConverter))]

@@ -54,10 +54,23 @@ public class UE4SSUpdateService : IUE4SSUpdateService
     /// Resolves the game's UE4SS folder (the folder that contains UE4SS.dll),
     /// searching under Binaries/Win* the same way ModService locates the config file.
     /// </summary>
-    private static string? ResolveUE4SSPath(Game game)
+    internal static string? ResolveUE4SSPath(Game game)
     {
         if (game == null || string.IsNullOrEmpty(game.Path))
             return null;
+
+        var executableDirectoryUE4SS = UltraPlusModManager.Services.ExecutableDirectoryLayout.GetUE4SSDirectory(
+            game.Path, game.Config?.executable_directory);
+        if (executableDirectoryUE4SS != null)
+            return Directory.Exists(executableDirectoryUE4SS) ? executableDirectoryUE4SS : null;
+
+        if (!string.IsNullOrWhiteSpace(game.Config?.exe_path))
+        {
+            var executable = Path.Combine(game.Path, game.Config.exe_path.Replace('\\', Path.DirectorySeparatorChar));
+            var besideExecutable = Path.Combine(Path.GetDirectoryName(executable)!, "ue4ss");
+            if (File.Exists(executable) && Directory.Exists(besideExecutable))
+                return besideExecutable;
+        }
 
         var ueGamePath = game.Config?.ue_game_path ?? "";
         var binariesPath = Path.Combine(game.Path, ueGamePath, "Binaries");

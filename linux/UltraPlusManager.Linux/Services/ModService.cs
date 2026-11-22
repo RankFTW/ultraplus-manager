@@ -2,12 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using UltraPlusManager.Linux.Models;
+using UltraPlusModManager.Services;
 
 namespace UltraPlusManager.Linux.Services;
 
@@ -22,6 +23,8 @@ public class ModService : IModService, IDisposable
     private readonly HttpClient _httpClient;
     private readonly IPathResolutionService _pathResolutionService = new PathResolutionService();
     private readonly string _installRegistryFileName = "install_registry.json";
+
+    public string? LastInstallWarning { get; private set; }
 
     public ModService(IPathService pathService, IModVersionService modVersionService)
     {
@@ -53,7 +56,10 @@ public class ModService : IModService, IDisposable
     }
 
     /// <inheritdoc />
-    public async Task<bool> InstallFromS3Async(Game game)
+    public async Task<bool> InstallFromS3Async(
+        Game game,
+        IProgress<ArchiveTransferProgress>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         if (game == null)
         {
@@ -83,7 +89,7 @@ public class ModService : IModService, IDisposable
             // Select the latest version (first in the list, sorted by date descending)
             var selectedVersion = availableVersions.First();
 
-            return await InstallModVersionAsync(game, selectedVersion);
+            return await InstallModVersionAsync(game, selectedVersion, progress, cancellationToken);
         }
         catch (Exception ex)
         {
@@ -93,7 +99,11 @@ public class ModService : IModService, IDisposable
     }
 
     /// <inheritdoc />
-    public async Task<bool> InstallModVersionAsync(Game game, ModVersion modVersion)
+    public async Task<bool> InstallModVersionAsync(
+        Game game,
+        ModVersion modVersion,
+        IProgress<ArchiveTransferProgress>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         if (game == null)
         {
@@ -114,15 +124,15 @@ public class ModService : IModService, IDisposable
         try
         {
             // Download the mod
-            var zipData = await DownloadModAsync(modVersion);
-            if (zipData == null || zipData.Length == 0)
+            var archiveData = await DownloadModAsync(modVersion, progress, cancellationToken);
+            if (archiveData == null || archiveData.Length == 0)
             {
                 Debug.WriteLine($"Failed to download mod for {game.Name}");
                 return false;
             }
 
             // Install the mod
-            return await InstallModFromDataAsync(game, zipData, modVersion.Version);
+            return await InstallModFromDataAsync(game, archiveData, modVersion.Version, progress, cancellationToken);
         }
         catch (Exception ex)
         {
@@ -132,21 +142,25 @@ public class ModService : IModService, IDisposable
     }
 
     /// <inheritdoc />
-    public async Task<bool> InstallFromFileAsync(Game game, string zipFilePath)
+    public async Task<bool> InstallFromFileAsync(
+        Game game,
+        string archiveFilePath,
+        IProgress<ArchiveTransferProgress>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         if (game == null)
         {
             throw new ArgumentNullException(nameof(game));
         }
 
-        if (string.IsNullOrEmpty(zipFilePath))
+        if (string.IsNullOrEmpty(archiveFilePath))
         {
-            throw new ArgumentException("ZIP file path is required", nameof(zipFilePath));
+            throw new ArgumentException("Archive file path is required", nameof(archiveFilePath));
         }
 
-        if (!File.Exists(zipFilePath))
+        if (!File.Exists(archiveFilePath))
         {
-            Debug.WriteLine($"ZIP file not found: {zipFilePath}");
+            Debug.WriteLine($"Archive file not found: {archiveFilePath}");
             return false;
         }
 
@@ -158,19 +172,23 @@ public class ModService : IModService, IDisposable
 
         try
         {
-            // Read the ZIP file
-            var zipData = await File.ReadAllBytesAsync(zipFilePath);
-            if (zipData.Length == 0)
+            // Read the archive file
+            if (GenericGameService.IsGeneric(game) &&
+                !Path.GetFileName(archiveFilePath).StartsWith(
+                    game.Config?.mod_filename_prefixes?.FirstOrDefault() + " ", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Choose the matching UE4_Generic or UE5_Generic archive for this game.");
+            var archiveData = await File.ReadAllBytesAsync(archiveFilePath);
+            if (archiveData.Length == 0)
             {
-                Debug.WriteLine($"ZIP file is empty: {zipFilePath}");
+                Debug.WriteLine($"Archive file is empty: {archiveFilePath}");
                 return false;
             }
 
             // Extract version from filename
-            var version = ExtractVersionFromFileName(Path.GetFileName(zipFilePath));
+            var version = ExtractVersionFromFileName(Path.GetFileName(archiveFilePath));
 
             // Install the mod
-            return await InstallModFromDataAsync(game, zipData, version);
+            return await InstallModFromDataAsync(game, archiveData, version, progress, cancellationToken);
         }
         catch (Exception ex)
         {
@@ -253,7 +271,10 @@ public class ModService : IModService, IDisposable
     }
 
     /// <inheritdoc />
-    public async Task<byte[]> DownloadModAsync(ModVersion modVersion)
+    public async Task<byte[]> DownloadModAsync(
+        ModVersion modVersion,
+        IProgress<ArchiveTransferProgress>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         if (modVersion == null)
         {
@@ -268,7 +289,8 @@ public class ModService : IModService, IDisposable
         try
         {
             Debug.WriteLine($"Downloading mod from: {modVersion.DownloadUrl}");
-            var data = await _httpClient.GetByteArrayAsync(modVersion.DownloadUrl);
+            var data = await ArchiveDownload.DownloadBytesAsync(
+                _httpClient, modVersion.DownloadUrl, modVersion.Size, progress, cancellationToken);
             Debug.WriteLine($"Downloaded {data.Length} bytes");
             return data;
         }
@@ -364,6 +386,14 @@ public class ModService : IModService, IDisposable
             return game.Path;
         }
 
+        // Games whose UE4SS-loading executable sits outside Binaries/Win* declare executable_directory
+        var executableDirectoryUE4SS = UltraPlusModManager.Services.ExecutableDirectoryLayout.GetUE4SSDirectory(
+            game.Path, game.Config.executable_directory);
+        if (executableDirectoryUE4SS != null)
+        {
+            return Path.GetDirectoryName(UltraPlusModManager.Services.ExecutableDirectoryLayout.GetConfigPath(executableDirectoryUE4SS));
+        }
+
         // Standard UE4SS path: {GamePath}/{ue_game_path}/Binaries/Win64/ue4ss/Mods/UltraPlusExtensions/scripts/config
         var ueGamePath = game.Config.ue_game_path ?? game.Name;
         return _pathService.CombinePath(
@@ -379,16 +409,24 @@ public class ModService : IModService, IDisposable
     }
 
     /// <summary>
-    /// Installs mod files from downloaded ZIP data.
+    /// Installs mod files from downloaded or locally read archive data (ZIP or 7z). Files are
+    /// written through <see cref="ArchiveInstallTransaction"/>, so a cancelled or failed install
+    /// restores the files it replaced.
     /// </summary>
-    private async Task<bool> InstallModFromDataAsync(Game game, byte[] zipData, string version)
+    private async Task<bool> InstallModFromDataAsync(
+        Game game,
+        byte[] archiveData,
+        string version,
+        IProgress<ArchiveTransferProgress>? progress,
+        CancellationToken cancellationToken)
     {
-        var installedFiles = new List<string>();
+        LastInstallWarning = null;
+        using var transaction = new ArchiveInstallTransaction();
 
         try
         {
-            // Extract ZIP files
-            var modFiles = ExtractZipFiles(zipData);
+            // Extract archive files off the caller's (UI) thread so progress can render
+            var modFiles = await Task.Run(() => ExtractArchiveFiles(archiveData, progress, cancellationToken));
             if (modFiles.Count == 0)
             {
                 Debug.WriteLine("No files found in mod archive");
@@ -409,39 +447,28 @@ public class ModService : IModService, IDisposable
             // zip paths (e.g. "bin/x64/...") need to land under the real target directory,
             // not get appended onto a link. Matches Windows's GamePathService.GetInstallPath.
             var basePath = _pathResolutionService.ResolvePath(game.Path) ?? game.Path;
-            foreach (var file in modFiles)
+            var genericExecutable = GenericGameService.IsGeneric(game)
+                ? Path.Combine(basePath, game.Config?.exe_path ?? "") : null;
+            if (genericExecutable != null && !File.Exists(genericExecutable))
+                throw new InvalidOperationException("The generic game's executable is missing. Select its install folder again.");
+            await Task.Run(() =>
             {
-                // Skip directory entries
-                if (file.Key.EndsWith("/"))
+                foreach (var file in modFiles)
                 {
-                    continue;
-                }
+                    var relativePath = ArchivePathSafety.ValidateEntryPath(file.Key);
+                    var targetPath = genericExecutable == null
+                        ? _pathService.CombinePath(basePath, relativePath)
+                        : UltraPlusModManager.Services.ModArchivePathMapper.ResolveDestinationPath(
+                            relativePath, basePath, basePath, genericExecutable, false);
+                    ArchivePathSafety.EnsureWithinRoot(basePath, targetPath);
 
-                var relativePath = ArchivePathSafety.ValidateEntryPath(file.Key);
-                var targetPath = _pathService.CombinePath(basePath, relativePath);
-                ArchivePathSafety.EnsureWithinRoot(basePath, targetPath);
-
-                try
-                {
-                    // Create directory if needed
-                    var targetDir = Path.GetDirectoryName(targetPath);
-                    if (!string.IsNullOrEmpty(targetDir) && !Directory.Exists(targetDir))
-                    {
-                        Directory.CreateDirectory(targetDir);
-                    }
-
-                    // Write file
-                    await File.WriteAllBytesAsync(targetPath, file.Value);
-                    installedFiles.Add(targetPath);
+                    using var content = new MemoryStream(file.Value, writable: false);
+                    transaction.WriteFile(targetPath, content, cancellationToken);
                     Debug.WriteLine($"Installed: {targetPath}");
                 }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"Failed to install {targetPath}: {ex.Message}");
-                    throw;
-                }
-            }
+            });
 
+            var installedFiles = transaction.WrittenFiles.ToList();
             if (installedFiles.Count == 0)
             {
                 Debug.WriteLine("No files were installed");
@@ -465,72 +492,71 @@ public class ModService : IModService, IDisposable
 
             // Save install metadata
             SaveInstallMetadata(game, installedFiles, version);
+            transaction.Commit();
+
+            // Preference errors are non-fatal: do not run installation cleanup for them.
+            try
+            {
+                var console = new UltraPlusModManager.Services.ConsoleConfigurationService(_pathService.GetDataPath());
+                console.Reapply(game.Name, UE4SSUpdateService.ResolveUE4SSPath(game));
+            }
+            catch (Exception exception)
+            {
+                LastInstallWarning = "Saved console settings could not be reapplied. They remain saved. Review Console Settings before launching. " + exception.Message;
+                Debug.WriteLine($"Console preference restore failed for {game.Name}: {exception.Message}");
+            }
 
             return true;
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"InstallModFromDataAsync failed: {ex.Message}");
-
-            // Clean up partially installed files
-            foreach (var filePath in installedFiles)
-            {
-                try
-                {
-                    if (File.Exists(filePath))
-                    {
-                        File.Delete(filePath);
-                    }
-                }
-                catch
-                {
-                    // Ignore cleanup errors
-                }
-            }
-
+            // Disposing the uncommitted transaction rolls the install back.
+            Debug.WriteLine($"InstallModFromDataAsync failed, rolling back: {ex.Message}");
             return false;
         }
     }
 
     /// <summary>
-    /// Extracts files from a ZIP archive.
+    /// Extracts every file from a ZIP or 7z archive into memory, keyed by archive path.
     /// </summary>
-    private Dictionary<string, byte[]> ExtractZipFiles(byte[] zipData)
+    private Dictionary<string, byte[]> ExtractArchiveFiles(
+        byte[] archiveData,
+        IProgress<ArchiveTransferProgress>? progress,
+        CancellationToken cancellationToken)
     {
         var files = new Dictionary<string, byte[]>();
 
         try
         {
-            using var stream = new MemoryStream(zipData);
-            using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+            using var archive = ModArchive.Open(archiveData);
 
-            if (archive.Entries.Count == 0)
+            if (archive.Files.Count == 0)
             {
-                throw new InvalidOperationException("The ZIP file appears to be empty or corrupted.");
+                throw new InvalidOperationException("The archive appears to be empty or corrupted.");
             }
 
-            foreach (var entry in archive.Entries)
+            archive.ReadFiles((entry, openEntry) =>
             {
                 try
                 {
-                    using var entryStream = entry.Open();
+                    using var entryStream = openEntry();
                     using var ms = new MemoryStream();
                     entryStream.CopyTo(ms);
                     files[entry.FullName] = ms.ToArray();
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     Debug.WriteLine($"Failed to extract {entry.FullName}: {ex.Message}");
-                    throw new InvalidOperationException($"Failed to extract '{entry.FullName}' from ZIP: {ex.Message}");
+                    throw new InvalidOperationException($"Failed to extract '{entry.FullName}' from the archive: {ex.Message}");
                 }
-            }
+            }, progress, cancellationToken);
 
-            Debug.WriteLine($"Extracted {files.Count} files from ZIP");
+            Debug.WriteLine($"Extracted {files.Count} files from archive");
         }
-        catch (Exception ex) when (!(ex is InvalidOperationException))
+        catch (Exception ex) when (ex is not InvalidOperationException and not OperationCanceledException)
         {
-            Debug.WriteLine($"ZIP extraction failed: {ex.Message}");
-            throw new InvalidOperationException($"Invalid or corrupted ZIP file: {ex.Message}");
+            Debug.WriteLine($"Archive extraction failed: {ex.Message}");
+            throw new InvalidOperationException($"Invalid or corrupted archive: {ex.Message}");
         }
 
         return files;
@@ -552,8 +578,11 @@ public class ModService : IModService, IDisposable
         var binariesPath = Path.Combine(contentPath, "Binaries");
         
         // Find Win folder (Win64, WinGDK, etc.)
-        string? winFolder = null;
-        if (Directory.Exists(binariesPath))
+        string? winFolder = UltraPlusModManager.Services.ExecutableDirectoryLayout.GetDirectory(
+                game.Path, game.Config?.executable_directory)
+            ?? (GenericGameService.IsGeneric(game)
+                ? Path.GetDirectoryName(Path.Combine(game.Path, game.Config?.exe_path ?? "")) : null);
+        if (winFolder == null && Directory.Exists(binariesPath))
         {
             try
             {

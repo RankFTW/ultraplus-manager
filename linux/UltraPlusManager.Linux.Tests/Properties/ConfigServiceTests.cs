@@ -197,7 +197,7 @@ public class ConfigServiceTests
     [Fact]
     public void GetConfigPath_GameWithNoPath_ReturnsNull()
     {
-        var game = new Game { Name = "TestGame", Path = null };
+        var game = new Game { Name = "TestGame", Path = null! };
 
         var path = _configService.GetConfigPath(game);
 

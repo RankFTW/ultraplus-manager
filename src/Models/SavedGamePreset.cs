@@ -13,6 +13,8 @@ namespace UltraPlusModManager.Models
         public string GameDisplayName { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
+        public uint HotkeyModifiers { get; set; }
+        public uint HotkeyKey { get; set; }
         public DateTimeOffset CreatedAtUtc { get; set; }
         public DateTimeOffset UpdatedAtUtc { get; set; }
         public Dictionary<string, string> Settings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
@@ -31,6 +33,8 @@ namespace UltraPlusModManager.Models
                 GameDisplayName = GameDisplayName,
                 Name = Name,
                 Description = Description,
+                HotkeyModifiers = HotkeyModifiers,
+                HotkeyKey = HotkeyKey,
                 CreatedAtUtc = CreatedAtUtc,
                 UpdatedAtUtc = UpdatedAtUtc,
                 Settings = new Dictionary<string, string>(

@@ -1304,6 +1304,37 @@
       "exe_path": "P3R/Binaries/Win64/P3R.exe",
       "install_folder": "P3R"
     },
+    "PhantomBladeZero": {
+      "game_name": "PhantomBladeZero",
+      "full_name": "Phantom Blade Zero",
+      "ue_game_path": "ProjectPBZ",
+      "nexus_url": "",
+      "wiki_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [
+        {
+          "Name": "HDNatureTextures",
+          "FileName": "HDNatureTextures",
+          "Description": ""
+        },
+        {
+          "Name": "RasterDetailedFoliageShadows",
+          "FileName": "RasterDetailedFoliageShadows",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "executable_directory": "platform/steam",
+      "exe_path": "platform/steam/PBZ.exe",
+      "install_folder": "PBZ"
+    },
     "ProjectSilverfish": {
       "game_name": "ProjectSilverfish",
       "full_name": "Project Silverfish",
@@ -2073,6 +2104,37 @@
       "install_folder": "Tormented Souls 2",
       "dlss_dll_path": "TormentedSouls2/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
+    "ValorMortis": {
+      "game_name": "ValorMortis",
+      "full_name": "Valor Mortis",
+      "ue_game_path": "ValorMortis",
+      "nexus_url": "",
+      "wiki_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [
+        {
+          "Name": "NaniteRayTracingBufferFix",
+          "FileName": "NaniteRayTracingBufferFix",
+          "Description": ""
+        },
+        {
+          "Name": "NoSparkle",
+          "FileName": "NoSparkle",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "ValorMortis/Binaries/Win64/ValorMortis-Win64-Shipping.exe",
+      "install_folder": "Valor Mortis",
+      "dlss_dll_path": "ValorMortis/Plugins/Marketplace/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
     "Voidbreaker": {
       "game_name": "Voidbreaker",
       "full_name": "VOIDBREAKER",
@@ -2534,6 +2596,10 @@
     "Persona3Reload": [
       "Persona3Reload"
     ],
+    "PhantomBladeZero": [
+      "Phantom Blade Zero",
+      "PhantomBladeZero"
+    ],
     "ProjectSilverfish": [
       "Project Silverfish",
       "ProjectSilverfish"
@@ -2683,6 +2749,10 @@
     "TormentedSouls2": [
       "Tormented Souls 2",
       "TormentedSouls2"
+    ],
+    "ValorMortis": [
+      "Valor Mortis",
+      "ValorMortis"
     ],
     "Voidbreaker": [
       "VOIDBREAKER"

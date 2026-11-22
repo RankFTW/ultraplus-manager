@@ -33,6 +33,20 @@ namespace UltraPlusModManager.Views
         private readonly DataPersistenceService _dataService = new();
         private SUBCLASSPROC _subclassProc;
         private IntPtr _hwnd;
+        private readonly PresetHotkeyService _presetHotkeys;
+        public static string PresetHotkeyStatus => _instance?._presetHotkeyStatus;
+        private string _presetHotkeyStatus;
+        public static string AssignPresetHotkey(SavedGamePreset preset, uint modifiers, uint key) =>
+            _instance?._presetHotkeys.Assign(preset, modifiers, key) ?? (_instance == null ? "Main window unavailable." : null);
+        public static void RefreshPresetHotkeys()
+        {
+            if (_instance != null) _instance._presetHotkeyStatus = _instance._presetHotkeys.Refresh();
+        }
+        public static void SuspendPresetHotkeys(bool suspended)
+        {
+            if (_instance != null)
+                _instance._presetHotkeyStatus = _instance._presetHotkeys.SetSuspended(suspended);
+        }
         private static MainWindow _instance;
         public MainWindow()
         {
@@ -43,6 +57,8 @@ namespace UltraPlusModManager.Views
             _subclassProc = HotkeySubclassCallback;
             SetWindowSubclass(_hwnd, _subclassProc, IntPtr.Zero, IntPtr.Zero);
             RegisterHotkeyIfEnabled();
+            _presetHotkeys = new PresetHotkeyService(_hwnd);
+            RefreshPresetHotkeys();
             
             // Force dark theme for entire application
             // Application.Current.RequestedTheme = ApplicationTheme.Dark;
@@ -120,8 +136,10 @@ namespace UltraPlusModManager.Views
         
         private void UpdateHotkeyInternal()
         {
+            _presetHotkeys.Dispose();
             UnregisterHotKey(_hwnd, HOTKEY_ID);
             RegisterHotkeyIfEnabled();
+            RefreshPresetHotkeys();
         }
         
         private void MainWindow_Closed(object sender, WindowEventArgs e)
@@ -129,6 +147,7 @@ namespace UltraPlusModManager.Views
             (this.Content as MainPage)?.ViewModel?.StopStatusTimer();
             UnregisterHotKey(_hwnd, HOTKEY_ID);
             SaveWindowBounds();
+            _presetHotkeys.Dispose();
             OverlayWindow.CloseInstance();
         }
         
@@ -139,6 +158,11 @@ namespace UltraPlusModManager.Views
                 var mainPage = this.Content as MainPage;
                 mainPage?.ViewModel?.SelectRunningGame();
                 OverlayWindow.ShowOrCreate(mainPage?.ViewModel);
+                return IntPtr.Zero;
+            }
+            if (uMsg == WM_HOTKEY && Content is MainPage page)
+            {
+                _ = _presetHotkeys.HandleAsync(wParam.ToInt32(), page.ViewModel.ApplyPresetHotkey);
                 return IntPtr.Zero;
             }
             return DefSubclassProc(hWnd, uMsg, wParam, lParam);

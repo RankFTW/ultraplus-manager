@@ -17,6 +17,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <ComboBox x:Name="SourceGameComboBox"
@@ -76,5 +77,16 @@
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
+        <StackPanel Grid.Row="4" Spacing="6" Margin="4,8,4,0">
+            <TextBlock Text="In-game shortcut (manager must remain open; mod must support live config reload)"
+                       TextWrapping="Wrap" FontSize="12"/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox x:Name="HotkeyBox" Width="240" IsReadOnly="True" IsEnabled="False"
+                         PlaceholderText="Press Ctrl/Alt + key" PreviewKeyDown="HotkeyBox_PreviewKeyDown"/>
+                <Button x:Name="SaveHotkeyButton" Content="Assign" IsEnabled="False" Click="SaveHotkey_Click"/>
+                <Button x:Name="ClearHotkeyButton" Content="Clear" IsEnabled="False" Click="ClearHotkey_Click"/>
+            </StackPanel>
+            <TextBlock x:Name="HotkeyStatusText" TextWrapping="Wrap" FontSize="12"/>
+        </StackPanel>
     </Grid>
 </ContentDialog>

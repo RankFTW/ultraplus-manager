@@ -21,6 +21,20 @@
                     CornerRadius="8" Padding="16" Margin="0,0,0,20">
                 <StackPanel>
                     <TextBlock Text="User Preferences" FontSize="{ThemeResource LargeFontSize}" FontWeight="SemiBold" Margin="0,0,0,15"/>
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Text="Setting Highlight Duration" FontWeight="SemiBold"/>
+                            <TextBlock Text="How long changed settings stay highlighted. Always highlights any value different from its default."
+                                       TextWrapping="Wrap" Opacity="0.7" FontSize="{ThemeResource NormalFontSize}"/>
+                        </StackPanel>
+                        <ComboBox Grid.Column="1" MinWidth="160"
+                                  ItemsSource="{Binding HighlightDurationOptions}"
+                                  SelectedIndex="{Binding HighlightDurationIndex, Mode=TwoWay}"/>
+                    </Grid>
                     
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>

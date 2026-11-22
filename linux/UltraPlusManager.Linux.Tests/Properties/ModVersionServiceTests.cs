@@ -671,17 +671,18 @@ public class ModVersionServiceTests
     }
 
     /// <summary>
-    /// Non-zip files are excluded.
+    /// Only ZIP and 7z packages are offered for download.
     /// </summary>
     [Fact]
-    public async Task ManifestFiltering_ExcludesNonZipFiles()
+    public async Task ManifestFiltering_OffersOnlyZipAnd7zArchives()
     {
         var baseDate = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         var files = new List<ModFileEntry>
         {
             new() { filename = "TestGame Ultra v1.0.0.zip", url = "https://example.com/1.zip", size = 1000, updated = baseDate.ToString("O") },
             new() { filename = "TestGame Ultra v1.1.0.txt", url = "https://example.com/2.txt", size = 100, updated = baseDate.AddDays(1).ToString("O") },
-            new() { filename = "TestGame Ultra v1.2.0.zip", url = "https://example.com/3.zip", size = 1000, updated = baseDate.AddDays(2).ToString("O") },
+            new() { filename = "TestGame Ultra v1.2.0.7Z", url = "https://example.com/3.7z", size = 1000, updated = baseDate.AddDays(2).ToString("O") },
+            new() { filename = "TestGame Ultra v1.3.0.rar", url = "https://example.com/4.rar", size = 1000, updated = baseDate.AddDays(3).ToString("O") },
         };
         
         var manifest = new ModManifest { files = files };
@@ -693,8 +694,8 @@ public class ModVersionServiceTests
         
         var result = await service.GetLast5VersionsAsync("TestGame");
         
-        Assert.Equal(2, result.Count);
-        Assert.All(result, v => Assert.EndsWith(".zip", v.FileName, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(new[] { "TestGame Ultra v1.2.0.7Z", "TestGame Ultra v1.0.0.zip" }, result.Select(v => v.FileName));
+        Assert.Equal("1.2.0", result[0].Version);
     }
 
     #endregion

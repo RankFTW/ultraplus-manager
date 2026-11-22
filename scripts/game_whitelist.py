@@ -45,6 +45,7 @@ GAME_WHITELIST = [
     "TheForeverWinter",
     "TheLastCaretaker",
     "TheOuterWorlds2",
+    "TheWitcher3",
     "TitanQuest2",
     "TormentedSouls2",
     "Voidbreaker",
@@ -86,5 +87,17 @@ GAME_WHITELIST = [
     "Palworld",
     "Wayfinder",
     "DragonSwordAwakening",
-    "HaloCampaignEvolved"
+    "HaloCampaignEvolved",
+    "BeastOfReincarnation",
+    "TheSinkingCity2",
+    "StarWarsZeroCompany",
+    "TheBloodOfDawnwalker",
+    "DuneAwakening",
+    "SilentHillTownfall",
+    "GearsOfWarEDay",
+    "StarWarsGalacticRacer",
+    "Hellraiser",
+    "ValorMortis",
+    "PhantomBladeZero",
+    "Gravhounds"
 ]

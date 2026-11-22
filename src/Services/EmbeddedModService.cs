@@ -39,6 +39,8 @@ namespace UltraPlusModManager.Services
 
         public async Task<bool> InstallMod(Game game)
         {
+            if (!string.IsNullOrWhiteSpace(game.ModSourceError))
+                throw new InvalidOperationException(game.ModSourceError);
             Windows.Storage.StorageFile file = null;
             bool skipUE4SS = false;
             bool downloadFromS3 = false;
@@ -563,6 +565,8 @@ namespace UltraPlusModManager.Services
             using var transaction = new ArchiveInstallTransaction();
             try
             {
+                if (!string.IsNullOrWhiteSpace(game.ModSourceError))
+                    throw new InvalidOperationException(game.ModSourceError);
                 LaunchScriptService.ValidateFileName(game.Config?.launch_script);
                 var basePath = GamePathService.GetInstallPath(game, _pathService);
                 var projectPath = game.Config?.install_root_only == true

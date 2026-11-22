@@ -14,6 +14,22 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\src\Models\ConsolePreferences.cs" Link="Shared\ConsolePreferences.cs" />
+    <Compile Include="..\..\src\Models\ConsoleKeySelection.cs" Link="Shared\ConsoleKeySelection.cs" />
+    <Compile Include="..\..\src\Services\ConsoleModEditor.cs" Link="Shared\ConsoleModEditor.cs" />
+    <Compile Include="..\..\src\Services\ConsoleConfigurationService.cs" Link="Shared\ConsoleConfigurationService.cs" />
+    <Compile Include="..\..\src\Services\GameExecutableResolver.cs" Link="Shared\GameExecutableResolver.cs" />
+    <Compile Include="..\..\src\Services\ExecutableDirectoryLayout.cs" Link="Shared\ExecutableDirectoryLayout.cs" />
+    <Compile Include="..\..\src\Services\UnsupportedGameLayout.cs" Link="Shared\UnsupportedGameLayout.cs" />
+    <Compile Include="..\..\src\Services\ModArchivePathMapper.cs" Link="Shared\ModArchivePathMapper.cs" />
+    <Compile Include="..\..\src\Services\ModArchive.cs" Link="Shared\ModArchive.cs" />
+    <Compile Include="..\..\src\Services\ArchiveTransferProgress.cs" Link="Shared\ArchiveTransferProgress.cs" />
+    <Compile Include="..\..\src\Services\ArchiveInstallTransaction.cs" Link="Shared\ArchiveInstallTransaction.cs" />
+    <Compile Include="..\..\src\Services\SteamManifestIndex.cs" Link="Shared\SteamManifestIndex.cs" />
+    <Compile Include="..\..\src\Services\SteamArtworkService.cs" Link="Shared\SteamArtworkService.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Data\UltraPlusSettings_FAQ.json" LogicalName="UltraPlusManager.Linux.Data.UltraPlusSettings_FAQ.json" />
     <EmbeddedResource Include="Data\UltraPlusSettings_UI.json" LogicalName="UltraPlusManager.Linux.Data.UltraPlusSettings_UI.json" />
     <EmbeddedResource Include="Data\UltraPlusSettings_name_overrides.json" LogicalName="UltraPlusManager.Linux.Data.UltraPlusSettings_name_overrides.json" />
@@ -47,5 +63,6 @@
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.1" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
+    <PackageReference Include="SharpCompress" Version="0.50.7" />
   </ItemGroup>
 </Project>

@@ -43,9 +43,9 @@
   },
   "EternalStrands": {
     "status": "green",
-    "nexus": "yellow",
+    "nexus": "green",
     "wiki": "green",
-    "notes": "Recently refactored to U+ 2.0, nexus needs to be updated"
+    "notes": ""
   },
   "Expedition33": {
     "status": "green",
@@ -87,13 +87,13 @@
     "status": "green",
     "nexus": "red",
     "wiki": "green",
-    "notes": "Recently refactored to U+ 2.0"
+    "notes": ""
   },
   "Hogwarts": {
     "status": "green",
-    "nexus": "yellow",
+    "nexus": "green",
     "wiki": "green",
-    "notes": "Nexus needs to be updated"
+    "notes": ""
   },
   "ImmortalsOfAveum": {
     "status": "green",
@@ -105,7 +105,7 @@
     "status": "green",
     "nexus": "green",
     "wiki": "green",
-    "notes": "U+ 1.0"
+    "notes": ""
   },
   "LordsOfTheFallen": {
     "status": "green",
@@ -126,10 +126,10 @@
     "notes": "No mod settings, pak only"
   },
   "MetalEden": {
-    "status": "yellow",
+    "status": "green",
     "nexus": "red",
     "wiki": "green",
-    "notes": "Needs to be updated for patches"
+    "notes": "Fixed lumen reflections recently and included mod enabler"
   },
   "MetalGearSolidDelta": {
     "status": "green",
@@ -156,10 +156,10 @@
     "notes": ""
   },
   "Persona3Reload": {
-    "status": "yellow",
-    "nexus": "red",
+    "status": "green",
+    "nexus": "green",
     "wiki": "green",
-    "notes": "WIP"
+    "notes": ""
   },
   "ProjectSilverfish": {
     "status": "green",
@@ -183,19 +183,19 @@
     "status": "green",
     "nexus": "yellow",
     "wiki": "green",
-    "notes": "Recently refactor to U+ 2.0"
+    "notes": ""
   },
   "RobocopUnfinishedBusiness": {
     "status": "green",
     "nexus": "yellow",
     "wiki": "green",
-    "notes": "Recently refactor to U+ 2.0"
+    "notes": ""
   },
   "Runescape": {
     "status": "green",
     "nexus": "yellow",
     "wiki": "green",
-    "notes": "Recently refactored to U+ 2.0, nexus needs to be updated"
+    "notes": "Nexus needs to be updated - they made the game significantly worse with Switch patch"
   },
   "SilentHill2": {
     "status": "green",
@@ -237,13 +237,13 @@
     "status": "green",
     "nexus": "red",
     "wiki": "green",
-    "notes": "Recently refactored to U+ 2.0"
+    "notes": ""
   },
   "Survivor": {
     "status": "green",
     "nexus": "yellow",
     "wiki": "green",
-    "notes": "Recently refactored to U+ 2.0, nexus needs to be updated"
+    "notes": ""
   },
   "SwordOfTheSea": {
     "status": "yellow",
@@ -264,10 +264,10 @@
     "notes": ""
   },
   "TheLastCaretaker": {
-    "status": "red",
+    "status": "green",
     "nexus": "red",
     "wiki": "green",
-    "notes": "Must use delayed injection UE4SS at https://www.nexusmods.com/thelastcaretaker/mods/4"
+    "notes": ""
   },
   "TheOuterWorlds2": {
     "status": "green",
@@ -309,7 +309,7 @@
     "status": "green",
     "nexus": "red",
     "wiki": "green",
-    "notes": "Recently refactored to U+ 2.0"
+    "notes": ""
   },
   "Witchfire": {
     "status": "green",
@@ -324,10 +324,10 @@
     "notes": ""
   },
   "VOIN": {
-    "status": "green",
+    "status": "red",
     "nexus": "red",
     "wiki": "green",
-    "notes": ""
+    "notes": "Broken by game patch"
   },
   "StarRupture": {
     "status": "green",
@@ -530,6 +530,24 @@
   "HaloCampaignEvolved": {
     "status": "green",
     "nexus": "green",
+    "wiki": "green",
+    "notes": ""
+  },
+  "BeastOfReincarnation": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "TheSinkingCity2": {
+    "status": "green",
+    "nexus": "red",
+    "wiki": "green",
+    "notes": ""
+  },
+  "StarWarsZeroCompany": {
+    "status": "green",
+    "nexus": "red",
     "wiki": "green",
     "notes": ""
   }

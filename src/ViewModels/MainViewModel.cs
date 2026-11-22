@@ -813,6 +813,8 @@ namespace UltraPlusModManager.ViewModels
 
         public ICommand RefreshGamesCommand { get; }
         public ICommand InstallModCommand { get; }
+        public ICommand DismissNewSettingsCommand { get; }
+        public ICommand ChangeModSourceCommand { get; }
         public ICommand UpdateModCommand { get; }
         public ICommand UninstallModCommand { get; }
         public ICommand OpenConfigCommand { get; }
@@ -982,6 +984,7 @@ namespace UltraPlusModManager.ViewModels
                 }
             }
             _showDefaults = preferences.ShowDefaults;
+            _settingHighlightDurationSeconds = SettingHighlightPolicy.NormalizeDuration(preferences.SettingHighlightDurationSeconds);
             _showPerformanceCost = preferences.ShowPerformanceCost;
             _showCategories = preferences.ShowCategories;
             _isAddonsCollapsed = !preferences.AddonsExpanded;
@@ -1005,6 +1008,13 @@ namespace UltraPlusModManager.ViewModels
 
             RefreshGamesCommand = new RelayCommand(() => RefreshGames());
             InstallModCommand = new RelayCommand(() => InstallMod());
+            DismissNewSettingsCommand = new RelayCommand(() =>
+            {
+                if (SelectedGame == null || _newSettingsTracker == null) return;
+                _newSettingsTracker.Dismiss(SelectedGame.Name);
+                RebuildConfigCategoryGroups();
+            });
+            ChangeModSourceCommand = new RelayCommand(async () => await ChangeModSource());
             UpdateModCommand = new RelayCommand(async () => await UpdateMod());
             UninstallModCommand = new RelayCommand(async () => await UninstallMod());
             OpenConfigCommand = new RelayCommand(() => OpenConfig());
@@ -1377,6 +1387,98 @@ namespace UltraPlusModManager.ViewModels
             }
         }
 
+        private async Task ChangeModSource()
+        {
+            var game = SelectedGame;
+            if (game == null || IsLoading) return;
+            var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+            preferences.GenericModOverrides ??= new Dictionary<string, GenericModOverride>();
+            preferences.GenericModOverrides.TryGetValue(game.Name, out var current);
+            var selector = new ComboBox
+            {
+                Header = "Mod source",
+                ItemsSource = new[] { "Automatic", "UE4 Generic", "UE5 Generic" },
+                SelectedIndex = current == null ? 0 : current.EngineVersion == 4 ? 1 : 2
+            };
+            var executable = new TextBox
+            {
+                Header = "Game executable (correct this if detection is wrong)",
+                Text = current?.ExecutablePath ?? game.GetExecutablePath() ?? string.Empty
+            };
+            var panel = new StackPanel { Spacing = 12 };
+            panel.Children.Add(selector);
+            panel.Children.Add(executable);
+            panel.Children.Add(new TextBlock
+            {
+                Text = "Switching sources removes the tracked current mod first, then opens installation for the selected source. You will choose whether to retain UE4SS. Saved library presets remain available. If installation is cancelled or fails after removal, the old mod is not restored. Generic compatibility is not guaranteed. Close the game before continuing.",
+                TextWrapping = TextWrapping.Wrap
+            });
+            var dialog = new ContentDialog
+            {
+                Title = $"Mod Source — {game.DisplayName}", Content = panel,
+                PrimaryButtonText = "Switch and Install", CloseButtonText = "Cancel",
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            IsLoading = true;
+            try
+            {
+                game.UpdateStatus();
+                if (game.Status.IsRunning)
+                    throw new InvalidOperationException("Close the game before changing its mod source.");
+                GenericModOverride source = selector.SelectedIndex == 0 ? null : new GenericModOverride
+                {
+                    EngineVersion = selector.SelectedIndex == 1 ? 4 : 5,
+                    ExecutablePath = executable.Text.Trim()
+                };
+                // Validate the target layout before removing any installed files.
+                var target = source == null ? null : _gameDetectionService.CreateGenericOverride(game, source);
+                target?.UpdateStatus();
+                if (target?.Status.IsRunning == true)
+                    throw new InvalidOperationException("Close the target game before installing the generic mod.");
+                if (game.HasUltraPlus && !await _modService.UninstallMod(game)) return;
+
+                // Reload preferences after dialogs so unrelated preference changes are preserved.
+                preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+                preferences.GenericModOverrides ??= new Dictionary<string, GenericModOverride>();
+                if (source == null) preferences.GenericModOverrides.Remove(game.Name);
+                else preferences.GenericModOverrides[game.Name] = source;
+                _dataService.SaveData("preferences.json", preferences);
+
+                if (target == null)
+                {
+                    RefreshGames();
+                    IsLoading = true;
+                    target = _allGames.FirstOrDefault(item => item.Name == game.Name)
+                        ?? throw new InvalidOperationException("Automatic detection could not find this game. Add its correct executable manually.");
+                }
+                else
+                {
+                    var index = _allGames.IndexOf(game);
+                    if (index >= 0) _allGames[index] = target;
+                    FilterGames();
+                }
+                SelectedGame = target;
+                await _modService.InstallMod(target);
+            }
+            catch (Exception exception)
+            {
+                Debug.WriteLine($"Mod source switch failed: {exception}");
+                await ShowPresetMessage("Mod Source Change", exception.Message);
+            }
+            finally
+            {
+                var selected = SelectedGame;
+                if (selected != null)
+                {
+                    var (hasPak, hasUE4SS, _) = _gameDetectionService.CheckUltraPlusComponents(selected, selected.Name);
+                    selected.UpdateUltraPlusStatus(hasPak, hasUE4SS);
+                    SelectedGame = selected;
+                }
+                IsLoading = false;
+            }
+        }
+
         private async void InstallMod()
         {
             if (SelectedGame == null) return;
@@ -1529,6 +1631,15 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
+        private int _settingHighlightDurationSeconds = 30;
+
+        public void UpdateSettingHighlightDuration(int seconds)
+        {
+            _settingHighlightDurationSeconds = SettingHighlightPolicy.NormalizeDuration(seconds);
+            foreach (var setting in ConfigSettings)
+                setting.ConfigureHighlighting(_settingHighlightDurationSeconds);
+        }
+
         private void LoadConfig()
         {
             try
@@ -1548,6 +1659,7 @@ namespace UltraPlusModManager.ViewModels
                             if (_configService.UpdateExistingSettings(ConfigSettings.ToList(), configPath, SelectedGame))
                             {
                                 LoadPresets(configPath);
+                                ObserveConfigSettings();
                                 RebuildConfigCategoryGroups();
                                 return;
                             }
@@ -1582,6 +1694,7 @@ namespace UltraPlusModManager.ViewModels
                         
                         foreach (var setting in settings)
                         {
+                            setting.ConfigureHighlighting(_settingHighlightDurationSeconds);
                             setting.PropertyChanged += Setting_PropertyChanged;
                             setting.UseFriendlyName = _useFriendlySettingNames;
                             setting.ShowDefaults = _showDefaults;
@@ -1595,6 +1708,7 @@ namespace UltraPlusModManager.ViewModels
                             if (setting.ShowCategoryHeader) lastCategory = setting.Category;
                             StandardSettings.Add(setting);
                         }
+                        ObserveConfigSettings();
                         RebuildConfigCategoryGroups();
                         
                         LoadPresets(configPath);
@@ -1619,8 +1733,31 @@ namespace UltraPlusModManager.ViewModels
             }
         }
 
+        private NewSettingsTracker _newSettingsTracker;
+        public bool HasNewSettings => SelectedGame != null && _newSettingsTracker != null &&
+            ConfigSettings.Any(setting => _newSettingsTracker.IsNew(SelectedGame.Name, setting.Key));
+
+        private void ObserveConfigSettings()
+        {
+            if (SelectedGame == null || ConfigSettings.Count == 0) return;
+            _newSettingsTracker ??= new NewSettingsTracker(
+                _dataService.LoadData<Dictionary<string, HashSet<string>>>("known_config_settings.json"));
+            if (_newSettingsTracker.Observe(SelectedGame.Name, ConfigSettings.Select(setting => setting.Key)))
+            {
+                try
+                {
+                    _dataService.SaveData("known_config_settings.json", _newSettingsTracker.KnownSettings);
+                }
+                catch (Exception exception)
+                {
+                    Debug.WriteLine($"Unable to save known configuration settings: {exception.Message}");
+                }
+            }
+        }
+
         private void RebuildConfigCategoryGroups()
         {
+            OnPropertyChanged(nameof(HasNewSettings));
             StandardConfigCategories.Clear();
             AvailableConfigCategories.Clear();
 
@@ -1633,7 +1770,17 @@ namespace UltraPlusModManager.ViewModels
                 || ContainsSearchText(setting.Category, query)
                 || ContainsSearchText(setting.Value, query);
 
-            AddCategoryGroups(StandardSettings.Where(Matches), StandardConfigCategories, hasQuery);
+            bool IsNew(ConfigSetting setting) => SelectedGame != null &&
+                _newSettingsTracker?.IsNew(SelectedGame.Name, setting.Key) == true;
+            var newSettings = StandardSettings.Where(setting => IsNew(setting) && Matches(setting)).ToList();
+            if (newSettings.Count > 0)
+            {
+                var group = new ConfigCategoryGroup { Name = "New Settings", ShowHeader = true };
+                foreach (var setting in newSettings) group.Settings.Add(setting);
+                StandardConfigCategories.Add(group);
+                AvailableConfigCategories.Add(group.Name);
+            }
+            AddCategoryGroups(StandardSettings.Where(setting => !IsNew(setting) && Matches(setting)), StandardConfigCategories, hasQuery);
 
             foreach (var category in StandardSettings
                          .Select(setting => GetConfigCategoryName(setting.Category))
@@ -1755,13 +1902,20 @@ namespace UltraPlusModManager.ViewModels
 
         private void LoadPresets(string configPath)
         {
+            var presets = _configService.GetAvailablePresets(configPath, SelectedGame);
+            MigrateCustomPresetsToLibrary(configPath, presets);
+            RefreshPresetList(configPath);
+        }
+
+        private void RefreshPresetList(string configPath)
+        {
             AvailablePresets.Clear();
             AvailablePresets.Add(SavePresetAction);
             AvailablePresets.Add(ManageSavedPresetsAction);
             AvailablePresets.Add(ImportPresetAction);
             var presets = _configService.GetAvailablePresets(configPath, SelectedGame);
-            MigrateCustomPresetsToLibrary(configPath, presets);
-            foreach (var preset in presets.OrderBy(p => p.StartsWith("uplus_", StringComparison.OrdinalIgnoreCase) ? -1 : Array.IndexOf(QualityPresetOrder, p.ToLower())))
+            var orderedPresets = presets.OrderBy(p => p.StartsWith("uplus_", StringComparison.OrdinalIgnoreCase) ? -1 : Array.IndexOf(QualityPresetOrder, p.ToLower()));
+            foreach (var preset in _presetLibraryService.GetAvailablePresetNames(SelectedGame?.Name, orderedPresets))
             {
                 AvailablePresets.Add(preset);
             }
@@ -1803,6 +1957,13 @@ namespace UltraPlusModManager.ViewModels
         {
             if (SelectedGame?.HasUltraPlus == true && !string.IsNullOrEmpty(presetName))
             {
+                var savedPreset = _presetLibraryService.GetPreset(SelectedGame.Name, presetName);
+                if (savedPreset != null)
+                {
+                    await RestoreSavedPreset(savedPreset);
+                    return;
+                }
+
                 var configPath = SelectedGame.GetConfigPath();
                 if (configPath != null)
                 {
@@ -1867,7 +2028,7 @@ namespace UltraPlusModManager.ViewModels
             {
                 if (oldValues.TryGetValue(setting.Key, out var oldValue) && oldValue != setting.Value)
                 {
-                    setting.IsHighlighted = true;
+                    setting.HighlightChange();
                     _configService.UpdatePerformanceCost(setting);
                 }
             }
@@ -1879,14 +2040,6 @@ namespace UltraPlusModManager.ViewModels
                 ScrollToSettingRequested?.Invoke(firstChanged);
             }
 
-            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
-            timer.Tick += (s, e) =>
-            {
-                foreach (var setting in ConfigSettings)
-                    setting.IsHighlighted = false;
-                timer.Stop();
-            };
-            timer.Start();
         }
 
         /// <summary>
@@ -2055,15 +2208,16 @@ namespace UltraPlusModManager.ViewModels
         /// Applies a set of key/value overrides to the live settings, validating each value against
         /// the setting's options and numeric range. Returns the number of compatible values applied.
         /// </summary>
-        private int ApplyOverrideValues(IReadOnlyDictionary<string, string> overrides)
+        private int ApplyOverrideValues(IReadOnlyDictionary<string, string> overrides, IEnumerable<ConfigSetting> targetSettings = null)
         {
             if (overrides == null || overrides.Count == 0) return 0;
 
             var appliedCount = 0;
+            var settings = targetSettings ?? ConfigSettings;
 
             foreach (var kvp in overrides)
             {
-                var setting = ConfigSettings.FirstOrDefault(s =>
+                var setting = settings.FirstOrDefault(s =>
                     string.Equals(s.Key, kvp.Key, StringComparison.OrdinalIgnoreCase));
                 if (setting == null) continue;
 
@@ -2176,6 +2330,8 @@ namespace UltraPlusModManager.ViewModels
                         presetName,
                         description,
                         settings);
+                    var configPath = SelectedGame.GetConfigPath();
+                    if (configPath != null) RefreshPresetList(configPath);
                 }
                 catch (Exception ex)
                 {
@@ -2183,6 +2339,24 @@ namespace UltraPlusModManager.ViewModels
                     await ShowPresetMessage("Save Failed", "The preset could not be saved. Please try again.");
                 }
             }
+        }
+
+        public async Task ApplyPresetHotkey(SavedGamePreset preset, string foregroundExecutable)
+        {
+            if (IsLoading) return;
+            var game = _allGames.FirstOrDefault(item =>
+                string.Equals(item.Name, preset.GameKey, StringComparison.OrdinalIgnoreCase));
+            if (game?.HasUltraPlus != true || !string.Equals(game.GetExecutablePath(),
+                foregroundExecutable, StringComparison.OrdinalIgnoreCase)) return;
+
+            var configPath = game.GetConfigPath();
+            if (configPath == null) return;
+            var currentPreset = _presetLibraryService.GetPreset(game.Name, preset.Name);
+            if (currentPreset == null) return;
+            var settings = _configService.LoadConfig(configPath, game);
+            if (ApplyOverrideValues(currentPreset.Settings, settings) == 0) return;
+            await _configService.SaveConfig(configPath, settings);
+            Debug.WriteLine($"Applied preset shortcut '{preset.Name}' for {game.Name}.");
         }
 
         public IReadOnlyList<SavedGamePreset> GetAllSavedPresets()
@@ -2265,8 +2439,15 @@ namespace UltraPlusModManager.ViewModels
             };
             if (await confirmDialog.ShowAsync() != ContentDialogResult.Primary) return false;
 
-            return _presetLibraryService.DeletePreset(preset.GameKey, preset.Name);
+            var deleted = _presetLibraryService.DeletePreset(preset.GameKey, preset.Name);
+            if (deleted) Views.MainWindow.RefreshPresetHotkeys();
+            var configPath = SelectedGame?.GetConfigPath();
+            if (deleted && configPath != null) RefreshPresetList(configPath);
+            return deleted;
         }
+
+        public bool IsSavedPreset(string presetName) =>
+            _presetLibraryService.GetPreset(SelectedGame?.Name, presetName) != null;
 
         private static async Task ShowPresetMessage(string title, string message)
         {
@@ -2283,6 +2464,13 @@ namespace UltraPlusModManager.ViewModels
         private async Task DeletePreset(string presetName)
         {
             if (SelectedGame?.HasUltraPlus != true || string.IsNullOrEmpty(presetName)) return;
+
+            var savedPreset = _presetLibraryService.GetPreset(SelectedGame.Name, presetName);
+            if (savedPreset != null)
+            {
+                await DeleteSavedPreset(savedPreset);
+                return;
+            }
             
             var configPath = SelectedGame.GetConfigPath();
             if (configPath == null) return;
@@ -2387,17 +2575,9 @@ namespace UltraPlusModManager.ViewModels
                 foreach (var setting in ConfigSettings)
                 {
                     if (oldValues.TryGetValue(setting.Key, out var oldValue) && oldValue != setting.Value)
-                        setting.IsHighlighted = true;
+                        setting.HighlightChange();
                 }
                 
-                var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
-                timer.Tick += (s, e) =>
-                {
-                    foreach (var setting in ConfigSettings)
-                        setting.IsHighlighted = false;
-                    timer.Stop();
-                };
-                timer.Start();
                 
                 foreach (var setting in ConfigSettings)
                     setting.PropertyChanged += Setting_PropertyChanged;

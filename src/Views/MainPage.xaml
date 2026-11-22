@@ -445,6 +445,7 @@
                                                     <MenuFlyoutItem Text="Wiki" Tag="{Binding SelectedGame.WikiUrl}" Click="OpenWebLink_Click"
                                                                     Visibility="{Binding SelectedGame.HasWikiUrl, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                                     <MenuFlyoutItem Text="Game Information Help" Click="GameInfoHelp_Click"/>
+                                                    <MenuFlyoutItem Text="Change Mod Source…" Command="{Binding ChangeModSourceCommand}"/>
                                                     <MenuFlyoutSeparator/>
                                                     <MenuFlyoutItem Text="Performance Table" Command="{Binding ExportConfigTableCommand}"
                                                                     Visibility="{Binding SelectedGame.HasUltraPlusUE4SS, Converter={StaticResource BoolToVisibilityConverter}}"/>
@@ -473,6 +474,7 @@
                                             <Run Text="Platform: "/>
                                             <Run Text="{Binding SelectedGame.Platform}"/>
                                         </TextBlock>
+                                        <TextBlock Text="{Binding SelectedGame.ModSourceDisplay}" Opacity="0.7" Margin="0,2"/>
                                         <TextBlock FontSize="{ThemeResource BaseTextBlockFontSize}" Margin="0,2"
                                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
                                             <Run Text="Path: "/>
@@ -687,6 +689,10 @@
                                         <Button x:Name="ConfigureKeybindsButton" Content="Configure Keybinds" Click="ConfigureKeybinds_Click" 
                                                 MinHeight="32" Margin="0,0,8,4" Padding="12,4"
                                             Visibility="Collapsed"/>
+                                        <Button Content="Dismiss New Settings" Command="{Binding DismissNewSettingsCommand}"
+                                            Visibility="{Binding HasNewSettings, Converter={StaticResource BoolToVisibilityConverter}}"
+                                            MinHeight="32" Margin="0,0,8,4" Padding="12,4"
+                                            ToolTipService.ToolTip="Return newly added settings to their normal categories. Otherwise they stay grouped for this session."/>
                                         <Button x:Name="ConfigShowButton" Content="Show..." MinHeight="32" Margin="0,0,8,4" Padding="12,4">
                                             <Button.Flyout>
                                                 <MenuFlyout>

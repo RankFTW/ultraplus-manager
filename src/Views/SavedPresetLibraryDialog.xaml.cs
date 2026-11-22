@@ -20,6 +20,8 @@ namespace UltraPlusModManager.Views
         private readonly string _currentGameKey;
         private readonly string _currentGameDisplayName;
         private readonly List<SavedGamePreset> _presets;
+        private uint _hotkeyModifiers;
+        private uint _hotkeyKey;
 
         public SavedGamePreset SelectedPreset => PresetList.SelectedItem as SavedGamePreset;
         public string SelectedSourceGameKey =>
@@ -75,6 +77,8 @@ namespace UltraPlusModManager.Views
             IsPrimaryButtonEnabled = false;
             IsSecondaryButtonEnabled = false;
             Opened += OnOpened;
+            Closed += (_, _) => MainWindow.SuspendPresetHotkeys(false);
+            HotkeyStatusText.Text = MainWindow.PresetHotkeyStatus ?? string.Empty;
         }
 
         private void SourceGameComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -114,10 +118,61 @@ namespace UltraPlusModManager.Views
             var hasSelection = SelectedPreset != null;
             IsPrimaryButtonEnabled = hasSelection;
             IsSecondaryButtonEnabled = hasSelection;
+            HotkeyBox.IsEnabled = hasSelection;
+            SaveHotkeyButton.IsEnabled = false;
+            ClearHotkeyButton.IsEnabled = hasSelection && SelectedPreset.HotkeyKey != 0;
+            _hotkeyModifiers = SelectedPreset?.HotkeyModifiers ?? 0;
+            _hotkeyKey = SelectedPreset?.HotkeyKey ?? 0;
+            UpdateHotkeyText();
+        }
+
+        private void UpdateHotkeyText()
+        {
+            var parts = new List<string>();
+            if ((_hotkeyModifiers & 2) != 0) parts.Add("Ctrl");
+            if ((_hotkeyModifiers & 1) != 0) parts.Add("Alt");
+            if ((_hotkeyModifiers & 4) != 0) parts.Add("Shift");
+            if (_hotkeyKey != 0) parts.Add(((Windows.System.VirtualKey)_hotkeyKey).ToString());
+            HotkeyBox.Text = string.Join("+", parts);
+        }
+
+        private void HotkeyBox_PreviewKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+        {
+            if (e.Key == Windows.System.VirtualKey.Tab) return;
+            e.Handled = true;
+            var key = (uint)e.Key;
+            if (key == 0x10 || key == 0x11 || key == 0x12) return;
+            _hotkeyModifiers = 0;
+            bool IsDown(Windows.System.VirtualKey modifier) =>
+                (Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(modifier) &
+                 Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
+            if (IsDown(Windows.System.VirtualKey.Control)) _hotkeyModifiers |= 2;
+            if (IsDown(Windows.System.VirtualKey.Menu)) _hotkeyModifiers |= 1;
+            if (IsDown(Windows.System.VirtualKey.Shift)) _hotkeyModifiers |= 4;
+            _hotkeyKey = key;
+            UpdateHotkeyText();
+            SaveHotkeyButton.IsEnabled = SelectedPreset != null;
+        }
+
+        private void SaveHotkey_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e) => SaveHotkey(_hotkeyModifiers, _hotkeyKey);
+        private void ClearHotkey_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e) => SaveHotkey(0, 0);
+
+        private void SaveHotkey(uint modifiers, uint key)
+        {
+            if (SelectedPreset == null) return;
+            var error = MainWindow.AssignPresetHotkey(SelectedPreset, modifiers, key);
+            HotkeyStatusText.Text = error ?? (key == 0 ? "Shortcut cleared." : "Shortcut saved. Active only while this preset's game is in the foreground.");
+            if (error != null) return;
+            _hotkeyModifiers = SelectedPreset.HotkeyModifiers;
+            _hotkeyKey = SelectedPreset.HotkeyKey;
+            UpdateHotkeyText();
+            SaveHotkeyButton.IsEnabled = false;
+            ClearHotkeyButton.IsEnabled = key != 0;
         }
 
         private void OnOpened(ContentDialog sender, ContentDialogOpenedEventArgs args)
         {
+            MainWindow.SuspendPresetHotkeys(true);
             var available = XamlRoot?.Size;
             if (available == null) return;
 

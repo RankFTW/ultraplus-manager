@@ -21,8 +21,9 @@ public static class UltraPlusInstallDetector
         var contentPath = Path.Combine(gamePath, ueGamePath);
         var binariesPath = Path.Combine(contentPath, "Binaries");
 
-        string? winFolder = null;
-        if (Directory.Exists(binariesPath))
+        string? winFolder = UltraPlusModManager.Services.ExecutableDirectoryLayout.GetDirectory(
+            gamePath, config?.executable_directory);
+        if (winFolder == null && Directory.Exists(binariesPath))
         {
             try
             {

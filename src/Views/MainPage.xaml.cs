@@ -502,7 +502,8 @@ namespace UltraPlusModManager.Views
                     presetName != MainViewModel.ImportPresetAction)
                 {
                     var configPath = ViewModel.SelectedGame?.GetConfigPath();
-                    if (configPath != null && ViewModel.ConfigService.IsCustomPreset(configPath, presetName))
+                    if (ViewModel.IsSavedPreset(presetName) ||
+                        (configPath != null && ViewModel.ConfigService.IsCustomPreset(configPath, presetName)))
                     {
                         button.Opacity = 1;
                     }

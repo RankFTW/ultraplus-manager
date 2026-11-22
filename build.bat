@@ -2,7 +2,6 @@
 echo Building UltraPlus Mod Manager...
 
 py .\update_version.py
-py .\scripts\build_game_data.py
 dotnet clean -c Release -p:Platform=x64
 dotnet publish -c Release -p:Platform=x64
 

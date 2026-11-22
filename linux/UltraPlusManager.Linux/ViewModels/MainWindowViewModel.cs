@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using UltraPlusManager.Linux.Models;
 using UltraPlusManager.Linux.Services;
+using UltraPlusModManager.Services;
 
 namespace UltraPlusManager.Linux.ViewModels;
 
@@ -106,6 +107,28 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _ue4ssUpdateStatus = string.Empty;
 
+    private const string DefaultTransferStatus = "Processing...";
+    private int _transferGeneration;
+    private System.Threading.CancellationTokenSource? _transferCancellation;
+
+    /// <summary>Download/extraction percentage shown by the loading indicators.</summary>
+    [ObservableProperty]
+    private double _transferPercent;
+
+    /// <summary>False until a download or extraction with a known size reports progress.</summary>
+    [ObservableProperty]
+    private bool _isTransferDeterminate;
+
+    [ObservableProperty]
+    private string _transferStatus = DefaultTransferStatus;
+
+    /// <summary>
+    /// True while a download or extraction can still be cancelled (and rolled back). Withdrawn
+    /// once extraction completes, since the remaining install steps are quick.
+    /// </summary>
+    [ObservableProperty]
+    private bool _canCancelTransfer;
+
     /// <summary>Static FAQ content, loaded once at startup.</summary>
     public IReadOnlyList<FaqEntry> FaqEntries => _faqService.GetEntries();
 
@@ -128,12 +151,16 @@ public partial class MainWindowViewModel : ViewModelBase
     /// The view subscribes to this to show the native dialog.
     /// </summary>
     public event Func<Task<string?>>? RequestFolderPicker;
+    public event Func<Task<string?>>? RequestManualGameLocation;
+    public event Func<string, Task<int?>>? RequestGenericEngine;
+
+    private GenericGameService GenericGames => new(new PathService());
 
     /// <summary>
-    /// Event raised when a file picker dialog should be shown for ZIP files.
+    /// Event raised when a file picker dialog should be shown for mod archives (ZIP or 7z).
     /// The view subscribes to this to show the native dialog.
     /// </summary>
-    public event Func<Task<string?>>? RequestZipFilePicker;
+    public event Func<Task<string?>>? RequestArchiveFilePicker;
 
     /// <summary>
     /// Event raised once a preset has been shared, so the view can display the code
@@ -754,13 +781,81 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (SelectedGame == null || addon == null) return;
 
+        IsLoading = true;
         StatusMessage = $"Installing addon {addon.Name}...";
-        var success = await _addonService.InstallAddonAsync(SelectedGame, addon);
-        StatusMessage = success
-            ? $"Installed addon {addon.Name}"
-            : $"Failed to install addon {addon.Name}";
+        try
+        {
+            var (progress, cancellationToken) = StartTransfer();
+            var success = await _addonService.InstallAddonAsync(SelectedGame, addon, progress, cancellationToken);
+            StatusMessage = success
+                ? $"Installed addon {addon.Name}"
+                : WasTransferCancelled
+                    ? $"Cancelled installing addon {addon.Name}"
+                    : $"Failed to install addon {addon.Name}";
+        }
+        finally
+        {
+            EndTransfer();
+            IsLoading = false;
+        }
 
         await LoadAddonsAsync(SelectedGame);
+    }
+
+    /// <summary>
+    /// Resets the loading indicators and returns a reporter that drives them plus the token the
+    /// Cancel button trips. Reports belonging to an earlier transfer are dropped, since Progress
+    /// posts them asynchronously.
+    /// </summary>
+    private (IProgress<ArchiveTransferProgress> Progress, System.Threading.CancellationToken CancellationToken) StartTransfer()
+    {
+        EndTransfer();
+        var generation = _transferGeneration;
+        _transferCancellation = new System.Threading.CancellationTokenSource();
+        CanCancelTransfer = true;
+
+        var progress = new Progress<ArchiveTransferProgress>(report =>
+        {
+            if (generation != _transferGeneration || WasTransferCancelled) return;
+            IsTransferDeterminate = report.IsDeterminate;
+            TransferPercent = report.Percent;
+
+            if (report.Stage == ArchiveTransferStage.Extracting &&
+                report.IsDeterminate &&
+                report.CompletedBytes >= report.TotalBytes)
+            {
+                CanCancelTransfer = false;
+                TransferStatus = "Finishing...";
+                return;
+            }
+
+            TransferStatus = report.Describe();
+        });
+
+        return (progress, _transferCancellation.Token);
+    }
+
+    private bool WasTransferCancelled => _transferCancellation?.IsCancellationRequested == true;
+
+    /// <summary>Cancels the running download or extraction; the service rolls the install back.</summary>
+    [RelayCommand]
+    private void CancelTransfer()
+    {
+        if (!CanCancelTransfer || _transferCancellation == null) return;
+        CanCancelTransfer = false;
+        TransferStatus = "Cancelling...";
+        _transferCancellation.Cancel();
+    }
+
+    private void EndTransfer()
+    {
+        _transferGeneration++;
+        _transferCancellation?.Dispose();
+        _transferCancellation = null;
+        CanCancelTransfer = false;
+        IsTransferDeterminate = false;
+        TransferPercent = 0;
+        TransferStatus = DefaultTransferStatus;
     }
 
     /// <summary>
@@ -792,12 +887,8 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             await Task.Run(async () =>
             {
-                var gameData = _gameDatabaseService.LoadLocalDatabase();
-                if (gameData?.SupportedGames == null)
-                {
-                    StatusMessage = "No game data available";
-                    return;
-                }
+                var gameData = _gameDatabaseService.LoadLocalDatabase() ?? new GameData();
+                gameData.SupportedGames ??= new();
 
                 // Detect installed games on background thread. Steam runs first since it's
                 // the primary/most common source; Lutris and Heroic only fill in games Steam
@@ -806,6 +897,17 @@ public partial class MainWindowViewModel : ViewModelBase
                 var allGames = _steamDetectionService.DetectInstalledGames(gameData);
                 _lutrisDetectionService.FillInInstalledGames(allGames, gameData);
                 _heroicDetectionService.FillInInstalledGames(allGames, gameData);
+                string? genericError = null;
+                try
+                {
+                    foreach (var generic in GenericGames.LoadGames())
+                    {
+                        if (!allGames.Any(game => game.IsInstalled &&
+                            System.IO.Path.GetFullPath(System.IO.Path.Combine(game.Path, game.Config?.ue_game_path ?? "")) == generic.Path))
+                            allGames.Add(generic);
+                    }
+                }
+                catch (Exception ex) { genericError = $" Could not load manual games: {ex.Message}"; }
                 var installedCount = allGames.Count(g => g.IsInstalled);
                 
                 // Set thumbnail paths for all games
@@ -837,7 +939,7 @@ public partial class MainWindowViewModel : ViewModelBase
                             NotInstalledGames.Add(game);
                     }
 
-                    StatusMessage = $"Found {installedCount} installed games ({allGames.Count} supported)";
+                    StatusMessage = $"Found {installedCount} installed games ({allGames.Count} total){genericError}";
                 });
             });
 
@@ -1190,6 +1292,59 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     /// <summary>
+    /// Adds a game from an executable or installation folder.
+    /// </summary>
+    [RelayCommand]
+    private async Task AddManualGameAsync()
+    {
+        if (RequestManualGameLocation == null) return;
+        try
+        {
+            var selection = await RequestManualGameLocation();
+            if (string.IsNullOrEmpty(selection)) return;
+            var layout = await Task.Run(() => GenericGameService.Detect(selection));
+            var existing = AllGames.FirstOrDefault(game => game.IsInstalled &&
+                (game.Path == layout.ProjectPath ||
+                 System.IO.Path.GetFullPath(System.IO.Path.Combine(game.Path, game.Config?.ue_game_path ?? "")) == layout.ProjectPath));
+            if (existing != null)
+            {
+                SelectedGame = existing;
+                StatusMessage = "This game is already in your list.";
+                return;
+            }
+            var database = _gameDatabaseService.LoadLocalDatabase();
+            var match = database?.SupportedGames == null ? null : GenericGameService.FindSupported(layout, database.SupportedGames);
+            string key;
+            if (match.HasValue)
+            {
+                var config = match.Value.Value;
+                var root = UltraPlusModManager.Services.GameExecutableResolver.InferInstallRootFromExecutable(
+                    new UltraPlusModManager.Services.GameExecutableSearchOptions
+                    {
+                        ExplicitExecutablePath = layout.ExecutablePath,
+                        ConfiguredExecutablePath = config.exe_path,
+                        UnrealProjectPath = config.ue_game_path
+                    });
+                key = match.Value.Key;
+                _manualOverrideService.SaveOverride(key, root);
+            }
+            else
+            {
+                if (RequestGenericEngine == null) return;
+                var engine = await RequestGenericEngine(layout.DisplayName);
+                if (!engine.HasValue) return;
+                var game = GenericGameService.Create(layout, engine.Value);
+                GenericGames.Save(game, layout, engine.Value);
+                key = game.Name;
+            }
+            await RefreshGamesAsync();
+            SelectedGame = AllGames.FirstOrDefault(game => game.Name == key);
+            StatusMessage = $"Added {layout.DisplayName}";
+        }
+        catch (Exception ex) { StatusMessage = $"Unable to add game: {ex.Message}"; }
+    }
+
+    /// <summary>
     /// Opens a folder picker to manually set a game's install path.
     /// </summary>
     [RelayCommand]
@@ -1216,6 +1371,20 @@ public partial class MainWindowViewModel : ViewModelBase
             StatusMessage = "Selected folder does not exist";
             return;
         }
+
+        if (GenericGameService.IsGeneric(game))
+        {
+            try
+            {
+                var layout = await Task.Run(() => GenericGameService.Detect(selectedPath));
+                var engine = game.Config?.mod_filename_prefixes?.FirstOrDefault() == "UE4_Generic" ? 4 : 5;
+                GenericGames.Save(game, layout, engine);
+                await RefreshGamesAsync();
+                SelectedGame = AllGames.FirstOrDefault(candidate => candidate.Name == game.Name);
+            }
+            catch (Exception ex) { StatusMessage = $"Unable to change game folder: {ex.Message}"; }
+            return;
+        }
         
         // Save the override
         _manualOverrideService.SaveOverride(game.Name, selectedPath);
@@ -1233,7 +1402,13 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (game == null || !game.HasManualOverride) return;
         
-        _manualOverrideService.RemoveOverride(game.Name);
+        if (GenericGameService.IsGeneric(game))
+        {
+            try { GenericGames.Remove(game.Name); }
+            catch (Exception ex) { StatusMessage = $"Unable to remove game: {ex.Message}"; return; }
+            if (SelectedGame == game) SelectedGame = null;
+        }
+        else _manualOverrideService.RemoveOverride(game.Name);
         StatusMessage = $"Removed manual override for {game.DisplayName}";
         
         // Refresh the game list to re-detect
@@ -1307,25 +1482,26 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             bool success;
+            var (progress, cancellationToken) = StartTransfer();
 
             // If a specific version is selected, install that version
             if (SelectedModVersion != null)
             {
                 StatusMessage = $"Installing v{SelectedModVersion.Version} for {SelectedGame.DisplayName}...";
-                success = await _modService.InstallModVersionAsync(SelectedGame, SelectedModVersion);
+                success = await _modService.InstallModVersionAsync(SelectedGame, SelectedModVersion, progress, cancellationToken);
             }
             else if (AvailableModVersions.Count > 0)
             {
                 // Install the latest version (first in the list)
                 var latestVersion = AvailableModVersions.First();
                 StatusMessage = $"Installing v{latestVersion.Version} for {SelectedGame.DisplayName}...";
-                success = await _modService.InstallModVersionAsync(SelectedGame, latestVersion);
+                success = await _modService.InstallModVersionAsync(SelectedGame, latestVersion, progress, cancellationToken);
             }
             else
             {
                 // Fall back to InstallFromS3Async which fetches versions itself
                 StatusMessage = $"Installing mod for {SelectedGame.DisplayName}...";
-                success = await _modService.InstallFromS3Async(SelectedGame);
+                success = await _modService.InstallFromS3Async(SelectedGame, progress, cancellationToken);
             }
 
             if (success)
@@ -1340,12 +1516,15 @@ public partial class MainWindowViewModel : ViewModelBase
                 LoadGameConfig(SelectedGame);
                 LoadPresets(SelectedGame);
                 
-                StatusMessage = $"Successfully installed mod for {SelectedGame.DisplayName}";
-                _ = UpdateUE4SSInBackgroundAsync(SelectedGame);
+                StatusMessage = $"Successfully installed mod for {SelectedGame.DisplayName}" +
+                    (string.IsNullOrEmpty(_modService.LastInstallWarning) ? "" : ". Warning: " + _modService.LastInstallWarning);
+                _ = UpdateUE4SSInBackgroundAsync(SelectedGame, _modService.LastInstallWarning);
             }
             else
             {
-                StatusMessage = $"Failed to install mod for {SelectedGame.DisplayName}";
+                StatusMessage = WasTransferCancelled
+                    ? $"Cancelled installing mod for {SelectedGame.DisplayName}"
+                    : $"Failed to install mod for {SelectedGame.DisplayName}";
             }
         }
         catch (Exception ex)
@@ -1354,6 +1533,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         finally
         {
+            EndTransfer();
             IsLoading = false;
             InstallModCommand.NotifyCanExecuteChanged();
             InstallFromFileCommand.NotifyCanExecuteChanged();
@@ -1362,8 +1542,8 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Installs a mod from a local ZIP file.
-    /// Opens a file picker to select the ZIP file.
+    /// Installs a mod from a local ZIP or 7z file.
+    /// Opens a file picker to select the archive.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanInstallMod))]
     private async Task InstallFromFileAsync()
@@ -1375,8 +1555,8 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         // Request file picker from the view
-        var selectedPath = RequestZipFilePicker != null 
-            ? await RequestZipFilePicker.Invoke() 
+        var selectedPath = RequestArchiveFilePicker != null 
+            ? await RequestArchiveFilePicker.Invoke() 
             : null;
 
         if (string.IsNullOrEmpty(selectedPath))
@@ -1390,7 +1570,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
         try
         {
-            var success = await _modService.InstallFromFileAsync(SelectedGame, selectedPath);
+            var (progress, cancellationToken) = StartTransfer();
+            var success = await _modService.InstallFromFileAsync(SelectedGame, selectedPath, progress, cancellationToken);
 
             if (success)
             {
@@ -1404,12 +1585,15 @@ public partial class MainWindowViewModel : ViewModelBase
                 LoadGameConfig(SelectedGame);
                 LoadPresets(SelectedGame);
                 
-                StatusMessage = $"Successfully installed mod for {SelectedGame.DisplayName}";
-                _ = UpdateUE4SSInBackgroundAsync(SelectedGame);
+                StatusMessage = $"Successfully installed mod for {SelectedGame.DisplayName}" +
+                    (string.IsNullOrEmpty(_modService.LastInstallWarning) ? "" : ". Warning: " + _modService.LastInstallWarning);
+                _ = UpdateUE4SSInBackgroundAsync(SelectedGame, _modService.LastInstallWarning);
             }
             else
             {
-                StatusMessage = $"Failed to install mod for {SelectedGame.DisplayName}";
+                StatusMessage = WasTransferCancelled
+                    ? $"Cancelled installing mod for {SelectedGame.DisplayName}"
+                    : $"Failed to install mod for {SelectedGame.DisplayName}";
             }
         }
         catch (Exception ex)
@@ -1418,6 +1602,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         finally
         {
+            EndTransfer();
             IsLoading = false;
             InstallModCommand.NotifyCanExecuteChanged();
             InstallFromFileCommand.NotifyCanExecuteChanged();
@@ -1430,7 +1615,7 @@ public partial class MainWindowViewModel : ViewModelBase
     /// Runs invisibly in the background; failures are silent by design since this
     /// is a best-effort convenience, not part of the install itself.
     /// </summary>
-    private async Task UpdateUE4SSInBackgroundAsync(Game game)
+    private async Task UpdateUE4SSInBackgroundAsync(Game game, string? installWarning)
     {
         try
         {
@@ -1439,7 +1624,8 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
-                    StatusMessage = $"Successfully installed mod for {game.DisplayName} (UE4SS updated)";
+                    StatusMessage = $"Successfully installed mod for {game.DisplayName} (UE4SS updated)" +
+                        (string.IsNullOrEmpty(installWarning) ? "" : ". Warning: " + installWarning);
                 });
             }
         }

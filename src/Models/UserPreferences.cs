@@ -7,6 +7,7 @@ namespace UltraPlusModManager.Models
     {
         public string Theme { get; set; } = "Default"; // Default, Light, Dark
         public string LastSelectedGameKey { get; set; } = "";
+        public Dictionary<string, GenericModOverride> GenericModOverrides { get; set; } = new();
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public string DefaultGameKey { get; set; } // Legacy migration only
         public bool ShowCategorizedConfig { get; set; } = false; // Show categorized vs alphabetical config
@@ -21,11 +22,18 @@ namespace UltraPlusModManager.Models
         public bool StickyConfigHeaderEnabled { get; set; } = true;
         public bool GameSidebarVisible { get; set; } = true;
         public double FontSize { get; set; } = 14; // Base font size
+        public int SettingHighlightDurationSeconds { get; set; } = 30; // -1: always highlight non-default values
         public bool OverlayHotkeyEnabled { get; set; } = true; // Enable overlay hotkey
         public uint OverlayHotkeyModifiers { get; set; } = 0x0006; // MOD_CONTROL | MOD_SHIFT
         public uint OverlayHotkeyKey { get; set; } = 0x7A; // VK_F11
         public List<string> CustomGamePassPaths { get; set; } = new();
         public FirstTimeGuidance Guidance { get; set; } = new();
+    }
+
+    public class GenericModOverride
+    {
+        public int EngineVersion { get; set; }
+        public string ExecutablePath { get; set; } = "";
     }
 
     public class FirstTimeGuidance

@@ -8,6 +8,22 @@ def normalize_name(name):
     """Remove special characters and spaces for better matching"""
     return re.sub(r'[^a-zA-Z0-9]', '', name.lower())
 
+def normalize_executable_directory(game_key, value):
+    """Return the game's executable_directory as a relative forward-slash path, or "" when unset.
+
+    The directory (relative to the install root) holds the executable that loads UE4SS for games
+    that do not use <project>/Binaries/Win*. Absolute paths and ".." are rejected at build time.
+    """
+    if value is None or not str(value).strip():
+        return ""
+    normalized = str(value).strip().replace('\\', '/')
+    if normalized.startswith('/') or ':' in normalized:
+        raise ValueError(f"{game_key}: executable_directory must be relative to the install root: {value!r}")
+    segments = [segment.strip() for segment in normalized.split('/') if segment.strip() not in ('', '.')]
+    if '..' in segments:
+        raise ValueError(f"{game_key}: executable_directory must not contain '..': {value!r}")
+    return '/'.join(segments)
+
 def build_game_data():
     games_dir = "game_configs/games"
     output_file = "src/Data/GeneratedGameData.cs"
@@ -259,10 +275,20 @@ def build_game_data():
             "no_ue4ss": config.get("flags", {}).get("no_ue4ss", config.get("no_ue4ss", False)),
             "install_root_only": config.get("flags", {}).get("install_root_only", False),
             "mod_filename_prefixes": config.get("mod_filename_prefixes", []),
+            # Relative path of a third-party mod enabler the game needs before Ultra+ can load.
+            # Empty when the game has no such prerequisite.
+            "mod_enabler_path": config.get("mod_enabler_path") or "",
             "note": config.get("note", ""),
             "addons": [],
             "launch_options": config.get("launch_options", ""),
+            "launch_script": config.get("launch_script") or "",
         }
+
+        # Directory of the UE4SS-loading executable, relative to the install root. Emitted only
+        # for games outside the standard <project>/Binaries/Win* layout.
+        executable_directory = normalize_executable_directory(game_key, config.get("executable_directory"))
+        if executable_directory:
+            game_config["executable_directory"] = executable_directory
         
         if 'addons' in config and config['addons']:
             for addon in config['addons']:

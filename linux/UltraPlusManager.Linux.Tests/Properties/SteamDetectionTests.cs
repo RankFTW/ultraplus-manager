@@ -233,7 +233,8 @@ public class SteamDetectionTests
 
             Assert.Single(games);
             Assert.True(games[0].IsInstalled);
-            Assert.Equal(actualInstallDir, games[0].Path);
+            // Detection normalizes discovered paths to forward slashes (Linux convention).
+            Assert.Equal(actualInstallDir.Replace('\\', '/'), games[0].Path);
         }
         finally
         {
@@ -299,6 +300,9 @@ public class SteamDetectionTests
 
     /// <summary>
     /// Mock PathService for testing without filesystem access.
+    /// Mirrors the real <see cref="PathService"/> contract: every path it returns is
+    /// normalized to forward slashes, so tests behave identically whether the suite runs
+    /// on Linux or on a Windows dev machine (where Path.Combine emits backslashes).
     /// </summary>
     private class MockPathService : IPathService
     {
@@ -307,8 +311,10 @@ public class SteamDetectionTests
 
         public MockPathService(Dictionary<string, bool> existingPaths, Dictionary<string, string>? expandOverrides = null)
         {
-            _existingPaths = existingPaths;
-            _expandOverrides = expandOverrides ?? new Dictionary<string, string>();
+            _existingPaths = NormalizeKeys(existingPaths);
+            _expandOverrides = expandOverrides == null
+                ? new Dictionary<string, string>()
+                : expandOverrides.ToDictionary(kvp => NormalizePath(kvp.Key), kvp => NormalizePath(kvp.Value));
         }
 
         public string GetDataPath() => "/mock/data";
@@ -316,32 +322,47 @@ public class SteamDetectionTests
 
         public string CombinePath(params string[] paths)
         {
-            return string.Join("/", paths).Replace("//", "/");
+            if (paths == null || paths.Length == 0)
+                return string.Empty;
+
+            return NormalizePath(Path.Combine(paths));
         }
 
         public bool DirectoryExists(string path)
         {
             var expanded = ExpandPath(path);
-            return _existingPaths.ContainsKey(expanded) && _existingPaths[expanded];
+            return _existingPaths.TryGetValue(expanded, out var exists) && exists;
         }
 
         public bool FileExists(string path)
         {
             var expanded = ExpandPath(path);
-            return _existingPaths.ContainsKey(expanded) && _existingPaths[expanded];
+            return _existingPaths.TryGetValue(expanded, out var exists) && exists;
         }
 
         public string ExpandPath(string path)
         {
-            if (_expandOverrides.TryGetValue(path, out var overridden))
+            var normalized = NormalizePath(path);
+            if (_expandOverrides.TryGetValue(normalized, out var overridden))
             {
                 return overridden;
             }
-            if (path.StartsWith("~/"))
+            return normalized; // "~/" prefixes are kept as-is for mock lookups
+        }
+
+        private static Dictionary<string, bool> NormalizeKeys(Dictionary<string, bool> paths)
+        {
+            var normalized = new Dictionary<string, bool>();
+            foreach (var kvp in paths)
             {
-                return path; // Keep as-is for mock
+                normalized[NormalizePath(kvp.Key)] = kvp.Value;
             }
-            return path;
+            return normalized;
+        }
+
+        private static string NormalizePath(string path)
+        {
+            return string.IsNullOrEmpty(path) ? path : path.Replace('\\', '/');
         }
     }
 }
