@@ -2,23 +2,38 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
-using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using UltraPlusManager.Linux.Models;
 using UltraPlusManager.Linux.Services;
+using UltraPlusManager.Linux.Views;
+using UltraPlusModManager.Models;
 using UltraPlusModManager.Services;
 
 namespace UltraPlusManager.Linux.ViewModels;
 
+public enum UninstallChoice
+{
+    Cancel = 0,
+    JustUltraPlus = 1,
+    AllWithUe4ss = 2
+}
+
 /// <summary>
 /// Main view model for the application.
-/// Manages game list, configuration settings, and presets.
+/// Manages game list, mod sources, configuration settings, presets, addons, and app updates.
 /// </summary>
 public partial class MainWindowViewModel : ViewModelBase
 {
+    private const string KnownSettingsFileName = "known_config_settings.json";
+    private const string DefaultTransferStatus = "Processing...";
+    private static readonly int[] HighlightDurations = { 5, 10, 30, 60, 120, -1 };
+
+    private readonly IPathService _pathService;
     private readonly IGameDatabaseService _gameDatabaseService;
     private readonly ISteamDetectionService _steamDetectionService;
     private readonly IConfigService _configService;
@@ -37,6 +52,14 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly ILutrisDetectionService _lutrisDetectionService;
     private readonly IHeroicDetectionService _heroicDetectionService;
     private readonly IProtonDbService _protonDbService;
+    private readonly IGamePresetLibraryService _presetLibraryService;
+    private readonly IAppUpdateService _appUpdateService;
+
+    private NewSettingsTracker? _newSettingsTracker;
+    private bool _suppressPreferenceSaves;
+    private bool _hasRestoredInitialGameSelection;
+    private int _transferGeneration;
+    private System.Threading.CancellationTokenSource? _transferCancellation;
 
     [ObservableProperty]
     private ObservableCollection<Game> _games = new();
@@ -66,6 +89,9 @@ public partial class MainWindowViewModel : ViewModelBase
     private string _searchText = string.Empty;
 
     [ObservableProperty]
+    private string _configSearchText = string.Empty;
+
+    [ObservableProperty]
     private string? _selectedPreset;
 
     [ObservableProperty]
@@ -84,6 +110,9 @@ public partial class MainWindowViewModel : ViewModelBase
     private ModVersion? _selectedModVersion;
 
     [ObservableProperty]
+    private bool _skipUE4SS;
+
+    [ObservableProperty]
     private ObservableCollection<GameAddon> _addons = new();
 
     [ObservableProperty]
@@ -93,7 +122,19 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _hideDescriptions;
 
     [ObservableProperty]
+    private bool _useFriendlySettingNames = true;
+
+    [ObservableProperty]
+    private bool _showDefaults;
+
+    [ObservableProperty]
+    private bool _showCategories = true;
+
+    [ObservableProperty]
     private double _fontSize = 13;
+
+    [ObservableProperty]
+    private int _highlightDurationIndex = 2; // 30 seconds default
 
     [ObservableProperty]
     private bool _overlayHotkeyEnabled;
@@ -107,27 +148,47 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _ue4ssUpdateStatus = string.Empty;
 
-    private const string DefaultTransferStatus = "Processing...";
-    private int _transferGeneration;
-    private System.Threading.CancellationTokenSource? _transferCancellation;
-
-    /// <summary>Download/extraction percentage shown by the loading indicators.</summary>
     [ObservableProperty]
     private double _transferPercent;
 
-    /// <summary>False until a download or extraction with a known size reports progress.</summary>
     [ObservableProperty]
     private bool _isTransferDeterminate;
 
     [ObservableProperty]
     private string _transferStatus = DefaultTransferStatus;
 
-    /// <summary>
-    /// True while a download or extraction can still be cancelled (and rolled back). Withdrawn
-    /// once extraction completes, since the remaining install steps are quick.
-    /// </summary>
     [ObservableProperty]
     private bool _canCancelTransfer;
+
+    [ObservableProperty]
+    private VersionInfo? _availableAppUpdate;
+
+    [ObservableProperty]
+    private bool _isCheckingAppUpdate;
+
+    [ObservableProperty]
+    private string _appUpdateStatusText = string.Empty;
+
+    public string[] HighlightDurationOptions { get; } =
+        { "5 seconds", "10 seconds", "30 seconds", "1 minute", "2 minutes", "Always" };
+
+    public int SettingHighlightDurationSeconds =>
+        HighlightDurationIndex >= 0 && HighlightDurationIndex < HighlightDurations.Length
+            ? HighlightDurations[HighlightDurationIndex]
+            : 30;
+
+    public bool HasNewSettings =>
+        SelectedGame != null &&
+        _newSettingsTracker != null &&
+        ConfigSettings.Any(setting => _newSettingsTracker.IsNew(SelectedGame.Name, setting.Key));
+
+    public bool HasAppUpdateAvailable => AvailableAppUpdate != null;
+
+    public string AppUpdateBannerText => AvailableAppUpdate != null
+        ? $"Update available: Ultra+ Manager v{AvailableAppUpdate.Version}"
+        : string.Empty;
+
+    public string StableLinuxDownloadUrl => _appUpdateService.StableDownloadUrl;
 
     /// <summary>Static FAQ content, loaded once at startup.</summary>
     public IReadOnlyList<FaqEntry> FaqEntries => _faqService.GetEntries();
@@ -143,41 +204,33 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     /// <summary>Build date, read from the running assembly's last-write time.</summary>
-    public string BuildDate =>
-        System.IO.File.GetLastWriteTime(System.Reflection.Assembly.GetExecutingAssembly().Location).ToString("yyyy-MM-dd");
-    
-    /// <summary>
-    /// Event raised when a folder picker dialog should be shown.
-    /// The view subscribes to this to show the native dialog.
-    /// </summary>
+    public string BuildDate
+    {
+        get
+        {
+            var location = Environment.ProcessPath ?? System.Reflection.Assembly.GetExecutingAssembly().Location;
+            return !string.IsNullOrEmpty(location) && File.Exists(location)
+                ? File.GetLastWriteTime(location).ToString("yyyy-MM-dd")
+                : DateTime.Now.ToString("yyyy-MM-dd");
+        }
+    }
+
     public event Func<Task<string?>>? RequestFolderPicker;
     public event Func<Task<string?>>? RequestManualGameLocation;
     public event Func<string, Task<int?>>? RequestGenericEngine;
-
-    private GenericGameService GenericGames => new(new PathService());
-
-    /// <summary>
-    /// Event raised when a file picker dialog should be shown for mod archives (ZIP or 7z).
-    /// The view subscribes to this to show the native dialog.
-    /// </summary>
     public event Func<Task<string?>>? RequestArchiveFilePicker;
-
-    /// <summary>
-    /// Event raised once a preset has been shared, so the view can display the code
-    /// to the user (e.g. in a dialog with a copy-to-clipboard button).
-    /// </summary>
     public event Func<string, Task>? ShowPresetShareCode;
-
-    /// <summary>
-    /// Event raised to prompt the user for a preset share code to import.
-    /// The view subscribes to this to show an input dialog; returns null if cancelled.
-    /// </summary>
     public event Func<Task<string?>>? RequestPresetImportCode;
-
-    /// <summary>
-    /// Event raised to show the FAQ dialog. The view subscribes to this to show the window.
-    /// </summary>
     public event Action? RequestShowFaq;
+    public event Func<Game, int?, bool, string, Task<ModSourceDialogResult?>>? RequestModSourceDialog;
+    public event Func<Game, Task<UninstallChoice>>? RequestUninstallChoice;
+    public event Func<string, Task<SavePresetDialogResult?>>? RequestSavePresetDialog;
+    public event Func<Game, IReadOnlyList<SavedGamePreset>, Task>? RequestSavedPresetLibrary;
+    public event Func<VersionInfo, Task>? RequestShowAppUpdate;
+    public event Func<Task<bool>>? RequestConfirmClearCache;
+    public event Func<string, Task>? RequestCopyToClipboard;
+
+    private GenericGameService GenericGames => new(_pathService);
 
     public MainWindowViewModel(
         IGameDatabaseService gameDatabaseService,
@@ -197,8 +250,12 @@ public partial class MainWindowViewModel : ViewModelBase
         IUserPreferencesService userPreferencesService,
         ILutrisDetectionService lutrisDetectionService,
         IHeroicDetectionService heroicDetectionService,
-        IProtonDbService protonDbService)
+        IProtonDbService protonDbService,
+        IPathService? pathService = null,
+        IGamePresetLibraryService? presetLibraryService = null,
+        IAppUpdateService? appUpdateService = null)
     {
+        _pathService = pathService ?? new PathService();
         _gameDatabaseService = gameDatabaseService;
         _steamDetectionService = steamDetectionService;
         _configService = configService;
@@ -217,22 +274,35 @@ public partial class MainWindowViewModel : ViewModelBase
         _lutrisDetectionService = lutrisDetectionService;
         _heroicDetectionService = heroicDetectionService;
         _protonDbService = protonDbService;
+        _presetLibraryService = presetLibraryService ?? new GamePresetLibraryService(_pathService);
+        _appUpdateService = appUpdateService ?? new AppUpdateService(_pathService);
 
-        // Subscribe to thumbnail updates
         _thumbnailService.ThumbnailsUpdated += OnThumbnailsUpdated;
-
-        // Subscribe to auto-save events
         _autoSaveService.SaveCompleted += OnAutoSaveCompleted;
         _autoSaveService.SaveFailed += OnAutoSaveFailed;
 
-        var preferences = _userPreferencesService.Load();
-        _hideDescriptions = preferences.HideDescriptions;
-        _fontSize = preferences.FontSize > 0 ? preferences.FontSize : 13;
-        _overlayHotkeyEnabled = preferences.OverlayHotkeyEnabled;
+        _suppressPreferenceSaves = true;
+        try
+        {
+            var preferences = _userPreferencesService.Load();
+            _hideDescriptions = preferences.HideDescriptions;
+            _useFriendlySettingNames = preferences.UseFriendlySettingNames;
+            _showDefaults = preferences.ShowDefaults;
+            _showCategories = preferences.ShowCategories;
+            _fontSize = preferences.FontSize > 0 ? preferences.FontSize : 13;
+            _overlayHotkeyEnabled = preferences.OverlayHotkeyEnabled;
+            var normalizedDuration = SettingHighlightPolicy.NormalizeDuration(preferences.SettingHighlightDurationSeconds);
+            var durationIndex = Array.IndexOf(HighlightDurations, normalizedDuration);
+            _highlightDurationIndex = durationIndex >= 0 ? durationIndex : 2;
+        }
+        finally
+        {
+            _suppressPreferenceSaves = false;
+        }
     }
 
     /// <summary>
-    /// Parameterless constructor for design-time support.
+    /// Parameterless constructor for design-time and unit-test support.
     /// </summary>
     public MainWindowViewModel() : this(
         new GameDatabaseService(new PathService()),
@@ -255,83 +325,164 @@ public partial class MainWindowViewModel : ViewModelBase
         new ProtonDbService())
     {
     }
-    
+
+    private void DispatchToUi(Action action)
+    {
+        if (Avalonia.Application.Current != null)
+            Avalonia.Threading.Dispatcher.UIThread.Post(action);
+        else
+            action();
+    }
+
+    private Task DispatchToUiAsync(Action action)
+    {
+        if (Avalonia.Application.Current != null)
+            return Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(action).GetTask();
+        action();
+        return Task.CompletedTask;
+    }
+
     private void OnAutoSaveCompleted(object? sender, AutoSaveEventArgs e)
     {
-        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        DispatchToUi(() =>
         {
             IsAutoSaving = false;
             StatusMessage = "Configuration saved";
         });
     }
-    
+
     private void OnAutoSaveFailed(object? sender, AutoSaveEventArgs e)
     {
-        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        DispatchToUi(() =>
         {
             IsAutoSaving = false;
             StatusMessage = $"Auto-save failed: {e.Error?.Message ?? "Unknown error"}";
         });
     }
-    
+
     private void OnThumbnailsUpdated()
     {
-        // Refresh thumbnail paths for all games
-        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        DispatchToUi(() =>
         {
             foreach (var game in AllGames)
             {
-                game.ThumbnailPath = _thumbnailService.GetThumbnailPath(game.Name);
+                game.RefreshThumbnailPath(_thumbnailService.GetThumbnailPath(game.Name));
             }
         });
     }
 
-    partial void OnSearchTextChanged(string value)
-    {
-        FilterGames();
-    }
+    partial void OnSearchTextChanged(string value) => FilterGames();
+
+    partial void OnConfigSearchTextChanged(string value) => RebuildConfigCategories();
 
     partial void OnHideDescriptionsChanged(bool value)
     {
         SavePreferences();
-        // Descriptions are stripped from settings at load time (see LoadGameConfig), so
-        // applying the new preference just needs a reload rather than any live re-binding.
         if (SelectedGame != null)
             LoadGameConfig(SelectedGame);
+    }
+
+    partial void OnUseFriendlySettingNamesChanged(bool value)
+    {
+        SavePreferences();
+        foreach (var setting in ConfigSettings)
+            setting.UseFriendlyName = value;
+    }
+
+    partial void OnShowDefaultsChanged(bool value)
+    {
+        SavePreferences();
+        foreach (var setting in ConfigSettings)
+            setting.ShowDefault = value;
+    }
+
+    partial void OnShowCategoriesChanged(bool value)
+    {
+        SavePreferences();
+        RebuildConfigCategories();
     }
 
     partial void OnFontSizeChanged(double value) => SavePreferences();
 
     partial void OnOverlayHotkeyEnabledChanged(bool value) => SavePreferences();
 
-    private void SavePreferences()
+    partial void OnHighlightDurationIndexChanged(int value)
     {
-        _userPreferencesService.Save(new UserPreferences
-        {
-            HideDescriptions = HideDescriptions,
-            FontSize = FontSize,
-            OverlayHotkeyEnabled = OverlayHotkeyEnabled
-        });
+        SavePreferences();
+        var duration = SettingHighlightDurationSeconds;
+        foreach (var setting in ConfigSettings)
+            setting.ConfigureHighlighting(duration);
+    }
+
+    partial void OnAvailableAppUpdateChanged(VersionInfo? value)
+    {
+        OnPropertyChanged(nameof(HasAppUpdateAvailable));
+        OnPropertyChanged(nameof(AppUpdateBannerText));
+    }
+
+    private void SavePreferences(Action<UserPreferences>? mutate = null)
+    {
+        if (_suppressPreferenceSaves) return;
+
+        // Reload first so GenericModOverrides and any other persisted keys are never overwritten.
+        var preferences = _userPreferencesService.Load();
+        preferences.HideDescriptions = HideDescriptions;
+        preferences.UseFriendlySettingNames = UseFriendlySettingNames;
+        preferences.ShowDefaults = ShowDefaults;
+        preferences.ShowCategories = ShowCategories;
+        preferences.FontSize = FontSize;
+        preferences.OverlayHotkeyEnabled = OverlayHotkeyEnabled;
+        preferences.SettingHighlightDurationSeconds = SettingHighlightDurationSeconds;
+        if (SelectedGame != null && !string.IsNullOrWhiteSpace(SelectedGame.Name))
+            preferences.LastSelectedGameKey = SelectedGame.Name;
+
+        mutate?.Invoke(preferences);
+        _userPreferencesService.Save(preferences);
     }
 
     /// <summary>
-    /// Wipes the entire Data folder (manual game overrides, install/addon registries,
-    /// preferences, cached gamedata.json, thumbnails) and recreates it empty. Destructive -
-    /// matches the Windows app's ClearCache, which really does clear everything despite its
-    /// "manual games and preferences" description.
+    /// Clears cached downloads and cloud metadata while preserving user preferences,
+    /// saved presets, manual game overrides, generic games, and mod install records.
     /// </summary>
     [RelayCommand]
-    private void ClearCache()
+    private async Task ClearCacheAsync()
     {
+        if (RequestConfirmClearCache != null)
+        {
+            var confirmed = await RequestConfirmClearCache.Invoke();
+            if (!confirmed) return;
+        }
+
         try
         {
-            var dataPath = new PathService().GetDataPath();
-            if (System.IO.Directory.Exists(dataPath))
+            var dataPath = _pathService.GetDataPath();
+            var cacheFiles = new[]
             {
-                System.IO.Directory.Delete(dataPath, recursive: true);
-                System.IO.Directory.CreateDirectory(dataPath);
+                "gamedata.json",
+                "mods_manifest.json",
+                "addons_manifest.json",
+                "description_overrides.json",
+                "name_overrides.json",
+                "ui_categories.json",
+                "faq.json",
+                "ue4ss_cache.json"
+            };
+            foreach (var file in cacheFiles)
+            {
+                AtomicFile.SafeDelete(Path.Combine(dataPath, file));
             }
-            StatusMessage = "All cached data has been cleared. Restart the app to fully re-detect games.";
+
+            var cacheDirs = new[] { "Thumbnails", "ue4ss_cache", "Updates" };
+            foreach (var dirName in cacheDirs)
+            {
+                var dir = Path.Combine(dataPath, dirName);
+                if (Directory.Exists(dir))
+                {
+                    try { Directory.Delete(dir, recursive: true); } catch { }
+                }
+            }
+
+            StatusMessage = "Cached downloads and metadata cleared. Preferences, saved presets, manual games, and install records were preserved.";
         }
         catch (Exception ex)
         {
@@ -340,8 +491,89 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     /// <summary>
+    /// Checks for a newer Linux release silently at startup and shows the update window if found.
+    /// </summary>
+    public async Task CheckAppUpdateSilentlyAsync()
+    {
+        try
+        {
+            var newVersion = await _appUpdateService.CheckForAppUpdateAsync();
+            if (newVersion != null)
+            {
+                await DispatchToUiAsync(() =>
+                {
+                    AvailableAppUpdate = newVersion;
+                    AppUpdateStatusText = $"Update available: v{newVersion.Version}";
+                });
+
+                if (RequestShowAppUpdate != null)
+                {
+                    await DispatchToUiAsync(() => { _ = RequestShowAppUpdate.Invoke(newVersion); });
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Silent app update check failed: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task CheckAppUpdateAsync()
+    {
+        if (IsCheckingAppUpdate) return;
+        IsCheckingAppUpdate = true;
+        AppUpdateStatusText = "Checking for updates...";
+
+        try
+        {
+            var newVersion = await _appUpdateService.CheckForAppUpdateAsync();
+            if (newVersion != null)
+            {
+                AvailableAppUpdate = newVersion;
+                AppUpdateStatusText = $"Update available: v{newVersion.Version}";
+                StatusMessage = $"Ultra+ Manager v{newVersion.Version} is available.";
+                if (RequestShowAppUpdate != null)
+                    await RequestShowAppUpdate.Invoke(newVersion);
+            }
+            else
+            {
+                AvailableAppUpdate = null;
+                AppUpdateStatusText = $"You are running the latest version (v{AppVersion}).";
+                StatusMessage = AppUpdateStatusText;
+            }
+        }
+        catch (Exception ex)
+        {
+            AppUpdateStatusText = $"Update check failed: {ex.Message}";
+            StatusMessage = AppUpdateStatusText;
+        }
+        finally
+        {
+            IsCheckingAppUpdate = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenAppUpdateDialogAsync()
+    {
+        if (AvailableAppUpdate != null && RequestShowAppUpdate != null)
+            await RequestShowAppUpdate.Invoke(AvailableAppUpdate);
+    }
+
+    [RelayCommand]
+    private async Task CopyStableLinuxLinkAsync()
+    {
+        if (RequestCopyToClipboard != null)
+        {
+            await RequestCopyToClipboard.Invoke(StableLinuxDownloadUrl);
+            StatusMessage = "Copied stable Linux download link to clipboard";
+        }
+    }
+
+    /// <summary>
     /// Updates UE4SS.dll to the latest experimental build for every installed game with
-    /// UltraPlus installed via UE4SS (games with a resolvable UE4SS config path).
+    /// UltraPlus installed via UE4SS.
     /// </summary>
     [RelayCommand]
     private async Task UpdateAllUE4SSAsync()
@@ -396,14 +628,37 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    [RelayCommand]
+    private async Task UpdateSelectedGameUE4SSAsync()
+    {
+        if (SelectedGame == null || !SelectedGame.HasUltraPlus || IsLoading) return;
+        IsLoading = true;
+        StatusMessage = $"Updating UE4SS for {SelectedGame.DisplayName}...";
+        try
+        {
+            var result = await _ue4ssUpdateService.UpdateGameAsync(SelectedGame);
+            StatusMessage = result.Success
+                ? $"Updated UE4SS for {SelectedGame.DisplayName}: {result.Message}"
+                : $"UE4SS update failed: {result.Message}";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"UE4SS update failed: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
     partial void OnSelectedGameChanged(Game? value)
     {
-        // Cancel any pending auto-save when game changes
         _autoSaveService.CancelPendingSave();
         IsAutoSaving = false;
-        
+
         if (value != null)
         {
+            SavePreferences(p => p.LastSelectedGameKey = value.Name);
             LoadGameConfig(value);
             LoadPresets(value);
             LoadModVersionsAsync(value);
@@ -412,7 +667,6 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         else
         {
-            // Unsubscribe from settings before clearing
             UnsubscribeFromSettingChanges();
             ConfigSettings.Clear();
             ConfigCategories.Clear();
@@ -421,11 +675,14 @@ public partial class MainWindowViewModel : ViewModelBase
             Addons.Clear();
             SelectedPreset = null;
             InstalledModVersion = null;
+            OnPropertyChanged(nameof(HasNewSettings));
         }
+
         ApplyPresetCommand.NotifyCanExecuteChanged();
         InstallModCommand.NotifyCanExecuteChanged();
         InstallFromFileCommand.NotifyCanExecuteChanged();
         UninstallModCommand.NotifyCanExecuteChanged();
+        ChangeModSourceCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>
@@ -438,7 +695,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         var filtered = string.IsNullOrWhiteSpace(SearchText)
             ? AllGames
-            : AllGames.Where(g => 
+            : AllGames.Where(g =>
                 g.DisplayName?.Contains(SearchText, StringComparison.OrdinalIgnoreCase) == true ||
                 g.Name?.Contains(SearchText, StringComparison.OrdinalIgnoreCase) == true);
 
@@ -451,45 +708,151 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    private void ObserveKnownSettings(Game game)
+    {
+        _newSettingsTracker ??= new NewSettingsTracker(LoadKnownSettings());
+        if (_newSettingsTracker.Observe(game.Name, ConfigSettings.Select(s => s.Key)))
+        {
+            SaveKnownSettings(_newSettingsTracker.KnownSettings);
+        }
+        OnPropertyChanged(nameof(HasNewSettings));
+    }
+
+    private Dictionary<string, HashSet<string>> LoadKnownSettings()
+    {
+        try
+        {
+            var path = Path.Combine(_pathService.GetDataPath(), KnownSettingsFileName);
+            if (File.Exists(path))
+            {
+                var parsed = JsonSerializer.Deserialize<Dictionary<string, HashSet<string>>>(File.ReadAllText(path));
+                if (parsed != null) return parsed;
+            }
+        }
+        catch { }
+        return new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private void SaveKnownSettings(Dictionary<string, HashSet<string>> known)
+    {
+        try
+        {
+            var path = Path.Combine(_pathService.GetDataPath(), KnownSettingsFileName);
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(known, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch { }
+    }
+
+    [RelayCommand]
+    private void DismissNewSettings()
+    {
+        if (SelectedGame == null || _newSettingsTracker == null) return;
+        _newSettingsTracker.Dismiss(SelectedGame.Name);
+        OnPropertyChanged(nameof(HasNewSettings));
+        RebuildConfigCategories();
+    }
+
+    [RelayCommand]
+    private void ExpandAllCategories()
+    {
+        foreach (var group in ConfigCategories)
+            group.IsExpanded = true;
+    }
+
+    [RelayCommand]
+    private void CollapseAllCategories()
+    {
+        foreach (var group in ConfigCategories)
+            group.IsExpanded = false;
+    }
+
     /// <summary>
     /// Loads configuration for the selected game.
     /// </summary>
     private void LoadGameConfig(Game game)
     {
-        // Unsubscribe from existing settings before clearing
         UnsubscribeFromSettingChanges();
-        
         ConfigSettings.Clear();
 
         var configPath = _configService.GetConfigPath(game);
-        if (configPath == null) return;
+        if (configPath == null)
+        {
+            ConfigCategories.Clear();
+            OnPropertyChanged(nameof(HasNewSettings));
+            return;
+        }
 
+        var highlightDuration = SettingHighlightDurationSeconds;
         var settings = _configService.LoadConfig(configPath);
         foreach (var setting in settings)
         {
             if (HideDescriptions)
                 setting.Description = null;
+            setting.UseFriendlyName = UseFriendlySettingNames;
+            setting.ShowDefault = ShowDefaults;
+            setting.ConfigureHighlighting(highlightDuration);
             ConfigSettings.Add(setting);
         }
 
-        // Subscribe to changes on all settings for auto-save
+        ObserveKnownSettings(game);
         SubscribeToSettingChanges();
-
         RebuildConfigCategories();
     }
 
-    private static readonly string[] DefaultExpandedCategories = { "System", "U+ Custom" };
+    private static readonly string[] DefaultExpandedCategories = { "New Settings", "System", "U+ Custom" };
 
     /// <summary>
-    /// Groups the currently loaded ConfigSettings into display categories, expanding
-    /// the most commonly-used ones by default.
+    /// Groups the currently loaded ConfigSettings into display categories, prepending a
+    /// temporary "New Settings" section for newly introduced keys and honoring ConfigSearchText.
     /// </summary>
     private void RebuildConfigCategories()
     {
         ConfigCategories.Clear();
-        foreach (var group in _configCategoryService.CategorizeSettings(ConfigSettings))
+
+        var query = ConfigSearchText?.Trim() ?? string.Empty;
+        var hasQuery = !string.IsNullOrEmpty(query);
+        var filteredSettings = hasQuery
+            ? ConfigSettings.Where(s =>
+                s.Key.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                s.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                (s.Description?.Contains(query, StringComparison.OrdinalIgnoreCase) == true) ||
+                (s.Category?.Contains(query, StringComparison.OrdinalIgnoreCase) == true) ||
+                (s.Value?.Contains(query, StringComparison.OrdinalIgnoreCase) == true)).ToList()
+            : ConfigSettings.ToList();
+
+        if (SelectedGame != null && _newSettingsTracker != null)
         {
-            group.IsExpanded = DefaultExpandedCategories.Contains(group.Name);
+            var newSettings = filteredSettings
+                .Where(s => _newSettingsTracker.IsNew(SelectedGame.Name, s.Key))
+                .ToList();
+            if (newSettings.Count > 0)
+            {
+                var newGroup = new ConfigCategoryGroup { Name = "New Settings", IsExpanded = true };
+                foreach (var setting in newSettings)
+                    newGroup.Settings.Add(setting);
+                ConfigCategories.Add(newGroup);
+            }
+        }
+
+        var remaining = SelectedGame != null && _newSettingsTracker != null
+            ? filteredSettings.Where(s => !_newSettingsTracker.IsNew(SelectedGame.Name, s.Key)).ToList()
+            : filteredSettings;
+
+        if (!ShowCategories)
+        {
+            if (remaining.Count > 0)
+            {
+                var flat = new ConfigCategoryGroup { Name = "All Settings", IsExpanded = true };
+                foreach (var setting in remaining.OrderBy(s => s.DisplayName, StringComparer.OrdinalIgnoreCase))
+                    flat.Settings.Add(setting);
+                ConfigCategories.Add(flat);
+            }
+            return;
+        }
+
+        foreach (var group in _configCategoryService.CategorizeSettings(remaining))
+        {
+            group.IsExpanded = hasQuery || DefaultExpandedCategories.Contains(group.Name);
             ConfigCategories.Add(group);
         }
     }
@@ -507,7 +870,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (configPath == null) return;
 
         var defaultPath = configPath.Replace(".ini", ".default");
-        if (!System.IO.File.Exists(defaultPath))
+        if (!File.Exists(defaultPath))
         {
             StatusMessage = "No default configuration found to restore";
             return;
@@ -515,8 +878,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
         try
         {
-            System.IO.File.Copy(defaultPath, configPath, overwrite: true);
+            var oldValues = SnapshotSettingValues();
+            File.Copy(defaultPath, configPath, overwrite: true);
             LoadGameConfig(SelectedGame);
+            HighlightChanges(oldValues);
             StatusMessage = "Configuration reset to defaults";
         }
         catch (Exception ex)
@@ -524,19 +889,25 @@ public partial class MainWindowViewModel : ViewModelBase
             StatusMessage = $"Failed to reset configuration: {ex.Message}";
         }
     }
-    
-    // Display/apply order for the built-in quality presets. Shared by the wizard.
+
+    private Dictionary<string, string> SnapshotSettingValues() =>
+        ConfigSettings.ToDictionary(s => s.Key, s => s.Value, StringComparer.OrdinalIgnoreCase);
+
+    private void HighlightChanges(IDictionary<string, string> oldValues)
+    {
+        foreach (var setting in ConfigSettings)
+        {
+            if (oldValues.TryGetValue(setting.Key, out var oldValue) && oldValue != setting.Value)
+                setting.HighlightChange();
+        }
+    }
+
     private static readonly string[] QualityPresetOrder =
     {
         "low", "low_raytracing", "medium", "medium_raytracing", "high", "high_raytracing",
         "veryhigh", "veryhigh_raytracing", "epic", "epic_raytracing"
     };
 
-    /// <summary>
-    /// Returns the presets the configuration wizard can offer for the selected game:
-    /// whether a recommended baseline exists, the ordered list of built-in quality presets,
-    /// and every remaining preset that can optionally be applied after quality.
-    /// </summary>
     public (bool HasDefaults, List<string> QualityPresets, List<string> OtherPresets) GetWizardPresets()
     {
         var configDir = GetSelectedGameConfigDir();
@@ -562,20 +933,6 @@ public partial class MainWindowViewModel : ViewModelBase
         return (hasDefaults, qualityPresets, otherPresets);
     }
 
-    /// <summary>
-    /// Returns staged clones of the live settings in the given display category (e.g.
-    /// "U+ Custom" or "Postprocessing"), in display order. Editing the clones does not affect
-    /// the live config until the changed values are applied via
-    /// <see cref="ApplyWizardConfiguration"/>.
-    ///
-    /// Sourced from ConfigCategories (the groups CategorizeSettings actually built for the
-    /// config panel) rather than filtering ConfigSettings by ConfigSetting.Category directly:
-    /// that raw field comes from whatever taxonomy the game's parser_friendly_settings.ini
-    /// happens to use, which doesn't reliably match ui_categories.json's display category
-    /// names - CategorizeSettings already did the real key-by-key matching against
-    /// ui_categories.json, so reusing its output is what keeps the wizard's tabs consistent
-    /// with what the config panel actually shows.
-    /// </summary>
     public List<ConfigSetting> GetWizardCategorySettings(string category)
     {
         if (string.IsNullOrEmpty(category))
@@ -585,9 +942,6 @@ public partial class MainWindowViewModel : ViewModelBase
         return group?.Settings.Select(s => s.Clone()).ToList() ?? new List<ConfigSetting>();
     }
 
-    /// <summary>
-    /// Returns true when the selected game's config exposes a setting with the given key.
-    /// </summary>
     public bool HasSetting(string key)
     {
         if (string.IsNullOrEmpty(key))
@@ -596,9 +950,6 @@ public partial class MainWindowViewModel : ViewModelBase
         return ConfigSettings.Any(s => string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>
-    /// Finds the FAQ entry whose question contains the given text (case-insensitive), or null.
-    /// </summary>
     public FaqEntry? FindFaqEntry(string questionContains)
     {
         if (string.IsNullOrEmpty(questionContains))
@@ -608,10 +959,6 @@ public partial class MainWindowViewModel : ViewModelBase
             .FirstOrDefault(f => f.Question.Contains(questionContains, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>
-    /// Returns true when the selected game has a saved default config file that the wizard
-    /// (or the Reset to Defaults button) can restore.
-    /// </summary>
     public bool CanResetToDefaults()
     {
         if (SelectedGame?.HasUltraPlus != true) return false;
@@ -619,22 +966,16 @@ public partial class MainWindowViewModel : ViewModelBase
         if (configPath == null) return false;
 
         var defaultPath = configPath.Replace(".ini", ".default");
-        return System.IO.File.Exists(defaultPath);
+        return File.Exists(defaultPath);
     }
 
     private string? GetSelectedGameConfigDir()
     {
         if (SelectedGame == null) return null;
         var configPath = _configService.GetConfigPath(SelectedGame);
-        return string.IsNullOrEmpty(configPath) ? null : System.IO.Path.GetDirectoryName(configPath);
+        return string.IsNullOrEmpty(configPath) ? null : Path.GetDirectoryName(configPath);
     }
 
-    /// <summary>
-    /// Applies the configuration wizard's selections: when requested, resets to saved defaults
-    /// first, then the chosen presets (defaults, then quality, then any additional presets), and
-    /// finally any individual setting overrides the user changed in the wizard tabs - so overrides
-    /// always take precedence over whatever the presets set. Saves once at the end.
-    /// </summary>
     public void ApplyWizardConfiguration(bool resetFirst, IReadOnlyList<string> presetNames, IReadOnlyDictionary<string, string> overrides)
     {
         if (SelectedGame?.HasUltraPlus != true) return;
@@ -646,8 +987,8 @@ public partial class MainWindowViewModel : ViewModelBase
         var hasOverrides = overrides != null && overrides.Count > 0;
         if (!resetFirst && !hasPresets && !hasOverrides) return;
 
-        // Reset first: this rewrites the config file and reloads ConfigSettings, so it has to
-        // run before the preset/override block below, which operates on the reloaded collection.
+        var oldValues = SnapshotSettingValues();
+
         if (resetFirst)
         {
             ResetToDefaults();
@@ -672,7 +1013,6 @@ public partial class MainWindowViewModel : ViewModelBase
                 }
             }
 
-            // Overrides are applied after presets so the user's individual tweaks take precedence.
             if (hasOverrides)
             {
                 foreach (var kvp in overrides!)
@@ -687,6 +1027,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 _ = _configService.SaveConfigAsync(configPath, ConfigSettings.ToList());
                 StatusMessage = "Wizard configuration applied";
             }
+
+            if (changed || resetFirst)
+            {
+                HighlightChanges(oldValues);
+            }
         }
         finally
         {
@@ -694,9 +1039,6 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    /// <summary>
-    /// Subscribes to PropertyChanged on each ConfigSetting for auto-save.
-    /// </summary>
     private void SubscribeToSettingChanges()
     {
         foreach (var setting in ConfigSettings)
@@ -704,10 +1046,7 @@ public partial class MainWindowViewModel : ViewModelBase
             setting.PropertyChanged += OnSettingPropertyChanged;
         }
     }
-    
-    /// <summary>
-    /// Unsubscribes from PropertyChanged on all ConfigSettings.
-    /// </summary>
+
     private void UnsubscribeFromSettingChanges()
     {
         foreach (var setting in ConfigSettings)
@@ -715,56 +1054,58 @@ public partial class MainWindowViewModel : ViewModelBase
             setting.PropertyChanged -= OnSettingPropertyChanged;
         }
     }
-    
-    /// <summary>
-    /// Handles PropertyChanged events from ConfigSettings to trigger auto-save.
-    /// </summary>
+
     private void OnSettingPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // Only trigger auto-save when the Value property changes
         if (e.PropertyName != nameof(ConfigSetting.Value))
             return;
-            
+
         if (SelectedGame == null)
             return;
-            
+
+        if (sender is ConfigSetting changedSetting)
+            changedSetting.HighlightChange();
+
         var configPath = _configService.GetConfigPath(SelectedGame);
         if (string.IsNullOrEmpty(configPath))
             return;
-            
-        // Schedule auto-save with debounce
+
         IsAutoSaving = true;
         _autoSaveService.ScheduleSave(configPath, ConfigSettings.ToList());
     }
 
     /// <summary>
-    /// Loads available presets for the selected game.
+    /// Loads available presets for the selected game (shipped INI presets + durable library presets).
     /// </summary>
     private void LoadPresets(Game game)
     {
         AvailablePresets.Clear();
         SelectedPreset = null;
 
+        var installedPresets = new List<string>();
         var configPath = _configService.GetConfigPath(game);
-        if (configPath == null) return;
+        if (configPath != null)
+        {
+            var configDir = Path.GetDirectoryName(configPath);
+            if (configDir != null)
+            {
+                installedPresets = _presetService.GetAvailablePresets(configDir)
+                    .Select(PresetNameAlias.ToDisplayName)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+        }
 
-        var configDir = System.IO.Path.GetDirectoryName(configPath);
-        if (configDir == null) return;
-
-        var presets = _presetService.GetAvailablePresets(configDir);
-        foreach (var preset in presets)
+        foreach (var preset in _presetLibraryService.GetAvailablePresetNames(game.Name, installedPresets))
         {
             AvailablePresets.Add(preset);
         }
     }
 
-    /// <summary>
-    /// Loads the selected game's configured addons, enriched with install/version state.
-    /// </summary>
     private async Task LoadAddonsAsync(Game game)
     {
         var addons = await _addonService.GetAddonsAsync(game);
-        if (SelectedGame != game) return; // selection changed while awaiting
+        if (SelectedGame != game) return;
 
         Addons.Clear();
         foreach (var addon in addons)
@@ -773,9 +1114,6 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    /// <summary>
-    /// Installs the latest version of an addon for the selected game.
-    /// </summary>
     [RelayCommand]
     private async Task InstallAddonAsync(GameAddon? addon)
     {
@@ -802,11 +1140,6 @@ public partial class MainWindowViewModel : ViewModelBase
         await LoadAddonsAsync(SelectedGame);
     }
 
-    /// <summary>
-    /// Resets the loading indicators and returns a reporter that drives them plus the token the
-    /// Cancel button trips. Reports belonging to an earlier transfer are dropped, since Progress
-    /// posts them asynchronously.
-    /// </summary>
     private (IProgress<ArchiveTransferProgress> Progress, System.Threading.CancellationToken CancellationToken) StartTransfer()
     {
         EndTransfer();
@@ -837,7 +1170,6 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private bool WasTransferCancelled => _transferCancellation?.IsCancellationRequested == true;
 
-    /// <summary>Cancels the running download or extraction; the service rolls the install back.</summary>
     [RelayCommand]
     private void CancelTransfer()
     {
@@ -858,9 +1190,6 @@ public partial class MainWindowViewModel : ViewModelBase
         TransferStatus = DefaultTransferStatus;
     }
 
-    /// <summary>
-    /// Uninstalls an addon from the selected game.
-    /// </summary>
     [RelayCommand]
     private async Task UninstallAddonAsync(GameAddon? addon)
     {
@@ -875,13 +1204,14 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Refreshes the game list from database and detects installed games.
+    /// Refreshes the game list from database, detects installed games, and applies generic mod overrides.
     /// </summary>
     [RelayCommand]
     private async Task RefreshGamesAsync()
     {
         IsLoading = true;
         StatusMessage = "Refreshing games...";
+        var previouslySelectedKey = SelectedGame?.Name;
 
         try
         {
@@ -890,38 +1220,35 @@ public partial class MainWindowViewModel : ViewModelBase
                 var gameData = _gameDatabaseService.LoadLocalDatabase() ?? new GameData();
                 gameData.SupportedGames ??= new();
 
-                // Detect installed games on background thread. Steam runs first since it's
-                // the primary/most common source; Lutris and Heroic only fill in games Steam
-                // didn't already find (see FillInInstalledGames), so a game installed through
-                // more than one source consistently resolves to the same one.
                 var allGames = _steamDetectionService.DetectInstalledGames(gameData);
                 _lutrisDetectionService.FillInInstalledGames(allGames, gameData);
                 _heroicDetectionService.FillInInstalledGames(allGames, gameData);
+
+                var preferences = _userPreferencesService.Load();
+                GenericGameService.ApplyGenericModOverrides(allGames, preferences.GenericModOverrides);
+
                 string? genericError = null;
                 try
                 {
                     foreach (var generic in GenericGames.LoadGames())
                     {
                         if (!allGames.Any(game => game.IsInstalled &&
-                            System.IO.Path.GetFullPath(System.IO.Path.Combine(game.Path, game.Config?.ue_game_path ?? "")) == generic.Path))
+                            Path.GetFullPath(Path.Combine(game.Path, game.Config?.ue_game_path ?? "")) == generic.Path))
                             allGames.Add(generic);
                     }
                 }
                 catch (Exception ex) { genericError = $" Could not load manual games: {ex.Message}"; }
+
                 var installedCount = allGames.Count(g => g.IsInstalled);
-                
-                // Set thumbnail paths for all games
+
                 foreach (var game in allGames)
                 {
                     game.ThumbnailPath = _thumbnailService.GetThumbnailPath(game.Name);
+                    if (game.IsInstalled && game.HasUltraPlus)
+                        game.InstalledVersion = _modService.GetInstalledVersion(game);
                 }
 
-                // Update UI on main thread. Awaited (InvokeAsync, not Post) so the outer
-                // Task.Run doesn't return until InstalledGames/AllGames are actually
-                // populated - the thumbnail sync and ProtonDB fetch kicked off right after
-                // this read those collections from a background thread, and Post alone
-                // would let them race ahead of the population and see empty collections.
-                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+                await DispatchToUiAsync(() =>
                 {
                     AllGames.Clear();
                     Games.Clear();
@@ -939,36 +1266,40 @@ public partial class MainWindowViewModel : ViewModelBase
                             NotInstalledGames.Add(game);
                     }
 
+                    if (!string.IsNullOrEmpty(previouslySelectedKey))
+                    {
+                        SelectedGame = AllGames.FirstOrDefault(g => g.Name == previouslySelectedKey);
+                    }
+                    else if (!_hasRestoredInitialGameSelection)
+                    {
+                        _hasRestoredInitialGameSelection = true;
+                        var remembered = !string.IsNullOrWhiteSpace(preferences.LastSelectedGameKey)
+                            ? InstalledGames.FirstOrDefault(g => g.Name == preferences.LastSelectedGameKey)
+                            : null;
+                        SelectedGame = remembered ?? InstalledGames.FirstOrDefault();
+                    }
+
                     StatusMessage = $"Found {installedCount} installed games ({allGames.Count} total){genericError}";
                 });
             });
 
-            // Sync missing thumbnails in background (don't block UI)
+            var gamesSnapshot = AllGames.ToList();
             _ = Task.Run(async () =>
             {
-                try
-                {
-                    await _thumbnailService.SyncMissingThumbnailsAsync(AllGames);
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"Thumbnail sync error: {ex.Message}");
-                }
+                try { await _thumbnailService.SyncMissingThumbnailsAsync(gamesSnapshot); }
+                catch (Exception ex) { Console.WriteLine($"Thumbnail sync error: {ex.Message}"); }
             });
 
-            // Fetch ProtonDB ratings for installed games in the background (don't block UI).
-            // Each Game raises PropertyChanged as its rating arrives, so the badge in
-            // MainWindow.axaml appears incrementally rather than all at once.
             _ = Task.Run(async () =>
             {
-                try
-                {
-                    await LoadProtonDbRatingsAsync();
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"ProtonDB rating fetch error: {ex.Message}");
-                }
+                try { await LoadProtonDbRatingsAsync(); }
+                catch (Exception ex) { Console.WriteLine($"ProtonDB rating fetch error: {ex.Message}"); }
+            });
+
+            _ = Task.Run(async () =>
+            {
+                try { await RefreshAvailableModVersionsForInstalledGamesAsync(); }
+                catch (Exception ex) { Console.WriteLine($"Mod version check error: {ex.Message}"); }
             });
         }
         catch (Exception ex)
@@ -981,12 +1312,23 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    /// <summary>
-    /// Fetches ProtonDB compatibility ratings for every installed game that has a
-    /// resolved Steam AppID and doesn't already have a rating loaded. Sequential rather
-    /// than parallel since ProtonDbService caches by AppID and this only needs to run
-    /// once per game per session - there's no latency benefit worth hammering ProtonDB for.
-    /// </summary>
+    private async Task RefreshAvailableModVersionsForInstalledGamesAsync()
+    {
+        var targets = InstalledGames.Where(g => g.HasUltraPlus).ToList();
+        foreach (var game in targets)
+        {
+            var versions = await _modVersionService.GetLast5VersionsAsync(
+                game.Name,
+                game.Platform,
+                game.Config?.mod_filename_prefixes?.FirstOrDefault());
+            var latest = versions.FirstOrDefault()?.Version;
+            if (!string.IsNullOrEmpty(latest))
+            {
+                DispatchToUi(() => game.AvailableVersion = latest);
+            }
+        }
+    }
+
     private async Task LoadProtonDbRatingsAsync()
     {
         var targets = InstalledGames
@@ -999,38 +1341,113 @@ public partial class MainWindowViewModel : ViewModelBase
             if (string.IsNullOrEmpty(tier))
                 continue;
 
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => game.ProtonDbTier = tier);
+            DispatchToUi(() => game.ProtonDbTier = tier);
         }
     }
 
-    /// <summary>
-    /// Opens a game's ProtonDB page in the default browser, for compatibility reports
-    /// and tips on running it under Proton.
-    /// </summary>
     [RelayCommand]
     private void OpenProtonDb(Game? game)
     {
         if (string.IsNullOrEmpty(game?.SteamAppId))
             return;
 
-        var url = _protonDbService.GetProtonDbUrl(game.SteamAppId);
+        OpenExternalTarget(_protonDbService.GetProtonDbUrl(game.SteamAppId));
+    }
+
+    [RelayCommand]
+    private void OpenUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (!uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) &&
+             !uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        OpenExternalTarget(url);
+    }
+
+    [RelayCommand]
+    private void LaunchGame()
+    {
+        if (SelectedGame == null) return;
+        if (!string.IsNullOrWhiteSpace(SelectedGame.SteamAppId))
+        {
+            OpenExternalTarget($"steam://rungameid/{SelectedGame.SteamAppId}");
+            StatusMessage = $"Launching {SelectedGame.DisplayName} via Steam...";
+            return;
+        }
+
+        StatusMessage = "Direct launch is available for Steam games. Launch non-Steam games through Lutris, Heroic, or your Proton runner.";
+    }
+
+    [RelayCommand]
+    private void OpenGameFolder()
+    {
+        if (SelectedGame == null || string.IsNullOrWhiteSpace(SelectedGame.Path) || !Directory.Exists(SelectedGame.Path))
+        {
+            StatusMessage = "Game folder not found.";
+            return;
+        }
+
+        OpenExternalTarget(SelectedGame.Path);
+    }
+
+    [RelayCommand]
+    private void OpenUE4SSFolder()
+    {
+        if (SelectedGame == null) return;
+        var ue4ssPath = UE4SSUpdateService.ResolveUE4SSPath(SelectedGame);
+        if (string.IsNullOrWhiteSpace(ue4ssPath) || !Directory.Exists(ue4ssPath))
+        {
+            StatusMessage = "UE4SS folder not found for this game.";
+            return;
+        }
+
+        OpenExternalTarget(ue4ssPath);
+    }
+
+    [RelayCommand]
+    private async Task CopyUE4SSLogAsync()
+    {
+        if (SelectedGame == null || RequestCopyToClipboard == null) return;
+        var ue4ssPath = UE4SSUpdateService.ResolveUE4SSPath(SelectedGame);
+        var logPath = ue4ssPath != null ? Path.Combine(ue4ssPath, "UE4SS.log") : null;
+        if (string.IsNullOrEmpty(logPath) || !File.Exists(logPath))
+        {
+            StatusMessage = "UE4SS.log not found. Launch the game at least once to generate it.";
+            return;
+        }
+
+        try
+        {
+            await using var stream = new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var reader = new StreamReader(stream);
+            var content = await reader.ReadToEndAsync();
+            await RequestCopyToClipboard.Invoke(content);
+            StatusMessage = "Copied UE4SS.log to clipboard";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Failed to copy UE4SS.log: {ex.Message}";
+        }
+    }
+
+    private void OpenExternalTarget(string target)
+    {
         try
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {
-                FileName = url,
+                FileName = target,
                 UseShellExecute = true
             });
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Failed to open ProtonDB URL: {ex.Message}");
+            StatusMessage = $"Could not open {target}: {ex.Message}";
         }
     }
 
-    /// <summary>
-    /// Syncs the game database from CloudFront.
-    /// </summary>
     [RelayCommand]
     private async Task SyncDatabaseAsync()
     {
@@ -1047,7 +1464,6 @@ public partial class MainWindowViewModel : ViewModelBase
             }
             else
             {
-                // Sync failed, try local data
                 StatusMessage = "Cloud sync failed, using local data...";
                 await RefreshGamesAsync();
             }
@@ -1055,7 +1471,6 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (Exception ex)
         {
             StatusMessage = $"Sync error: {ex.Message}";
-            // Try to load local data anyway
             await RefreshGamesAsync();
         }
         finally
@@ -1064,9 +1479,6 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    /// <summary>
-    /// Saves current configuration settings.
-    /// </summary>
     [RelayCommand]
     private async Task SaveConfigAsync()
     {
@@ -1090,61 +1502,61 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    /// <summary>
-    /// Applies the selected preset.
-    /// </summary>
     [RelayCommand(CanExecute = nameof(CanApplyPreset))]
     private void ApplyPreset()
     {
-        Console.WriteLine($"ApplyPreset called. SelectedGame: {SelectedGame?.DisplayName}, SelectedPreset: {SelectedPreset}");
-        
-        if (SelectedGame == null || string.IsNullOrEmpty(SelectedPreset)) 
+        if (SelectedGame == null || string.IsNullOrEmpty(SelectedPreset))
         {
             StatusMessage = "No preset selected";
             return;
         }
 
+        // First check durable saved preset library
+        var savedPreset = _presetLibraryService.GetPreset(SelectedGame.Name, SelectedPreset);
+        if (savedPreset != null)
+        {
+            ApplySavedPresetValues(savedPreset);
+            return;
+        }
+
         var configPath = _configService.GetConfigPath(SelectedGame);
-        if (configPath == null) 
+        if (configPath == null)
         {
             StatusMessage = "No config path found";
             return;
         }
 
-        var configDir = System.IO.Path.GetDirectoryName(configPath);
+        var configDir = Path.GetDirectoryName(configPath);
         if (configDir == null) return;
 
-        Console.WriteLine($"Applying preset '{SelectedPreset}' from {configDir}");
-        
-        // Get preset values
-        var presetPath = System.IO.Path.Combine(configDir, $"preset_{SelectedPreset}.ini");
-        if (!System.IO.File.Exists(presetPath))
+        var storageName = PresetNameAlias.ToStorageName(SelectedPreset);
+        var presetPath = Path.Combine(configDir, $"preset_{storageName}.ini");
+        if (!File.Exists(presetPath))
         {
             StatusMessage = $"Preset file not found: {presetPath}";
             return;
         }
-        
+
         try
         {
+            var oldValues = SnapshotSettingValues();
             var presetValues = IniParser.ParseFile(presetPath);
             var appliedCount = 0;
-            
-            // Apply preset values directly to ConfigSettings
+
             foreach (var kvp in presetValues)
             {
                 var setting = ConfigSettings.FirstOrDefault(s => s.Key == kvp.Key);
                 if (setting != null)
                 {
-                    // Validate against options if present
                     if (setting.Options == null || setting.Options.Length == 0 || setting.Options.Contains(kvp.Value))
                     {
-                        Console.WriteLine($"Setting {kvp.Key} = {kvp.Value}");
                         setting.Value = kvp.Value;
                         appliedCount++;
                     }
                 }
             }
-            
+
+            HighlightChanges(oldValues);
             StatusMessage = $"Applied preset: {SelectedPreset} ({appliedCount} settings)";
         }
         catch (Exception ex)
@@ -1152,24 +1564,99 @@ public partial class MainWindowViewModel : ViewModelBase
             StatusMessage = $"Failed to apply preset: {ex.Message}";
         }
     }
-    
+
+    private void ApplySavedPresetValues(SavedGamePreset savedPreset)
+    {
+        var oldValues = SnapshotSettingValues();
+        var appliedCount = 0;
+        foreach (var kvp in savedPreset.Settings)
+        {
+            var setting = ConfigSettings.FirstOrDefault(s =>
+                string.Equals(s.Key, kvp.Key, StringComparison.OrdinalIgnoreCase));
+            if (setting == null) continue;
+            if (setting.Options != null && setting.Options.Length > 0 && !setting.Options.Contains(kvp.Value))
+                continue;
+
+            setting.Value = kvp.Value;
+            appliedCount++;
+        }
+
+        HighlightChanges(oldValues);
+        StatusMessage = $"Applied saved preset '{savedPreset.Name}' ({appliedCount} settings)";
+    }
+
+    public async Task<bool> RestoreSavedPresetAsync(SavedGamePreset preset)
+    {
+        if (SelectedGame == null || preset == null) return false;
+        ApplySavedPresetValues(preset);
+        var configPath = _configService.GetConfigPath(SelectedGame);
+        if (!string.IsNullOrEmpty(configPath))
+            await _configService.SaveConfigAsync(configPath, ConfigSettings.ToList());
+        return true;
+    }
+
+    public Task<bool> DeleteSavedPresetAsync(SavedGamePreset preset)
+    {
+        if (preset == null) return Task.FromResult(false);
+        var deleted = _presetLibraryService.DeletePreset(preset.GameKey, preset.Name);
+        if (deleted && SelectedGame != null &&
+            string.Equals(SelectedGame.Name, preset.GameKey, StringComparison.OrdinalIgnoreCase))
+        {
+            LoadPresets(SelectedGame);
+            StatusMessage = $"Deleted saved preset '{preset.Name}'";
+        }
+        return Task.FromResult(deleted);
+    }
+
     private bool CanApplyPreset() => SelectedGame != null && !string.IsNullOrEmpty(SelectedPreset);
 
     partial void OnSelectedPresetChanged(string? value)
     {
         ApplyPresetCommand.NotifyCanExecuteChanged();
-        
-        // Apply preset immediately when selected (Requirement 12.3)
-        // The auto-save mechanism will handle saving the changes
         if (!string.IsNullOrEmpty(value) && SelectedGame != null)
         {
             ApplyPreset();
         }
     }
 
-    /// <summary>
-    /// Saves current settings as a new preset.
-    /// </summary>
+    [RelayCommand]
+    private async Task OpenSavePresetDialogAsync()
+    {
+        if (SelectedGame == null || ConfigSettings.Count == 0 || RequestSavePresetDialog == null)
+        {
+            StatusMessage = "Load a game with Ultra+ configuration before saving a preset.";
+            return;
+        }
+
+        var result = await RequestSavePresetDialog.Invoke(SelectedGame.DisplayName);
+        if (result == null) return;
+
+        try
+        {
+            var snapshot = ConfigSettings.ToDictionary(s => s.Key, s => s.Value, StringComparer.OrdinalIgnoreCase);
+            _presetLibraryService.SavePreset(
+                SelectedGame.Name,
+                SelectedGame.DisplayName,
+                result.Name,
+                result.Description,
+                snapshot);
+            LoadPresets(SelectedGame);
+            StatusMessage = $"Saved preset '{result.Name}' to library";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Failed to save preset: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenPresetLibraryAsync()
+    {
+        if (SelectedGame == null || RequestSavedPresetLibrary == null) return;
+        var presets = _presetLibraryService.GetAllPresets();
+        await RequestSavedPresetLibrary.Invoke(SelectedGame, presets);
+    }
+
     [RelayCommand]
     private async Task SavePresetAsync(string presetName)
     {
@@ -1178,7 +1665,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var configPath = _configService.GetConfigPath(SelectedGame);
         if (configPath == null) return;
 
-        var configDir = System.IO.Path.GetDirectoryName(configPath);
+        var configDir = Path.GetDirectoryName(configPath);
         if (configDir == null) return;
 
         var success = await _presetService.SavePresetAsync(configDir, presetName, ConfigSettings.ToList());
@@ -1193,18 +1680,22 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    /// <summary>
-    /// Deletes the selected preset (if custom).
-    /// </summary>
     [RelayCommand]
     private void DeletePreset()
     {
         if (SelectedGame == null || string.IsNullOrEmpty(SelectedPreset)) return;
 
+        if (_presetLibraryService.DeletePreset(SelectedGame.Name, SelectedPreset))
+        {
+            StatusMessage = $"Deleted saved preset: {SelectedPreset}";
+            LoadPresets(SelectedGame);
+            return;
+        }
+
         var configPath = _configService.GetConfigPath(SelectedGame);
         if (configPath == null) return;
 
-        var configDir = System.IO.Path.GetDirectoryName(configPath);
+        var configDir = Path.GetDirectoryName(configPath);
         if (configDir == null) return;
 
         var success = _presetService.DeletePreset(configDir, SelectedPreset);
@@ -1219,18 +1710,9 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    /// <summary>
-    /// Shows the FAQ dialog.
-    /// </summary>
     [RelayCommand]
-    private void ShowFaq()
-    {
-        RequestShowFaq?.Invoke();
-    }
+    private void ShowFaq() => RequestShowFaq?.Invoke();
 
-    /// <summary>
-    /// Uploads the current config settings as a shareable preset and shows the resulting code.
-    /// </summary>
     [RelayCommand]
     private async Task SharePresetAsync()
     {
@@ -1251,9 +1733,6 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    /// <summary>
-    /// Prompts for a share code and applies the imported settings to the current game.
-    /// </summary>
     [RelayCommand]
     private async Task ImportPresetAsync()
     {
@@ -1269,6 +1748,7 @@ public partial class MainWindowViewModel : ViewModelBase
             StatusMessage = "Importing preset...";
             var imported = await _presetSharingService.ImportPresetAsync(code.Trim());
 
+            var oldValues = SnapshotSettingValues();
             var appliedCount = 0;
             foreach (var kvp in imported)
             {
@@ -1281,6 +1761,9 @@ public partial class MainWindowViewModel : ViewModelBase
                 appliedCount++;
             }
 
+            if (appliedCount > 0)
+                HighlightChanges(oldValues);
+
             StatusMessage = appliedCount > 0
                 ? $"Imported preset: {appliedCount} setting(s) applied"
                 : "Imported preset had no matching settings for this game";
@@ -1292,7 +1775,115 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Adds a game from an executable or installation folder.
+    /// Switches a game's mod source between Automatic (game-specific), UE4 Generic, and UE5 Generic.
+    /// Mirrors Windows MainViewModel.ChangeModSource.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanChangeModSource))]
+    private async Task ChangeModSourceAsync(Game? requestedGame = null)
+    {
+        var game = requestedGame ?? SelectedGame;
+        if (game == null || !game.IsInstalled || IsLoading || RequestModSourceDialog == null) return;
+
+        var isManualGeneric = GenericGameService.IsGeneric(game);
+        var preferences = _userPreferencesService.Load();
+        preferences.GenericModOverrides ??= new Dictionary<string, GenericModOverride>();
+        preferences.GenericModOverrides.TryGetValue(game.Name, out var currentOverride);
+
+        int? currentGenericEngine = isManualGeneric
+            ? GenericGameService.GetConfiguredEngineVersion(game) ?? 5
+            : currentOverride?.EngineVersion;
+
+        var initialExecutable = currentOverride?.ExecutablePath;
+        if (string.IsNullOrWhiteSpace(initialExecutable))
+            initialExecutable = GenericGameService.ResolveExecutablePath(game) ?? game.Path;
+
+        var choice = await RequestModSourceDialog.Invoke(game, currentGenericEngine, isManualGeneric, initialExecutable);
+        if (choice == null) return;
+
+        IsLoading = true;
+        try
+        {
+            UnsupportedGameLayout? validatedLayout = null;
+            GenericModOverride? newOverride = null;
+
+            if (choice.EngineVersion.HasValue)
+            {
+                if (string.IsNullOrWhiteSpace(choice.ExecutablePath))
+                    throw new InvalidOperationException("Select the game's executable or install folder before switching to a generic mod.");
+
+                validatedLayout = await Task.Run(() => GenericGameService.Detect(choice.ExecutablePath));
+                newOverride = new GenericModOverride
+                {
+                    EngineVersion = choice.EngineVersion.Value,
+                    ExecutablePath = validatedLayout.ExecutablePath
+                };
+            }
+
+            // Uninstall any tracked mod before switching sources (after validating target layout!).
+            if (game.HasUltraPlus && _modService.IsModInstalled(game.Name))
+            {
+                StatusMessage = $"Removing previous mod for {game.DisplayName}...";
+                var uninstalled = await _modService.UninstallModAsync(game, choice.DeleteUE4SS);
+                if (!uninstalled)
+                    throw new InvalidOperationException("Failed to remove the previous mod before switching sources.");
+            }
+
+            if (isManualGeneric)
+            {
+                if (validatedLayout == null || !choice.EngineVersion.HasValue)
+                    throw new InvalidOperationException("Manual generic games require Unreal Engine 4 or 5.");
+
+                GenericGames.Save(game, validatedLayout, choice.EngineVersion.Value);
+            }
+            else
+            {
+                SavePreferences(p =>
+                {
+                    p.GenericModOverrides ??= new Dictionary<string, GenericModOverride>();
+                    if (newOverride == null)
+                        p.GenericModOverrides.Remove(game.Name);
+                    else
+                        p.GenericModOverrides[game.Name] = newOverride;
+                });
+            }
+
+            var targetKey = game.Name;
+            IsLoading = false;
+            await RefreshGamesAsync();
+
+            var refreshed = AllGames.FirstOrDefault(g => g.Name == targetKey);
+            if (refreshed == null)
+            {
+                StatusMessage = "Mod source updated, but the game could not be re-detected automatically.";
+                return;
+            }
+
+            SelectedGame = refreshed;
+            SelectedModVersion = null;
+
+            // Install latest mod from the newly chosen source
+            await InstallModAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Mod source change failed: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+            ChangeModSourceCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    private bool CanChangeModSource(Game? requestedGame = null)
+    {
+        var game = requestedGame ?? SelectedGame;
+        return game != null && game.IsInstalled && !IsLoading;
+    }
+
+    /// <summary>
+    /// Adds a game from an executable or installation folder (supports executable_directory
+    /// games, standard supported games, and arbitrary UE4/UE5 unsupported games).
     /// </summary>
     [RelayCommand]
     private async Task AddManualGameAsync()
@@ -1302,28 +1893,51 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             var selection = await RequestManualGameLocation();
             if (string.IsNullOrEmpty(selection)) return;
+
+            var database = _gameDatabaseService.LoadLocalDatabase();
+
+            // Check supported games that declare executable_directory outside Binaries/Win*
+            var customDirMatch = GenericGameService.TryFindExecutableDirectoryMatch(selection, database?.SupportedGames);
+            if (customDirMatch.HasValue)
+            {
+                var (matchedKey, matchedConfig, installRoot) = customDirMatch.Value;
+                var existingCustom = AllGames.FirstOrDefault(g => g.IsInstalled && g.Name == matchedKey);
+                if (existingCustom != null)
+                {
+                    SelectedGame = existingCustom;
+                    StatusMessage = "This game is already in your list.";
+                    return;
+                }
+
+                _manualOverrideService.SaveOverride(matchedKey, installRoot);
+                await RefreshGamesAsync();
+                SelectedGame = AllGames.FirstOrDefault(game => game.Name == matchedKey);
+                StatusMessage = $"Added {matchedConfig.FullName ?? matchedConfig.GameName ?? matchedKey}";
+                return;
+            }
+
             var layout = await Task.Run(() => GenericGameService.Detect(selection));
             var existing = AllGames.FirstOrDefault(game => game.IsInstalled &&
                 (game.Path == layout.ProjectPath ||
-                 System.IO.Path.GetFullPath(System.IO.Path.Combine(game.Path, game.Config?.ue_game_path ?? "")) == layout.ProjectPath));
+                 Path.GetFullPath(Path.Combine(game.Path, game.Config?.ue_game_path ?? "")) == layout.ProjectPath));
             if (existing != null)
             {
                 SelectedGame = existing;
                 StatusMessage = "This game is already in your list.";
                 return;
             }
-            var database = _gameDatabaseService.LoadLocalDatabase();
+
             var match = database?.SupportedGames == null ? null : GenericGameService.FindSupported(layout, database.SupportedGames);
             string key;
             if (match.HasValue)
             {
                 var config = match.Value.Value;
-                var root = UltraPlusModManager.Services.GameExecutableResolver.InferInstallRootFromExecutable(
-                    new UltraPlusModManager.Services.GameExecutableSearchOptions
+                var root = GameExecutableResolver.InferInstallRootFromExecutable(
+                    new GameExecutableSearchOptions
                     {
                         ExplicitExecutablePath = layout.ExecutablePath,
-                        ConfiguredExecutablePath = config.exe_path,
-                        UnrealProjectPath = config.ue_game_path
+                        ConfiguredExecutablePath = config.exe_path ?? string.Empty,
+                        UnrealProjectPath = config.ue_game_path ?? string.Empty
                     });
                 key = match.Value.Key;
                 _manualOverrideService.SaveOverride(key, root);
@@ -1337,6 +1951,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 GenericGames.Save(game, layout, engine.Value);
                 key = game.Name;
             }
+
             await RefreshGamesAsync();
             SelectedGame = AllGames.FirstOrDefault(game => game.Name == key);
             StatusMessage = $"Added {layout.DisplayName}";
@@ -1344,29 +1959,24 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (Exception ex) { StatusMessage = $"Unable to add game: {ex.Message}"; }
     }
 
-    /// <summary>
-    /// Opens a folder picker to manually set a game's install path.
-    /// </summary>
     [RelayCommand]
     private async Task SelectGamePathAsync(Game? game)
     {
         if (game == null) return;
-        
+
         StatusMessage = $"Select install folder for {game.DisplayName}...";
-        
-        // Request folder picker from the view
-        var selectedPath = RequestFolderPicker != null 
-            ? await RequestFolderPicker.Invoke() 
+
+        var selectedPath = RequestFolderPicker != null
+            ? await RequestFolderPicker.Invoke()
             : null;
-        
+
         if (string.IsNullOrEmpty(selectedPath))
         {
             StatusMessage = "Folder selection cancelled";
             return;
         }
-        
-        // Validate the folder exists
-        if (!System.IO.Directory.Exists(selectedPath))
+
+        if (!Directory.Exists(selectedPath))
         {
             StatusMessage = "Selected folder does not exist";
             return;
@@ -1377,7 +1987,7 @@ public partial class MainWindowViewModel : ViewModelBase
             try
             {
                 var layout = await Task.Run(() => GenericGameService.Detect(selectedPath));
-                var engine = game.Config?.mod_filename_prefixes?.FirstOrDefault() == "UE4_Generic" ? 4 : 5;
+                var engine = GenericGameService.GetConfiguredEngineVersion(game) ?? 5;
                 GenericGames.Save(game, layout, engine);
                 await RefreshGamesAsync();
                 SelectedGame = AllGames.FirstOrDefault(candidate => candidate.Name == game.Name);
@@ -1385,47 +1995,38 @@ public partial class MainWindowViewModel : ViewModelBase
             catch (Exception ex) { StatusMessage = $"Unable to change game folder: {ex.Message}"; }
             return;
         }
-        
-        // Save the override
+
         _manualOverrideService.SaveOverride(game.Name, selectedPath);
         StatusMessage = $"Set manual path for {game.DisplayName}";
-        
-        // Refresh the game list
         await RefreshGamesAsync();
     }
 
-    /// <summary>
-    /// Removes a manual path override for a game.
-    /// </summary>
     [RelayCommand]
     private async Task RemoveOverrideAsync(Game? game)
     {
         if (game == null || !game.HasManualOverride) return;
-        
+
         if (GenericGameService.IsGeneric(game))
         {
             try { GenericGames.Remove(game.Name); }
             catch (Exception ex) { StatusMessage = $"Unable to remove game: {ex.Message}"; return; }
             if (SelectedGame == game) SelectedGame = null;
         }
-        else _manualOverrideService.RemoveOverride(game.Name);
+        else
+        {
+            _manualOverrideService.RemoveOverride(game.Name);
+        }
+
         StatusMessage = $"Removed manual override for {game.DisplayName}";
-        
-        // Refresh the game list to re-detect
         await RefreshGamesAsync();
     }
 
-    /// <summary>
-    /// Loads available mod versions for the selected game.
-    /// </summary>
     private async void LoadModVersionsAsync(Game game)
     {
         AvailableModVersions.Clear();
 
         if (!game.IsInstalled || string.IsNullOrEmpty(game.Name))
-        {
             return;
-        }
 
         try
         {
@@ -1434,13 +2035,15 @@ public partial class MainWindowViewModel : ViewModelBase
                 game.Platform,
                 game.Config?.mod_filename_prefixes?.FirstOrDefault());
 
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            DispatchToUi(() =>
             {
+                if (SelectedGame != game) return;
                 AvailableModVersions.Clear();
                 foreach (var version in versions)
                 {
                     AvailableModVersions.Add(version);
                 }
+                game.AvailableVersion = versions.FirstOrDefault()?.Version;
             });
         }
         catch (Exception ex)
@@ -1449,9 +2052,6 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    /// <summary>
-    /// Updates the installed mod version display for the selected game.
-    /// </summary>
     private void UpdateInstalledModVersion(Game game)
     {
         if (!game.IsInstalled)
@@ -1460,14 +2060,11 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        InstalledModVersion = _modService.GetInstalledVersion(game);
+        var version = _modService.GetInstalledVersion(game);
+        InstalledModVersion = version;
+        game.InstalledVersion = version;
     }
 
-    /// <summary>
-    /// Installs a mod for the selected game.
-    /// If a version is selected in the dropdown, installs that version.
-    /// Otherwise installs the latest version.
-    /// </summary>
     [RelayCommand(CanExecute = nameof(CanInstallMod))]
     private async Task InstallModAsync()
     {
@@ -1477,54 +2074,56 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        if (SelectedGame.HasModSourceError)
+        {
+            StatusMessage = SelectedGame.ModSourceError!;
+            return;
+        }
+
         IsLoading = true;
 
         try
         {
             bool success;
             var (progress, cancellationToken) = StartTransfer();
+            var skipUe4ss = SkipUE4SS && !SelectedGame.IsRootOnlyMod;
 
-            // If a specific version is selected, install that version
             if (SelectedModVersion != null)
             {
                 StatusMessage = $"Installing v{SelectedModVersion.Version} for {SelectedGame.DisplayName}...";
-                success = await _modService.InstallModVersionAsync(SelectedGame, SelectedModVersion, progress, cancellationToken);
+                success = await _modService.InstallModVersionAsync(SelectedGame, SelectedModVersion, progress, cancellationToken, skipUe4ss);
             }
             else if (AvailableModVersions.Count > 0)
             {
-                // Install the latest version (first in the list)
                 var latestVersion = AvailableModVersions.First();
                 StatusMessage = $"Installing v{latestVersion.Version} for {SelectedGame.DisplayName}...";
-                success = await _modService.InstallModVersionAsync(SelectedGame, latestVersion, progress, cancellationToken);
+                success = await _modService.InstallModVersionAsync(SelectedGame, latestVersion, progress, cancellationToken, skipUe4ss);
             }
             else
             {
-                // Fall back to InstallFromS3Async which fetches versions itself
                 StatusMessage = $"Installing mod for {SelectedGame.DisplayName}...";
-                success = await _modService.InstallFromS3Async(SelectedGame, progress, cancellationToken);
+                success = await _modService.InstallFromS3Async(SelectedGame, progress, cancellationToken, skipUe4ss);
             }
 
             if (success)
             {
-                // Update game's HasUltraPlus status
                 SelectedGame.HasUltraPlus = true;
-                
-                // Refresh the installed version display
                 UpdateInstalledModVersion(SelectedGame);
-                
-                // Reload config settings since mod was installed
                 LoadGameConfig(SelectedGame);
                 LoadPresets(SelectedGame);
-                
+
                 StatusMessage = $"Successfully installed mod for {SelectedGame.DisplayName}" +
                     (string.IsNullOrEmpty(_modService.LastInstallWarning) ? "" : ". Warning: " + _modService.LastInstallWarning);
-                _ = UpdateUE4SSInBackgroundAsync(SelectedGame, _modService.LastInstallWarning);
+                if (!skipUe4ss)
+                    _ = UpdateUE4SSInBackgroundAsync(SelectedGame, _modService.LastInstallWarning);
             }
             else
             {
                 StatusMessage = WasTransferCancelled
                     ? $"Cancelled installing mod for {SelectedGame.DisplayName}"
-                    : $"Failed to install mod for {SelectedGame.DisplayName}";
+                    : !string.IsNullOrWhiteSpace(_modService.LastInstallError)
+                        ? $"Install failed: {_modService.LastInstallError}"
+                        : $"Failed to install mod for {SelectedGame.DisplayName}";
             }
         }
         catch (Exception ex)
@@ -1538,13 +2137,10 @@ public partial class MainWindowViewModel : ViewModelBase
             InstallModCommand.NotifyCanExecuteChanged();
             InstallFromFileCommand.NotifyCanExecuteChanged();
             UninstallModCommand.NotifyCanExecuteChanged();
+            ChangeModSourceCommand.NotifyCanExecuteChanged();
         }
     }
 
-    /// <summary>
-    /// Installs a mod from a local ZIP or 7z file.
-    /// Opens a file picker to select the archive.
-    /// </summary>
     [RelayCommand(CanExecute = nameof(CanInstallMod))]
     private async Task InstallFromFileAsync()
     {
@@ -1554,9 +2150,14 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        // Request file picker from the view
-        var selectedPath = RequestArchiveFilePicker != null 
-            ? await RequestArchiveFilePicker.Invoke() 
+        if (SelectedGame.HasModSourceError)
+        {
+            StatusMessage = SelectedGame.ModSourceError!;
+            return;
+        }
+
+        var selectedPath = RequestArchiveFilePicker != null
+            ? await RequestArchiveFilePicker.Invoke()
             : null;
 
         if (string.IsNullOrEmpty(selectedPath))
@@ -1571,29 +2172,28 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             var (progress, cancellationToken) = StartTransfer();
-            var success = await _modService.InstallFromFileAsync(SelectedGame, selectedPath, progress, cancellationToken);
+            var skipUe4ss = SkipUE4SS && !SelectedGame.IsRootOnlyMod;
+            var success = await _modService.InstallFromFileAsync(SelectedGame, selectedPath, progress, cancellationToken, skipUe4ss);
 
             if (success)
             {
-                // Update game's HasUltraPlus status
                 SelectedGame.HasUltraPlus = true;
-                
-                // Refresh the installed version display
                 UpdateInstalledModVersion(SelectedGame);
-                
-                // Reload config settings since mod was installed
                 LoadGameConfig(SelectedGame);
                 LoadPresets(SelectedGame);
-                
+
                 StatusMessage = $"Successfully installed mod for {SelectedGame.DisplayName}" +
                     (string.IsNullOrEmpty(_modService.LastInstallWarning) ? "" : ". Warning: " + _modService.LastInstallWarning);
-                _ = UpdateUE4SSInBackgroundAsync(SelectedGame, _modService.LastInstallWarning);
+                if (!skipUe4ss)
+                    _ = UpdateUE4SSInBackgroundAsync(SelectedGame, _modService.LastInstallWarning);
             }
             else
             {
                 StatusMessage = WasTransferCancelled
                     ? $"Cancelled installing mod for {SelectedGame.DisplayName}"
-                    : $"Failed to install mod for {SelectedGame.DisplayName}";
+                    : !string.IsNullOrWhiteSpace(_modService.LastInstallError)
+                        ? $"Install failed: {_modService.LastInstallError}"
+                        : $"Failed to install mod for {SelectedGame.DisplayName}";
             }
         }
         catch (Exception ex)
@@ -1607,14 +2207,10 @@ public partial class MainWindowViewModel : ViewModelBase
             InstallModCommand.NotifyCanExecuteChanged();
             InstallFromFileCommand.NotifyCanExecuteChanged();
             UninstallModCommand.NotifyCanExecuteChanged();
+            ChangeModSourceCommand.NotifyCanExecuteChanged();
         }
     }
 
-    /// <summary>
-    /// Updates UE4SS.dll to the latest release after a successful mod install.
-    /// Runs invisibly in the background; failures are silent by design since this
-    /// is a best-effort convenience, not part of the install itself.
-    /// </summary>
     private async Task UpdateUE4SSInBackgroundAsync(Game game, string? installWarning)
     {
         try
@@ -1622,7 +2218,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var result = await _ue4ssUpdateService.UpdateGameAsync(game);
             if (result.Success)
             {
-                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                DispatchToUi(() =>
                 {
                     StatusMessage = $"Successfully installed mod for {game.DisplayName} (UE4SS updated)" +
                         (string.IsNullOrEmpty(installWarning) ? "" : ". Warning: " + installWarning);
@@ -1637,10 +2233,6 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private bool CanInstallMod() => SelectedGame != null && SelectedGame.IsInstalled && !IsLoading;
 
-    /// <summary>
-    /// Uninstalls the mod from the selected game.
-    /// Removes tracked files using the install registry.
-    /// </summary>
     [RelayCommand(CanExecute = nameof(CanUninstallMod))]
     private async Task UninstallModAsync()
     {
@@ -1650,27 +2242,34 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        var deleteUe4ss = true;
+        if (RequestUninstallChoice != null)
+        {
+            var choice = await RequestUninstallChoice.Invoke(SelectedGame);
+            if (choice == UninstallChoice.Cancel) return;
+            deleteUe4ss = choice == UninstallChoice.AllWithUe4ss;
+        }
+
         IsLoading = true;
         StatusMessage = $"Uninstalling mod from {SelectedGame.DisplayName}...";
 
         try
         {
-            var success = await _modService.UninstallModAsync(SelectedGame);
+            var success = await _modService.UninstallModAsync(SelectedGame, deleteUe4ss);
 
             if (success)
             {
-                // Update game's HasUltraPlus status
                 SelectedGame.HasUltraPlus = false;
-                
-                // Clear the installed version display
+                SelectedGame.InstalledVersion = null;
                 InstalledModVersion = null;
-                
-                // Clear config settings since mod was uninstalled
                 ConfigSettings.Clear();
-                AvailablePresets.Clear();
-                SelectedPreset = null;
-                
-                StatusMessage = $"Successfully uninstalled mod from {SelectedGame.DisplayName}";
+                ConfigCategories.Clear();
+                LoadPresets(SelectedGame);
+                OnPropertyChanged(nameof(HasNewSettings));
+
+                StatusMessage = deleteUe4ss
+                    ? $"Successfully uninstalled mod from {SelectedGame.DisplayName}"
+                    : $"Successfully uninstalled Ultra+ from {SelectedGame.DisplayName} (kept UE4SS)";
             }
             else
             {
@@ -1687,123 +2286,102 @@ public partial class MainWindowViewModel : ViewModelBase
             InstallModCommand.NotifyCanExecuteChanged();
             InstallFromFileCommand.NotifyCanExecuteChanged();
             UninstallModCommand.NotifyCanExecuteChanged();
+            ChangeModSourceCommand.NotifyCanExecuteChanged();
         }
     }
 
     private bool CanUninstallMod() => SelectedGame != null && SelectedGame.HasUltraPlus && !IsLoading;
 
-    /// <summary>
-    /// Refreshes the configuration from disk for the selected game.
-    /// Handles case where config file no longer exists.
-    /// Checks if mod installation status has changed.
-    /// Requirements: 13.1, 13.2, 13.4, 13.5
-    /// </summary>
     [RelayCommand]
     private void RefreshConfig()
     {
-        if (SelectedGame == null)
-        {
-            return;
-        }
+        if (SelectedGame == null) return;
 
-        // Cancel any pending auto-save before refreshing
         _autoSaveService.CancelPendingSave();
         IsAutoSaving = false;
 
-        // Check if mod installation status has changed (Requirement 13.5)
         var previousHasUltraPlus = SelectedGame.HasUltraPlus;
         var currentHasUltraPlus = CheckModInstallationStatus(SelectedGame);
-        
+
         if (previousHasUltraPlus != currentHasUltraPlus)
         {
             SelectedGame.HasUltraPlus = currentHasUltraPlus;
-            
-            // Update installed version display
             UpdateInstalledModVersion(SelectedGame);
-            
-            // Notify commands that can execute state may have changed
+
             InstallModCommand.NotifyCanExecuteChanged();
             InstallFromFileCommand.NotifyCanExecuteChanged();
             UninstallModCommand.NotifyCanExecuteChanged();
         }
 
-        // Get the config path for the selected game
         var configPath = _configService.GetConfigPath(SelectedGame);
 
-        // Handle case where config file no longer exists (Requirement 13.4)
-        if (string.IsNullOrEmpty(configPath) || !System.IO.File.Exists(configPath))
+        if (string.IsNullOrEmpty(configPath) || !File.Exists(configPath))
         {
-            // Unsubscribe from existing settings before clearing
             UnsubscribeFromSettingChanges();
-            
-            // Clear settings and update UI
             ConfigSettings.Clear();
-            AvailablePresets.Clear();
-            SelectedPreset = null;
-            
-            // Update status message if mod was uninstalled externally
+            ConfigCategories.Clear();
+            LoadPresets(SelectedGame);
+            OnPropertyChanged(nameof(HasNewSettings));
+
             if (previousHasUltraPlus && !currentHasUltraPlus)
             {
                 StatusMessage = $"Mod was uninstalled externally for {SelectedGame.DisplayName}";
             }
-            
+
             return;
         }
 
-        // Reload config from disk (Requirements 13.1, 13.2)
         ReloadConfigFromDisk(configPath);
-        
-        // Reload presets in case they changed
         LoadPresets(SelectedGame);
-        
-        // Update installed version display
         UpdateInstalledModVersion(SelectedGame);
     }
 
-    /// <summary>
-    /// Reloads configuration settings from disk and updates the ConfigSettings collection.
-    /// Preserves the existing collection structure and updates values in place.
-    /// </summary>
     private void ReloadConfigFromDisk(string configPath)
     {
         try
         {
-            // Load fresh settings from disk
             var freshSettings = _configService.LoadConfig(configPath);
-
-            // Unsubscribe from existing settings before updating
             UnsubscribeFromSettingChanges();
 
-            // Update existing settings with values from disk
+            var highlightDuration = SettingHighlightDurationSeconds;
+            var structureChanged = false;
+
             foreach (var freshSetting in freshSettings)
             {
                 var existingSetting = ConfigSettings.FirstOrDefault(s => s.Key == freshSetting.Key);
                 if (existingSetting != null)
                 {
-                    // Update the value if it changed
                     if (existingSetting.Value != freshSetting.Value)
-                    {
                         existingSetting.Value = freshSetting.Value;
-                    }
                 }
                 else
                 {
-                    // New setting was added to the config file
+                    if (HideDescriptions)
+                        freshSetting.Description = null;
+                    freshSetting.UseFriendlyName = UseFriendlySettingNames;
+                    freshSetting.ShowDefault = ShowDefaults;
+                    freshSetting.ConfigureHighlighting(highlightDuration);
                     ConfigSettings.Add(freshSetting);
+                    structureChanged = true;
                 }
             }
 
-            // Remove settings that no longer exist in the config file
             var keysToRemove = ConfigSettings
                 .Where(s => !freshSettings.Any(f => f.Key == s.Key))
                 .ToList();
-            
+
             foreach (var setting in keysToRemove)
             {
                 ConfigSettings.Remove(setting);
+                structureChanged = true;
             }
 
-            // Re-subscribe to setting changes for auto-save
+            if (structureChanged && SelectedGame != null)
+            {
+                ObserveKnownSettings(SelectedGame);
+                RebuildConfigCategories();
+            }
+
             SubscribeToSettingChanges();
         }
         catch (Exception ex)
@@ -1813,44 +2391,20 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    /// <summary>
-    /// Checks if a mod is currently installed for the given game.
-    /// Looks for the config file or version file to determine installation status.
-    /// </summary>
     private bool CheckModInstallationStatus(Game game)
     {
         if (game == null || string.IsNullOrEmpty(game.Path))
-        {
             return false;
-        }
 
-        // Check if config file exists
         var configPath = _configService.GetConfigPath(game);
-        if (!string.IsNullOrEmpty(configPath) && System.IO.File.Exists(configPath))
-        {
+        if (!string.IsNullOrEmpty(configPath) && File.Exists(configPath))
             return true;
-        }
 
-        // Check if mod is tracked in install registry
         if (_modService.IsModInstalled(game.Name))
-        {
             return true;
-        }
 
         return false;
     }
 
-    /// <summary>
-    /// Called when the window gains focus to refresh configuration.
-    /// Requirements: 13.1, 13.3, 13.5
-    /// </summary>
-    public void OnWindowActivated()
-    {
-        // Call RefreshConfig to reload config from disk and re-check HasUltraPlus status
-        // RefreshConfig() handles:
-        // - Reloading configuration from disk (Requirement 13.1, 13.2)
-        // - Checking if mod installation status has changed (Requirement 13.5)
-        // - Handling case where config file no longer exists (Requirement 13.4)
-        RefreshConfig();
-    }
+    public void OnWindowActivated() => RefreshConfig();
 }

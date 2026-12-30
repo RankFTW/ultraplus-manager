@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**;linux\**;RHI-main\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**;linux\**;RHI-main\**;src\UltraPlusModManager.Core\**</DefaultItemExcludes>
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <UseWinUI>true</UseWinUI>
@@ -9,47 +9,68 @@
     <SelfContained>true</SelfContained>
     <PublishSingleFile>false</PublishSingleFile>
     <WindowsPackageType>None</WindowsPackageType>
-    <UseWindowsDesktopSdk>true</UseWindowsDesktopSdk>
     <AssemblyName>UltraPlusManager</AssemblyName>
-	<ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\Icon\U_LOGO_3.ico</ApplicationIcon>
-    <AssemblyVersion>2.0.5.0</AssemblyVersion>
-    <FileVersion>2.0.5.0</FileVersion>
-	<EnableMsixTooling>true</EnableMsixTooling>
+    <Version>2.1.1</Version>
+    <AssemblyVersion>2.1.1.0</AssemblyVersion>
+    <FileVersion>2.1.1.0</FileVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EnableMsixTooling>true</EnableMsixTooling>
     <Platforms>x64</Platforms>
   </PropertyGroup>
+
   <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Labs.WinUI.Controls.MarkdownTextBlock" Version="0.1.251217-build.2433" />
-    <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.2.1" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.*" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4948" />
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.*" />
-    <PackageReference Include="System.Text.Json" Version="9.0.8" />
-    <PackageReference Include="Microsoft.Win32.Registry" Version="5.0.0" />
-    <PackageReference Include="System.Management" Version="8.0.0" />
-    <PackageReference Include="SharpCompress" Version="0.50.7" />
+    <ProjectReference Include="src\UltraPlusModManager.Core\UltraPlusModManager.Core.csproj" />
   </ItemGroup>
-  
+
+  <ItemGroup>
+    <!-- Modular Windows App SDK 1.8 (component self-contained mode):
+         explicitly reference WinUI + DWrite without Runtime/ML/AI/Widgets so MSBuild
+         assembles only referenced component payloads and omits ~45 MB of ONNX/DirectML/AI/Widgets. -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="1.8.260803003" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="1.8.25122902" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4948" />
+  </ItemGroup>
+
   <!-- Debug configuration: enable symbols for debugging -->
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <DebugType>full</DebugType>
     <DebugSymbols>true</DebugSymbols>
     <Optimize>false</Optimize>
   </PropertyGroup>
-  
-  <!-- Release configuration: no symbols for smaller output -->
+
+  <!-- Release configuration: no symbols, partial framework/SDK trimming for smaller self-contained output -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
     <Optimize>true</Optimize>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <DebuggerSupport>false</DebuggerSupport>
+    <EnableUnsafeBinaryFormatterSerialization>false</EnableUnsafeBinaryFormatterSerialization>
+    <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
+    <MetadataUpdaterSupport>false</MetadataUpdaterSupport>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
+
+  <!-- Preserve WinUI 3 / CsWinRT dynamic XAML binding adapters (e.g. IBindableObservableVector
+       for ObservableCollection<T> ItemsSource bindings) while still trimming Microsoft.Windows.SDK.NET
+       and unused .NET BCL assemblies. -->
+  <ItemGroup Condition="'$(Configuration)' == 'Release'">
+    <TrimmerRootAssembly Include="Microsoft.WinUI" />
+    <TrimmerRootAssembly Include="WinRT.Runtime" />
+    <TrimmerRootAssembly Include="System.ObjectModel" />
+    <TrimmerRootAssembly Include="UltraPlusManager" />
+    <TrimmerRootAssembly Include="UltraPlusModManager.Core" />
+  </ItemGroup>
 
   <PropertyGroup>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <CsWinRTIncludes>Windows.Management.Deployment</CsWinRTIncludes>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
-  
+
   <ItemGroup>
     <Content Include="Assets\Thumbnails\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -66,10 +87,19 @@
     <Content Include="gamedata.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <EmbeddedResource Include="src/Data/UltraPlusSettings_UI.json" />
-    <EmbeddedResource Include="src/Data/UltraPlusSettings_description_overrides.json" />
-    <EmbeddedResource Include="src/Data/UltraPlusSettings_name_overrides.json" />
-    <EmbeddedResource Include="src/Data/UltraPlusSettings_performance.json" />
-    <EmbeddedResource Include="src/Data/UltraPlusSettings_FAQ.json" />
   </ItemGroup>
+
+  <!-- Strip non-English WinUI .mui locale folders and .NET diagnostic/debugger payloads in Release publish -->
+  <Target Name="PruneReleasePublishOutput" AfterTargets="Publish" Condition="'$(Configuration)' == 'Release' and '$(PublishDir)' != ''">
+    <ItemGroup>
+      <_UnusedDiagnosticFiles Include="$(PublishDir)createdump.exe" />
+      <_UnusedDiagnosticFiles Include="$(PublishDir)mscordbi.dll" />
+      <_UnusedDiagnosticFiles Include="$(PublishDir)mscordaccore*.dll" />
+      <_UnusedDiagnosticFiles Include="$(PublishDir)Microsoft.DiaSymReader.Native.amd64.dll" />
+      <_NonEnglishMuiFiles Include="$(PublishDir)*\Microsoft.ui.xaml.dll.mui;$(PublishDir)*\Microsoft.UI.Xaml.Phone.dll.mui"
+                           Exclude="$(PublishDir)en-us\*;$(PublishDir)en-US\*" />
+    </ItemGroup>
+    <Delete Files="@(_UnusedDiagnosticFiles);@(_NonEnglishMuiFiles)" ContinueOnError="true" />
+    <RemoveDir Directories="@(_NonEnglishMuiFiles->'%(RootDir)%(Directory)')" ContinueOnError="true" />
+  </Target>
 </Project>

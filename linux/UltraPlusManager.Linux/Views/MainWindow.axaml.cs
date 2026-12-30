@@ -1,9 +1,17 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using UltraPlusManager.Linux.Models;
+using UltraPlusManager.Linux.Services;
 using UltraPlusManager.Linux.ViewModels;
+using UltraPlusModManager.Models;
 
 namespace UltraPlusManager.Linux.Views;
 
@@ -12,14 +20,11 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        
-        // Wire up the folder picker when DataContext is set
+
         DataContextChanged += OnDataContextChanged;
-        
-        // Subscribe to window activation for config refresh (Requirements 13.1, 13.3)
         Activated += OnWindowActivated;
     }
-    
+
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel)
@@ -31,39 +36,38 @@ public partial class MainWindow : Window
             viewModel.ShowPresetShareCode += OnShowPresetShareCode;
             viewModel.RequestPresetImportCode += OnRequestPresetImportCode;
             viewModel.RequestShowFaq += OnRequestShowFaq;
+            viewModel.RequestModSourceDialog += OnRequestModSourceDialog;
+            viewModel.RequestUninstallChoice += OnRequestUninstallChoice;
+            viewModel.RequestSavePresetDialog += OnRequestSavePresetDialog;
+            viewModel.RequestSavedPresetLibrary += OnRequestSavedPresetLibrary;
+            viewModel.RequestShowAppUpdate += OnRequestShowAppUpdate;
+            viewModel.RequestConfirmClearCache += OnRequestConfirmClearCache;
+            viewModel.RequestCopyToClipboard += OnRequestCopyToClipboard;
         }
     }
-    
-    /// <summary>
-    /// Handles window activation events to refresh configuration when window gains focus.
-    /// References Windows pattern from src/Views/MainWindow.xaml.cs
-    /// </summary>
+
     private void OnWindowActivated(object? sender, EventArgs e)
     {
-        // Only refresh when window gains focus (is activated)
-        // In Avalonia, the Activated event fires when the window becomes active
         if (DataContext is MainWindowViewModel viewModel)
         {
             viewModel.OnWindowActivated();
         }
     }
-    
+
     private async Task<string?> OnRequestFolderPicker()
     {
         var topLevel = GetTopLevel(this);
         if (topLevel == null) return null;
-        
+
         var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
             Title = "Select Game Install Folder",
             AllowMultiple = false
         });
-        
+
         if (folders.Count > 0)
-        {
-            return folders[0].Path.LocalPath;
-        }
-        
+            return folders[0].TryGetLocalPath() ?? folders[0].Path.LocalPath;
+
         return null;
     }
 
@@ -76,7 +80,8 @@ public partial class MainWindow : Window
         if (choice != 2) return null;
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Select Game Executable", AllowMultiple = false,
+            Title = "Select Game Executable",
+            AllowMultiple = false,
             FileTypeFilter = new[] { new FilePickerFileType("Windows executable") { Patterns = new[] { "*.exe", "*.EXE" } } }
         });
         return files.Count > 0 ? files[0].TryGetLocalPath() : null;
@@ -90,23 +95,108 @@ public partial class MainWindow : Window
         return choice == 1 ? 4 : choice == 2 ? 5 : null;
     }
 
-    private Task<int> ShowManualChoice(string title, string description, string first, string second)
+    private Task<ModSourceDialogResult?> OnRequestModSourceDialog(
+        Game game,
+        int? currentGenericEngine,
+        bool isManualGenericGame,
+        string initialExecutablePath)
+    {
+        var dialog = new ModSourceWindow(game, currentGenericEngine, isManualGenericGame, initialExecutablePath);
+        return dialog.ShowDialog<ModSourceDialogResult?>(this);
+    }
+
+    private async Task<UninstallChoice> OnRequestUninstallChoice(Game game)
+    {
+        if (game.IsRootOnlyMod)
+        {
+            var confirm = await ShowManualChoice("Uninstall Mod",
+                $"Are you sure you want to uninstall the mod for {game.DisplayName}?\n\nSaved presets will remain in your Ultra+ preset library.",
+                "Uninstall", null);
+            return confirm == 1 ? UninstallChoice.AllWithUe4ss : UninstallChoice.Cancel;
+        }
+
+        var choice = await ShowManualChoice("Uninstall Options",
+            $"Delete UE4SS files too or just Ultra+ components for {game.DisplayName}?\n\nSaved presets will remain in your Ultra+ preset library.",
+            "Just Ultra+ (Keep UE4SS)", "All + UE4SS");
+        return choice switch
+        {
+            1 => UninstallChoice.JustUltraPlus,
+            2 => UninstallChoice.AllWithUe4ss,
+            _ => UninstallChoice.Cancel
+        };
+    }
+
+    private Task<SavePresetDialogResult?> OnRequestSavePresetDialog(string gameDisplayName) =>
+        SavedPresetLibraryWindow.ShowSaveDialogAsync(this, gameDisplayName);
+
+    private Task OnRequestSavedPresetLibrary(Game game, IReadOnlyList<SavedGamePreset> presets)
+    {
+        if (DataContext is not MainWindowViewModel viewModel) return Task.CompletedTask;
+        var window = new SavedPresetLibraryWindow(
+            game.Name,
+            game.DisplayName,
+            presets,
+            viewModel.RestoreSavedPresetAsync,
+            viewModel.DeleteSavedPresetAsync);
+        return window.ShowDialog(this);
+    }
+
+    private Task OnRequestShowAppUpdate(VersionInfo versionInfo)
+    {
+        if (DataContext is not MainWindowViewModel viewModel) return Task.CompletedTask;
+        var updateService = new AppUpdateService(new PathService());
+        var window = new AppUpdateWindow(
+            versionInfo,
+            viewModel.AppVersion,
+            updateService,
+            () =>
+            {
+                if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+                    desktop.Shutdown();
+                else
+                    Close();
+            });
+        return window.ShowDialog(this);
+    }
+
+    private async Task<bool> OnRequestConfirmClearCache()
+    {
+        var choice = await ShowManualChoice("Clear Cache",
+            "This clears downloaded manifests, game database cache, setting overrides, FAQ cache, UE4SS download cache, and cached thumbnails.\n\nYour preferences, saved presets, manual game paths, and mod install records will be kept. Continue?",
+            "Clear Cache", null);
+        return choice == 1;
+    }
+
+    private async Task OnRequestCopyToClipboard(string text)
+    {
+        if (Clipboard != null)
+            await Clipboard.SetTextAsync(text);
+    }
+
+    private Task<int> ShowManualChoice(string title, string description, string first, string? second)
     {
         var dialog = new Window
         {
-            Title = title, Width = 540, SizeToContent = SizeToContent.Height, CanResize = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner
+            Title = title,
+            Width = 540,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = new SolidColorBrush(Color.Parse("#1E1E1E"))
         };
-        var panel = new StackPanel { Margin = new Avalonia.Thickness(20), Spacing = 12 };
-        panel.Children.Add(new TextBlock { Text = description, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+        var panel = new StackPanel { Margin = new Thickness(20), Spacing = 12 };
+        panel.Children.Add(new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White });
         var firstButton = new Button { Content = first };
-        var secondButton = new Button { Content = second };
-        var cancel = new Button { Content = "Cancel" };
         firstButton.Click += (_, _) => dialog.Close(1);
-        secondButton.Click += (_, _) => dialog.Close(2);
-        cancel.Click += (_, _) => dialog.Close(0);
         panel.Children.Add(firstButton);
-        panel.Children.Add(secondButton);
+        if (!string.IsNullOrEmpty(second))
+        {
+            var secondButton = new Button { Content = second };
+            secondButton.Click += (_, _) => dialog.Close(2);
+            panel.Children.Add(secondButton);
+        }
+        var cancel = new Button { Content = "Cancel" };
+        cancel.Click += (_, _) => dialog.Close(0);
         panel.Children.Add(cancel);
         dialog.Content = panel;
         return dialog.ShowDialog<int>(this);
@@ -116,7 +206,7 @@ public partial class MainWindow : Window
     {
         var topLevel = GetTopLevel(this);
         if (topLevel == null) return null;
-        
+
         var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Select Mod Archive",
@@ -131,12 +221,10 @@ public partial class MainWindow : Window
                 }
             }
         });
-        
+
         if (files.Count > 0)
-        {
-            return files[0].Path.LocalPath;
-        }
-        
+            return files[0].TryGetLocalPath() ?? files[0].Path.LocalPath;
+
         return null;
     }
 
@@ -165,9 +253,9 @@ public partial class MainWindow : Window
         var game = viewModel.SelectedGame;
         try
         {
-            var path = Services.UE4SSUpdateService.ResolveUE4SSPath(game)
+            var path = UE4SSUpdateService.ResolveUE4SSPath(game)
                 ?? throw new InvalidOperationException("This game has no installed UE4SS console mod.");
-            var dialog = new ConsoleSettingsWindow(game.Name, game.DisplayName, path, new Services.PathService().GetDataPath());
+            var dialog = new ConsoleSettingsWindow(game.Name, game.DisplayName, path, new PathService().GetDataPath());
             if (await dialog.ShowDialog<bool>(this))
                 viewModel.StatusMessage = "Console preferences updated. Game-file changes take effect on the next launch.";
         }

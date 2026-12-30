@@ -34,6 +34,8 @@ public partial class App : Application
     private ILutrisDetectionService? _lutrisDetectionService;
     private IHeroicDetectionService? _heroicDetectionService;
     private IProtonDbService? _protonDbService;
+    private IGamePresetLibraryService? _presetLibraryService;
+    private IAppUpdateService? _appUpdateService;
 
     public override void Initialize()
     {
@@ -61,6 +63,8 @@ public partial class App : Application
         _lutrisDetectionService = new LutrisDetectionService(_pathService);
         _heroicDetectionService = new HeroicDetectionService(_pathService);
         _protonDbService = new ProtonDbService();
+        _presetLibraryService = new GamePresetLibraryService(_pathService);
+        _appUpdateService = new AppUpdateService(_pathService);
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -89,7 +93,10 @@ public partial class App : Application
                 _userPreferencesService!,
                 _lutrisDetectionService!,
                 _heroicDetectionService!,
-                _protonDbService!);
+                _protonDbService!,
+                _pathService!,
+                _presetLibraryService!,
+                _appUpdateService!);
             
             desktop.MainWindow = new MainWindow
             {
@@ -141,6 +148,7 @@ public partial class App : Application
         _ = _nameOverrideService?.SyncFromCloudAsync();
         _ = _configCategoryService?.SyncFromCloudAsync();
         _ = _faqService?.SyncFromCloudAsync();
+        _ = viewModel.CheckAppUpdateSilentlyAsync();
     }
 
     private void DisableAvaloniaDataAnnotationValidation()

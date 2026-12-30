@@ -8,6 +8,7 @@ namespace UltraPlusManager.Linux.Converters;
 
 /// <summary>
 /// Converts a file path string to a Bitmap image for display.
+/// Reads via a shared read stream so concurrent thumbnail updates cannot cause sharing violations.
 /// </summary>
 public class FilePathToImageConverter : IValueConverter
 {
@@ -19,7 +20,8 @@ public class FilePathToImageConverter : IValueConverter
         {
             try
             {
-                return new Bitmap(path);
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                return new Bitmap(stream);
             }
             catch
             {

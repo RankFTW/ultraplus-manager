@@ -108,6 +108,32 @@ GameName/
 
 Note: `exe_path` and `install_folder` are extracted from `dev_config.json` during build and stored in the generated `gamedata.json`.
 
+#### Executables outside `Binaries/Win*` (`executable_directory`)
+
+Most Unreal games load UE4SS from `[UEProject]/Binaries/Win64` (or `WinGDK`/`WinGRTS`). Games whose UE4SS-loading executable lives elsewhere set `"executable_directory"` in `game_config.json`, for example Phantom Blade Zero (`"ue_game_path": "ProjectPBZ"`):
+
+```json
+{
+  "ue_game_path": "ProjectPBZ",
+  "executable_directory": "platform/steam"
+}
+```
+
+- The value is the directory of that executable **relative to the game's install root**, with forward slashes. It must not be absolute or contain `..`. Omit it (or leave it empty) for the standard layout, which behaves exactly as before. The build script (`scripts/build_game_data.py`) validates it and emits it into `gamedata.json` only when set.
+- When set, it replaces every `Binaries/Win*` lookup for that game on Windows and Linux: install detection, the UE4SS folder (`<install root>/<executable_directory>/ue4ss`), `UltraPlusConfig.ini` and `keybinds.ini` (`.../ue4ss/Mods/UltraPlusExtensions/scripts/config/`), uninstall, addons that go beside the executable (`.asi`), and launch scripts. Set `exe_path` in `dev_config.json` to the executable inside it (`platform/steam/PBZ.exe`); `ue_game_path` still locates `Content/Paks`.
+- U+ ZIP entries under `<executable_directory>/...` install to `<install root>/<executable_directory>/...` (case-insensitive, either slash style); `Content/Paks` entries keep the project mapping. Such a package contains no `Binaries/Win*` folders, e.g. `ProjectPBZ/Content/Paks/~mods/*`, `platform/steam/dwmapi.dll`, `platform/steam/ue4ss/...`.
+- The install root is inferred from a selected executable by stripping `executable_directory` from its folder, so picking `<root>/platform/steam/PBZ.exe` (or the root folder) manually works.
+
+#### Optional launch script (Windows)
+
+Set `"launch_script": "EACbegone.bat"` in a game's `SupportedGames` entry in `gamedata.json` to launch that file instead of the normal Steam, Epic, or executable launch path. Also set it in the game's `game_config.json` to preserve it when regenerating game data.
+
+- The value must be a `.bat` or `.cmd` filename, not a path or command line. Omit it or leave it empty for the existing launch behavior.
+- The script must be beside the **resolved game executable**, typically under `Binaries/Win64` or `Binaries/WinGDK` (or the game's `executable_directory`), not beside a root launcher. Its working directory is that folder.
+- Include it in the standard U+ ZIP at `[UEProject]/Binaries/Win64/EACbegone.bat` (or the package's other `Win*` folder). The Windows installer maps that folder to the actual executable directory and tracks the script for uninstallation. Root-only packages retain their layout, so place the script at the executable's relative location.
+- The configured script is installed even when using user-managed UE4SS. Other scripts do not bypass that filter.
+- A missing or invalid configured script produces a launch error; it does not fall back to another launcher. Selected DirectX launch arguments are passed to the script; the script must forward them to the game if needed.
+
 ### Mod Installation Process
 
 1. **Game Detection**: Scans Steam/Epic/GamePass/GOG libraries for supported games
@@ -154,18 +180,26 @@ Game support is defined in `gamedata.json` which is generated from individual ga
 - `generate_game_status.py` - Creates game status tracking file
 - `generate_game_table.py` - Generates markdown table of supported games
 - `upload_gamedata_s3.py` - Uploads game data to S3
-- `upload_version_s3.py` - Uploads version info to S3
+- `upload_version_s3.py` - Uploads Windows (and optionally `--platform linux|all`) installers and version metadata to S3
+- `upload_linux_version_s3.py` - Uploads versioned Linux `.tar.gz`, updates the stable Linux download link, and publishes `version_linux.json`
 - `extract_thumbnails.py` - Processes game thumbnail images
 
 #### Build Process
-1. Update `Version.txt` manually
+1. Update `Version.txt` (and `linux/Version.txt` for Linux, or pass `--sync-linux` to `update_version.py`)
 2. Run `update_version.py` to sync version across project files
 3. Run `build_game_data.py` to generate `gamedata.json`
 4. Build .NET project with `dotnet build` or Visual Studio
 5. Create installer with Inno Setup using `installer.iss`
 
 #### Build Scripts
-- `build.bat` - Release build with version update and installer creation
+- `build.bat` - Windows release build with version update and installer creation
+- `build_linux.bat` / `linux/build.sh` - Linux release build (`linux-x64` self-contained `.tar.gz`)
+
+#### Linux Releases & Stable Link
+- Publish a Linux release: `py scripts/upload_linux_version_s3.py` (or `py scripts/upload_version_s3.py --platform linux` / `--platform all`)
+- Update only the stable link: `py scripts/upload_linux_version_s3.py --stable-only`
+- Stable Linux download link: `https://d25cpafae92g0h.cloudfront.net/installers/UltraPlusManager-Linux.tar.gz`
+- Linux auto-update feed: `https://d25cpafae92g0h.cloudfront.net/version_linux.json`
 
 ### File Structure Context
 

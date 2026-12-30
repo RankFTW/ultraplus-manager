@@ -5,6 +5,8 @@ VisualStudioVersion = 17.14.36414.22 d17.14
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UltraPlusModManager", "UltraPlusModManager.csproj", "{BA6E8CC0-9D58-6555-878E-49D902F7E170}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UltraPlusModManager.Core", "src\UltraPlusModManager.Core\UltraPlusModManager.Core.csproj", "{A7E3C2D1-6F4B-4E8A-9C2D-1B5F7A3E8D04}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UltraPlusModManager.Tests", "tests\UltraPlusModManager.Tests\UltraPlusModManager.Tests.csproj", "{E8F1C3A2-4B5D-6E7F-8A9B-0C1D2E3F4A5B}"
 EndProject
 Global
@@ -23,6 +25,14 @@ Global
 		{BA6E8CC0-9D58-6555-878E-49D902F7E170}.Release|Any CPU.Build.0 = Release|Any CPU
 		{BA6E8CC0-9D58-6555-878E-49D902F7E170}.Release|x64.ActiveCfg = Release|x64
 		{BA6E8CC0-9D58-6555-878E-49D902F7E170}.Release|x64.Build.0 = Release|x64
+		{A7E3C2D1-6F4B-4E8A-9C2D-1B5F7A3E8D04}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A7E3C2D1-6F4B-4E8A-9C2D-1B5F7A3E8D04}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A7E3C2D1-6F4B-4E8A-9C2D-1B5F7A3E8D04}.Debug|x64.ActiveCfg = Debug|x64
+		{A7E3C2D1-6F4B-4E8A-9C2D-1B5F7A3E8D04}.Debug|x64.Build.0 = Debug|x64
+		{A7E3C2D1-6F4B-4E8A-9C2D-1B5F7A3E8D04}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A7E3C2D1-6F4B-4E8A-9C2D-1B5F7A3E8D04}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A7E3C2D1-6F4B-4E8A-9C2D-1B5F7A3E8D04}.Release|x64.ActiveCfg = Release|x64
+		{A7E3C2D1-6F4B-4E8A-9C2D-1B5F7A3E8D04}.Release|x64.Build.0 = Release|x64
 		{E8F1C3A2-4B5D-6E7F-8A9B-0C1D2E3F4A5B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{E8F1C3A2-4B5D-6E7F-8A9B-0C1D2E3F4A5B}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E8F1C3A2-4B5D-6E7F-8A9B-0C1D2E3F4A5B}.Debug|x64.ActiveCfg = Debug|Any CPU

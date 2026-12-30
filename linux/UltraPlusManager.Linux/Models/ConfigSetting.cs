@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Tasks;
+using UltraPlusModManager.Services;
 
 namespace UltraPlusManager.Linux.Models;
 
@@ -24,6 +27,10 @@ public class ConfigSetting : INotifyPropertyChanged
     private double? _step;
     private string? _friendlyName;
     private bool _useFriendlyName = true;
+    private bool _showDefault;
+    private bool _isHighlighted;
+    private int _highlightDurationSeconds = 30;
+    private CancellationTokenSource? _highlightCts;
 
     /// <summary>
     /// Setting key/name.
@@ -74,6 +81,7 @@ public class ConfigSetting : INotifyPropertyChanged
         set
         {
             // Handle numeric rounding if applicable
+            bool changed;
             if (Type == "numeric" && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var numValue))
             {
                 var decimalPlaces = Step.HasValue 
@@ -82,11 +90,16 @@ public class ConfigSetting : INotifyPropertyChanged
                 var rounded = Math.Round(numValue, decimalPlaces);
                 var str = rounded.ToString(CultureInfo.InvariantCulture);
                 if (str.Contains('.')) str = str.TrimEnd('0').TrimEnd('.');
-                SetProperty(ref _value, str);
+                changed = SetProperty(ref _value, str);
             }
             else
             {
-                SetProperty(ref _value, value);
+                changed = SetProperty(ref _value, value);
+            }
+
+            if (changed && _highlightDurationSeconds == -1)
+            {
+                IsHighlighted = SettingHighlightPolicy.DiffersFromDefault(_value, DefaultValue);
             }
         }
     }
@@ -115,7 +128,108 @@ public class ConfigSetting : INotifyPropertyChanged
     public string? DefaultValue
     {
         get => _defaultValue;
-        set => SetProperty(ref _defaultValue, value);
+        set
+        {
+            if (SetProperty(ref _defaultValue, value))
+            {
+                OnPropertyChanged(nameof(DefaultDisplay));
+                OnPropertyChanged(nameof(HasDefaultDisplay));
+                if (_highlightDurationSeconds == -1)
+                    IsHighlighted = SettingHighlightPolicy.DiffersFromDefault(_value, _defaultValue);
+            }
+        }
+    }
+
+    public bool ShowDefault
+    {
+        get => _showDefault;
+        set
+        {
+            if (SetProperty(ref _showDefault, value))
+            {
+                OnPropertyChanged(nameof(DefaultDisplay));
+                OnPropertyChanged(nameof(HasDefaultDisplay));
+            }
+        }
+    }
+
+    public string DefaultDisplay => ShowDefault && !string.IsNullOrWhiteSpace(DefaultValue)
+        ? $"Default: {DefaultValue}"
+        : string.Empty;
+
+    public bool HasDefaultDisplay => ShowDefault && !string.IsNullOrWhiteSpace(DefaultValue);
+
+    public bool IsHighlighted
+    {
+        get => _isHighlighted;
+        private set => SetProperty(ref _isHighlighted, value);
+    }
+
+    public void ConfigureHighlighting(int durationSeconds)
+    {
+        _highlightDurationSeconds = SettingHighlightPolicy.NormalizeDuration(durationSeconds);
+        CancelPendingHighlightClear();
+        if (_highlightDurationSeconds == -1)
+        {
+            IsHighlighted = SettingHighlightPolicy.DiffersFromDefault(_value, DefaultValue);
+        }
+        else
+        {
+            IsHighlighted = false;
+        }
+    }
+
+    public void HighlightChange()
+    {
+        if (_highlightDurationSeconds == -1)
+        {
+            IsHighlighted = SettingHighlightPolicy.DiffersFromDefault(_value, DefaultValue);
+            return;
+        }
+
+        CancelPendingHighlightClear();
+        IsHighlighted = true;
+        var cts = new CancellationTokenSource();
+        _highlightCts = cts;
+        var delaySeconds = _highlightDurationSeconds;
+        _ = ClearHighlightAfterDelayAsync(delaySeconds, cts.Token);
+    }
+
+    private async Task ClearHighlightAfterDelayAsync(int delaySeconds, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(delaySeconds), token);
+            if (!token.IsCancellationRequested && _highlightDurationSeconds != -1)
+            {
+                if (Avalonia.Application.Current != null)
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    {
+                        if (!token.IsCancellationRequested && _highlightDurationSeconds != -1)
+                            IsHighlighted = false;
+                    });
+                }
+                else
+                {
+                    IsHighlighted = false;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void CancelPendingHighlightClear()
+    {
+        try
+        {
+            _highlightCts?.Cancel();
+            _highlightCts?.Dispose();
+        }
+        catch { }
+        _highlightCts = null;
     }
 
     /// <summary>

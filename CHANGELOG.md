@@ -1,3 +1,16 @@
+## Version 2.1.1
+- Fix clicking Update/Install not pulling the latest mod list or showing available updates
+- Add lightweight automatic update checks in the background and when returning to the app
+- Reduce disk and network overhead when checking for mod and app updates
+
+## Version 2.1.0
+- Reduce size ~60%
+- Improve application responsiveness 
+- Improve startup performance
+- Remove unnecessary dependencies
+- Fix potential data integrity issues
+- Fix installer and installation data handling
+
 ## Version 2.0.8
 - Add a temporary new settings section upon installing a new mod version that has new settings
 - Add Game → More → Change Mod Source if you want to change to UE generic cause outdated mod or wrong detection etc

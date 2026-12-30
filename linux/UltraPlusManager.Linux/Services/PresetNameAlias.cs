@@ -20,4 +20,8 @@ public static class PresetNameAlias
         string.Equals(presetName, RecommendedDisplayName, StringComparison.OrdinalIgnoreCase)
             ? DefaultsStorageName
             : presetName;
+
+    public static bool IsReservedBuiltInName(string presetName) =>
+        string.Equals(presetName, DefaultsStorageName, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(presetName, RecommendedDisplayName, StringComparison.OrdinalIgnoreCase);
 }

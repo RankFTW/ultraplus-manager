@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using UltraPlusManager.Linux.Models;
+using UltraPlusModManager.Services;
 
 namespace UltraPlusManager.Linux.Services;
 
@@ -9,6 +11,11 @@ namespace UltraPlusManager.Linux.Services;
 public class UserPreferencesService : IUserPreferencesService
 {
     private const string PreferencesFileName = "preferences.json";
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true
+    };
     private readonly IPathService _pathService;
 
     public UserPreferencesService(IPathService pathService)
@@ -24,8 +31,12 @@ public class UserPreferencesService : IUserPreferencesService
             if (File.Exists(path))
             {
                 var json = File.ReadAllText(path);
-                var loaded = JsonSerializer.Deserialize<UserPreferences>(json);
-                if (loaded != null) return loaded;
+                var loaded = JsonSerializer.Deserialize<UserPreferences>(json, JsonOptions);
+                if (loaded != null)
+                {
+                    loaded.GenericModOverrides ??= new Dictionary<string, GenericModOverride>();
+                    return loaded;
+                }
             }
         }
         catch (Exception ex)
@@ -40,9 +51,10 @@ public class UserPreferencesService : IUserPreferencesService
     {
         try
         {
+            preferences.GenericModOverrides ??= new Dictionary<string, GenericModOverride>();
             var path = GetPreferencesPath();
-            var json = JsonSerializer.Serialize(preferences, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(path, json);
+            var json = JsonSerializer.Serialize(preferences, JsonOptions);
+            AtomicFile.WriteAllText(path, json);
         }
         catch (Exception ex)
         {

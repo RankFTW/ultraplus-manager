@@ -20,6 +20,30 @@
       "exe_path": "P1348/Binaries/Win64/P1348-Win64-Shipping.exe",
       "install_folder": "1348"
     },
+    "AtomicHeart": {
+      "game_name": "AtomicHeart",
+      "full_name": "Atomic Heart",
+      "ue_game_path": "AtomicHeart",
+      "nexus_url": "",
+      "wiki_url": "https://theultraplace.com/games/atomicheart",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [
+        {
+          "Name": "DLSSRRReShadeFix",
+          "FileName": "DLSSRRReShadeFix",
+          "Description": ""
+        }
+      ],
+      "launch_options": "",
+      "launch_script": "",
+      "install_folder": "Atomic Heart"
+    },
     "Avowed": {
       "game_name": "Avowed",
       "full_name": "Avowed",
@@ -478,6 +502,26 @@
       "install_folder": "EVERSPACE 2",
       "dlss_dll_path": "ES2/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
+    "Exodus": {
+      "game_name": "Exodus",
+      "full_name": "EXODUS",
+      "ue_game_path": "AE",
+      "nexus_url": "",
+      "wiki_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": "",
+      "exe_path": "AE/Binaries/Win64/Exodus-Win64-Shipping.exe",
+      "install_folder": "EXODUS Demo",
+      "dlss_dll_path": "Engine/Plugins/Marketplace/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+    },
     "Expedition33": {
       "game_name": "Expedition33",
       "full_name": "Clair Obscur: Expedition 33",
@@ -690,6 +734,23 @@
       "install_folder": "Gothic 1 Remake",
       "dlss_dll_path": "G1R/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
+    "Gravhounds": {
+      "game_name": "Gravhounds",
+      "full_name": "GravHounds",
+      "ue_game_path": "WFO",
+      "nexus_url": "",
+      "wiki_url": "",
+      "gamepass": false,
+      "no_pak": false,
+      "no_ue4ss": false,
+      "install_root_only": false,
+      "mod_filename_prefixes": [],
+      "mod_enabler_path": "",
+      "note": "",
+      "addons": [],
+      "launch_options": "",
+      "launch_script": ""
+    },
     "Grounded2": {
       "game_name": "Grounded2",
       "full_name": "Grounded 2",
@@ -722,7 +783,7 @@
       "install_root_only": false,
       "mod_filename_prefixes": [],
       "mod_enabler_path": "",
-      "note": "Suggest trying 0.45 reflection roughness with 0.25 roughness fade length combined with ReflectionHitLighting, HighQualityTracing, no SSR, and Nanite RT fix for optimal performance and visual balance. Always use ultra reflections in game. RT presets are for full RT package",
+      "note": "U+ will launch the game without EAC - singleplayer only. Must launch with UPM to disable EAC. Suggest trying 0.45 reflection roughness with 0.25 roughness fade length combined with ReflectionHitLighting, HighQualityTracing, no SSR, and Nanite RT fix for optimal performance and visual balance. Always use ultra reflections in game. RT presets are for full RT package",
       "addons": [
         {
           "Name": "InputLatencyFix",
@@ -746,7 +807,7 @@
         }
       ],
       "launch_options": "",
-      "launch_script": "",
+      "launch_script": "EACbegone.bat",
       "exe_path": "Meteorite/Binaries/Win64/HaloCampaignEvolved.exe",
       "install_folder": "Halo Campaign Evolved",
       "dlss_dll_path": "Engine/Plugins/Halo.External/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -1326,6 +1387,11 @@
         {
           "Name": "RasterDetailedFoliageShadows",
           "FileName": "RasterDetailedFoliageShadows",
+          "Description": ""
+        },
+        {
+          "Name": "RTDetailedThreads",
+          "FileName": "RTDetailedThreads",
           "Description": ""
         }
       ],
@@ -1988,6 +2054,11 @@
           "Name": "OptimizedCrowds",
           "FileName": "OptimizedCrowds",
           "Description": ""
+        },
+        {
+          "Name": "Enhanced_RT",
+          "FileName": "Enhanced_RT",
+          "Description": ""
         }
       ],
       "launch_options": "",
@@ -2347,6 +2418,10 @@
       "1348 Ex Voto",
       "1348ExVoto"
     ],
+    "AtomicHeart": [
+      "Atomic Heart",
+      "AtomicHeart"
+    ],
     "Avowed": [
       "Avowed"
     ],
@@ -2474,6 +2549,9 @@
     "Gothic1Remake": [
       "Gothic 1 Remake",
       "Gothic1Remake"
+    ],
+    "Gravhounds": [
+      "GravHounds"
     ],
     "Grounded2": [
       "Grounded 2",

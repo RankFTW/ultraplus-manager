@@ -3,12 +3,12 @@
         xmlns:vm="using:UltraPlusManager.Linux.ViewModels"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="560" d:DesignHeight="680"
+        mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="760"
         x:Class="UltraPlusManager.Linux.Views.SettingsWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="Ultra+ Manager Settings"
-        Width="560" Height="680"
-        MinWidth="420" MinHeight="480"
+        Width="600" Height="760"
+        MinWidth="460" MinHeight="520"
         WindowStartupLocation="CenterOwner"
         Background="#1E1E1E">
 
@@ -32,6 +32,18 @@
         </Style>
         <Style Selector="ToggleSwitch">
             <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="Background" Value="#3C3C3C"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#4D4D4D"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="Background" Value="#3C3C3C"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#4D4D4D"/>
+            <Setter Property="CornerRadius" Value="4"/>
         </Style>
         <Style Selector="Border.card">
             <Setter Property="Background" Value="#2D2D30"/>
@@ -67,6 +79,44 @@
                         <TextBlock Classes="cardTitle" Text="User Preferences"/>
 
                         <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Classes="rowTitle" Text="Setting Highlight Duration"/>
+                                <TextBlock Classes="rowDescription" TextWrapping="Wrap"
+                                           Text="How long changed settings stay highlighted. Always highlights any value different from its default."/>
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" MinWidth="150"
+                                      ItemsSource="{Binding HighlightDurationOptions}"
+                                      SelectedIndex="{Binding HighlightDurationIndex}"/>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Classes="rowTitle" Text="Friendly Setting Names"/>
+                                <TextBlock Classes="rowDescription" Text="Show readable names instead of raw INI keys"/>
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" IsChecked="{Binding UseFriendlySettingNames}"
+                                          OnContent="Friendly" OffContent="Raw Keys"/>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Classes="rowTitle" Text="Show Default Values"/>
+                                <TextBlock Classes="rowDescription" Text="Display each setting's default value under its description"/>
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowDefaults}"
+                                          OnContent="Shown" OffContent="Hidden"/>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Classes="rowTitle" Text="Show Categories"/>
+                                <TextBlock Classes="rowDescription" Text="Group configuration settings by category"/>
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowCategories}"
+                                          OnContent="Grouped" OffContent="Flat"/>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
                             <StackPanel Grid.Column="0">
                                 <TextBlock Classes="rowTitle" Text="Hide Descriptions"/>
                                 <TextBlock Classes="rowDescription" Text="Hide setting descriptions in the config panel"/>
@@ -78,7 +128,7 @@
                         <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
                             <StackPanel Grid.Column="0">
                                 <TextBlock Classes="rowTitle" Text="Font Size"/>
-                                <TextBlock Classes="rowDescription" Text="Base font size for config setting rows"/>
+                                <TextBlock Classes="rowDescription" Text="Base font size for the application"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                                 <Slider Value="{Binding FontSize}" Minimum="10" Maximum="20" Width="140" VerticalAlignment="Center"/>
@@ -110,10 +160,10 @@
                     <StackPanel>
                         <TextBlock Classes="cardTitle" Text="Data Management"/>
                         <Grid ColumnDefinitions="*,Auto">
-                            <StackPanel Grid.Column="0">
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                 <TextBlock Classes="rowTitle" Text="Clear Cache"/>
                                 <TextBlock Classes="rowDescription" TextWrapping="Wrap"
-                                           Text="Remove all cached data: manual game overrides, install/addon tracking, cached game database, thumbnails, and preferences. Cannot be undone."/>
+                                           Text="Clears downloaded manifests, cached game database, overrides, FAQ, UE4SS cache, and thumbnails. Preserves preferences, saved presets, manual games, and install records."/>
                             </StackPanel>
                             <Button Grid.Column="1" Content="Clear Cache" Command="{Binding ClearCacheCommand}" VerticalAlignment="Top"/>
                         </Grid>
@@ -125,7 +175,7 @@
                     <StackPanel>
                         <TextBlock Classes="cardTitle" Text="UE4SS Management"/>
                         <Grid ColumnDefinitions="*,Auto">
-                            <StackPanel Grid.Column="0">
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                 <TextBlock Classes="rowTitle" Text="Update UE4SS for All Games"/>
                                 <TextBlock Classes="rowDescription" TextWrapping="Wrap"
                                            Text="Updates UE4SS.dll with the latest experimental build for every detected game with UltraPlus installed via UE4SS."/>
@@ -143,16 +193,33 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Version Information -->
+                <!-- Version & Updates -->
                 <Border Classes="card" Margin="0">
-                    <StackPanel>
-                        <TextBlock Classes="cardTitle" Text="Version Information"/>
-                        <TextBlock Margin="0,2">
-                            <Run Text="Ultra+ Manager: "/><Run Text="{Binding AppVersion}"/>
+                    <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0" Classes="cardTitle" Text="Version &amp; Updates" Margin="0"/>
+                            <Button Grid.Column="1" Content="Check for Updates"
+                                    Classes="accent"
+                                    Command="{Binding CheckAppUpdateCommand}"
+                                    IsEnabled="{Binding !IsCheckingAppUpdate}"/>
+                        </Grid>
+                        <TextBlock>
+                            <Run Text="Ultra+ Manager (Linux): v"/><Run Text="{Binding AppVersion}"/>
                         </TextBlock>
-                        <TextBlock Margin="0,2">
+                        <TextBlock>
                             <Run Text="Build Date: "/><Run Text="{Binding BuildDate}"/>
                         </TextBlock>
+                        <TextBlock Text="{Binding AppUpdateStatusText}"
+                                   Foreground="#C4A6FF"
+                                   FontSize="12"
+                                   IsVisible="{Binding AppUpdateStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <TextBlock Classes="rowDescription" Text="Stable Linux Download Link:" Margin="0,4,0,0"/>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBox Grid.Column="0" Text="{Binding StableLinuxDownloadUrl}" IsReadOnly="True" FontSize="12"/>
+                            <Button Grid.Column="1" Content="Copy Link"
+                                    Command="{Binding CopyStableLinuxLinkCommand}"
+                                    Margin="8,0,0,0"/>
+                        </Grid>
                     </StackPanel>
                 </Border>
             </StackPanel>

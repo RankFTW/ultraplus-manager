@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Runtime.CompilerServices;
+using UltraPlusModManager.Services;
 
 namespace UltraPlusManager.Linux.Models;
 
@@ -22,6 +24,10 @@ public class Game : INotifyPropertyChanged
     private GameConfig? _config;
     private string? _steamAppId;
     private string? _protonDbTier;
+    private string? _modSourceError;
+    private string? _cachedExecutablePath;
+    private string? _installedVersion;
+    private string? _availableVersion;
 
     /// <summary>
     /// Internal game identifier (key from gamedata.json).
@@ -51,7 +57,7 @@ public class Game : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Platform where the game was detected (Steam for Linux).
+    /// Platform where the game was detected (Steam, Lutris, Heroic, Manual).
     /// </summary>
     public string Platform
     {
@@ -74,7 +80,13 @@ public class Game : INotifyPropertyChanged
     public bool HasUltraPlus
     {
         get => _hasUltraPlus;
-        set => SetProperty(ref _hasUltraPlus, value);
+        set
+        {
+            if (SetProperty(ref _hasUltraPlus, value))
+            {
+                OnPropertyChanged(nameof(HasUpdateAvailable));
+            }
+        }
     }
 
     /// <summary>
@@ -96,13 +108,126 @@ public class Game : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// Updates <see cref="ThumbnailPath"/> and forces a binding refresh even when an existing
+    /// cached file was replaced in-place at the same path.
+    /// </summary>
+    public void RefreshThumbnailPath(string? newPath)
+    {
+        if (string.Equals(_thumbnailPath, newPath, StringComparison.Ordinal))
+        {
+            if (!string.IsNullOrEmpty(newPath))
+            {
+                _thumbnailPath = null;
+                OnPropertyChanged(nameof(ThumbnailPath));
+                _thumbnailPath = newPath;
+                OnPropertyChanged(nameof(ThumbnailPath));
+            }
+            return;
+        }
+
+        ThumbnailPath = newPath;
+    }
+
+    /// <summary>
     /// Game configuration metadata from gamedata.json.
     /// </summary>
     public GameConfig? Config
     {
         get => _config;
-        set => SetProperty(ref _config, value);
+        set
+        {
+            if (SetProperty(ref _config, value))
+            {
+                OnPropertyChanged(nameof(ModSourceDisplay));
+                OnPropertyChanged(nameof(IsUsingGenericMod));
+                OnPropertyChanged(nameof(HasNote));
+                OnPropertyChanged(nameof(NexusUrl));
+                OnPropertyChanged(nameof(WikiUrl));
+                OnPropertyChanged(nameof(HasNexusUrl));
+                OnPropertyChanged(nameof(HasWikiUrl));
+                OnPropertyChanged(nameof(IsRootOnlyMod));
+            }
+        }
     }
+
+    /// <summary>
+    /// Cached path to the resolved game executable, if known.
+    /// </summary>
+    public string? CachedExecutablePath
+    {
+        get => _cachedExecutablePath;
+        set => SetProperty(ref _cachedExecutablePath, value);
+    }
+
+    /// <summary>
+    /// Error message when an explicit generic mod source override could not be resolved.
+    /// When set, installation must be blocked until corrected via Change Mod Source.
+    /// </summary>
+    public string? ModSourceError
+    {
+        get => _modSourceError;
+        set
+        {
+            if (SetProperty(ref _modSourceError, value))
+            {
+                OnPropertyChanged(nameof(HasModSourceError));
+            }
+        }
+    }
+
+    public bool HasModSourceError => !string.IsNullOrWhiteSpace(ModSourceError);
+
+    /// <summary>
+    /// Human-readable mod source indicator matching the Windows app.
+    /// </summary>
+    public string ModSourceDisplay =>
+        Config?.mod_filename_prefixes?.FirstOrDefault() is string prefix &&
+        (string.Equals(prefix, UnsupportedGameLayout.ModPrefix, StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(prefix, UnsupportedGameLayout.UE4ModPrefix, StringComparison.OrdinalIgnoreCase))
+            ? prefix
+            : "Automatic (game-specific)";
+
+    public bool IsUsingGenericMod =>
+        Config?.mod_filename_prefixes?.FirstOrDefault() is string prefix &&
+        (string.Equals(prefix, UnsupportedGameLayout.ModPrefix, StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(prefix, UnsupportedGameLayout.UE4ModPrefix, StringComparison.OrdinalIgnoreCase));
+
+    public bool HasNote => !string.IsNullOrWhiteSpace(Config?.note);
+    public string? NexusUrl => string.IsNullOrWhiteSpace(Config?.nexus_url) ? null : Config.nexus_url;
+    public string? WikiUrl => string.IsNullOrWhiteSpace(Config?.wiki_url) ? null : Config.wiki_url;
+    public bool HasNexusUrl => !string.IsNullOrEmpty(NexusUrl);
+    public bool HasWikiUrl => !string.IsNullOrEmpty(WikiUrl);
+    public bool IsRootOnlyMod => Config?.install_root_only == true;
+
+    public string? InstalledVersion
+    {
+        get => _installedVersion;
+        set
+        {
+            if (SetProperty(ref _installedVersion, value))
+            {
+                OnPropertyChanged(nameof(HasUpdateAvailable));
+            }
+        }
+    }
+
+    public string? AvailableVersion
+    {
+        get => _availableVersion;
+        set
+        {
+            if (SetProperty(ref _availableVersion, value))
+            {
+                OnPropertyChanged(nameof(HasUpdateAvailable));
+            }
+        }
+    }
+
+    public bool HasUpdateAvailable =>
+        HasUltraPlus &&
+        !string.IsNullOrWhiteSpace(AvailableVersion) &&
+        !string.IsNullOrWhiteSpace(InstalledVersion) &&
+        IsNewerModVersion(AvailableVersion, InstalledVersion);
 
     /// <summary>
     /// Steam AppID, resolved from the library's appmanifest_&lt;appid&gt;.acf by install
@@ -111,8 +236,16 @@ public class Game : INotifyPropertyChanged
     public string? SteamAppId
     {
         get => _steamAppId;
-        set => SetProperty(ref _steamAppId, value);
+        set
+        {
+            if (SetProperty(ref _steamAppId, value))
+            {
+                OnPropertyChanged(nameof(HasSteamAppId));
+            }
+        }
     }
+
+    public bool HasSteamAppId => !string.IsNullOrWhiteSpace(SteamAppId);
 
     /// <summary>
     /// ProtonDB compatibility tier ("native", "platinum", "gold", "silver", "bronze",
@@ -135,6 +268,50 @@ public class Game : INotifyPropertyChanged
     /// Whether a ProtonDB rating badge should be shown for this game.
     /// </summary>
     public bool HasProtonDbRating => !string.IsNullOrEmpty(ProtonDbTier);
+
+    public static bool IsNewerModVersion(string? available, string? installed)
+    {
+        if (string.IsNullOrWhiteSpace(available) || string.IsNullOrWhiteSpace(installed))
+            return false;
+        if (installed.Equals("Unknown", StringComparison.OrdinalIgnoreCase) ||
+            installed.Equals("Not Installed", StringComparison.OrdinalIgnoreCase) ||
+            installed.Equals("Local File", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        available = available.Replace("-gamepass", "", StringComparison.OrdinalIgnoreCase);
+        installed = installed.Replace("-gamepass", "", StringComparison.OrdinalIgnoreCase);
+
+        var availableClean = available.TrimStart('v', 'V').Split('_')[0];
+        var installedClean = installed.TrimStart('v', 'V').Split('_')[0];
+
+        if (Version.TryParse(availableClean, out var availableVer) &&
+            Version.TryParse(installedClean, out var installedVer))
+        {
+            var cmp = CompareNormalizedVersion(availableVer, installedVer);
+            if (cmp != 0) return cmp > 0;
+
+            var availableSuffix = available.Contains('_') ? available.Split('_', 2)[1] : "";
+            var installedSuffix = installed.Contains('_') ? installed.Split('_', 2)[1] : "";
+
+            if (string.Equals(availableSuffix, installedSuffix, StringComparison.OrdinalIgnoreCase)) return false;
+            if (string.IsNullOrEmpty(installedSuffix)) return false;
+            if (string.IsNullOrEmpty(availableSuffix)) return true;
+            return string.Compare(availableSuffix, installedSuffix, StringComparison.OrdinalIgnoreCase) > 0;
+        }
+
+        return !string.Equals(available, installed, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static int CompareNormalizedVersion(Version a, Version b)
+    {
+        var cmp = a.Major.CompareTo(b.Major);
+        if (cmp != 0) return cmp;
+        cmp = a.Minor.CompareTo(b.Minor);
+        if (cmp != 0) return cmp;
+        cmp = Math.Max(0, a.Build).CompareTo(Math.Max(0, b.Build));
+        if (cmp != 0) return cmp;
+        return Math.Max(0, a.Revision).CompareTo(Math.Max(0, b.Revision));
+    }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

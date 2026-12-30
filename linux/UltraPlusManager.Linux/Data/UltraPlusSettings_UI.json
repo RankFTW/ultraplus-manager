@@ -2,24 +2,27 @@
   "System": [
     "AutoApplyConfig",
     "EnableKeybinds",
-    "DLSSAutoExposure",
-    "DLSSFrameGeneration",
-    "FSRFrameGeneration",
-    "DLAAFix",
-    "DLAA",
-    "DLSS",
-    "DLSSFrameGen",
-    "DLSSPreset",
-    "Denoiser",
     "ReduceInputLatency",
     "Reflex",
     "VSync",
     "FOV",
     "HDR",
     "DynamicFPS",
-    "ScreenPercentage",
-    "Upscaler",
     "UltrawideFix"
+  ],
+  "Upscaling, Denoising, and Frame Generation": [
+    "DLSS",
+    "DLSSAutoExposure",
+    "DLSSPreset",
+    "DLSSFrameGeneration",
+    "FSRFrameGeneration",
+    "DLAA",
+    "DLAAFix",
+    "Denoiser",
+    "Upscaler",
+    "ScreenPercentage",
+    "AMD_NRD_Denoiser",
+    "ShadowDenoiser"
   ],
   "U+ Custom": [
     "FGCutscenes",
@@ -63,9 +66,32 @@
     "DisableCutsceneFG",
     "CustomLocalExposure",
     "AddMoreAssetsToRT",
-    "MoreShadows"
+    "MoreShadows",
+    "CPUOptimizations",
+    "CPUOptimizations_City",
+    "CharacterLightIntensity",
+    "CharacterLightIntensity_Cutscenes",
+    "CustomGrading",
+    "CustomInteriorControl",
+    "CutsceneFPSTarget",
+    "GPUOptimizations",
+    "InteriorFogEmissiveIntensity",
+    "LightingVRAM",
+    "MoonLightIntensity",
+    "SunLightIntensity",
+    "WeatherFogEmissiveIntensity",
+    "WeatherIntensityNormalization",
+    "UnlockCutscenes",
+    "CutsceneAnimationRate",
+    "GameCVarProfiles",
+    "WindowLightTransmission",
+    "DistantTreeWind",
+    "CameraSway"
   ],
   "Lighting": [
+    "AmbientOcclusion",
+    "DirectionalLightIntensity",
+    "RadianceLightingScale",
     "DynamicLighting",
     "HardwareLumen",
     "HighQualityTracing",
@@ -117,7 +143,8 @@
     "ReflectionHitLighting",
     "ReflectionRoughnessFadeLength",
     "ReflectionRadianceCache",
-    "WaterReflections"
+    "WaterReflections",
+    "ReflectionDownsample"
   ],
   "Postprocessing": [
     "Bloom",
@@ -144,12 +171,18 @@
   ],
   "Shadows": [
     "ExtendedShadowQuality",
-    "VirtualShadows"
+    "VirtualShadows",
+    "MeshShadows",
+    "FoliageShadows",
+    "ContactShadows",
+    "ContactShadowFix"
   ],
   "Raytracing": [
     "RTAO",
     "RTWater",
     "RTSkyLight",
+    "RTSkyLightFirstHit",
+    "RTSkyLightStrength",
     "RayReconstruction",
     "RayTracing",
     "RTGI",
@@ -169,7 +202,15 @@
     "RTReflectionDenoiser",
     "RayTracingCullingAngle",
     "RTAOSamples",
-    "RTShadowSamples"
+    "RTShadowSamples",
+    "RaytracedEffects",
+    "PTIndirectDownsample",
+    "RayTracingAOIntensity",
+    "RayTracingAORadius",
+    "RayTracingMode",
+    "PT_EnableSharc",
+    "PT_OptimizedReflections",
+    "PT_OptimizedShadows"
   ],
   "Draw Distance": [
     "GrassDensity",
@@ -200,7 +241,10 @@
     "VolumetricFogDistance",
     "ExtendedCloudQuality",
     "RemoveDistantFog",
-    "FogStartDistance"
+    "FogStartDistance",
+    "ScreenSpaceFogScattering",
+    "FogScatteringIntensity",
+    "FogScatteringRadius"
   ],
   "Scalability": [
     "ScalabilityAntiAliasingQuality",
@@ -214,6 +258,33 @@
     "ScalabilityTextureQuality",
     "ScalabilityViewDistanceQuality",
     "ScalabilityPreset"
+  ],
+  "Fixes": [
+    "ClothStutterFix",
+    "DisplayMetricsStutterFix",
+    "DistanceFieldStutterFix",
+    "MeshUploadStutterFix",
+    "RayTracingStutterFix",
+    "RenderTargetStutterFix",
+    "ShaderCompileStutterFix",
+    "SteamInputStutterFix",
+    "VirtualTextureStutterFix",
+    "RTLightCullingFix",
+    "RTAsyncShaderBinding",
+    "RTParallelFadeMask",
+    "RTParallelInstanceGather",
+    "RTResidencyFastPath",
+    "RTShaderTableReuse",
+    "UploadStutterFix",
+    "CubemapUploadStutterFix",
+    "FGUIRecomposition"
+  ],
+  "DLSS5": [
+    "DLSSNRIntensity",
+    "DLSSNRToneStrength",
+    "DLSSNRStyle",
+    "DLSSNRStructuralStrength",
+    "DLSSNRSkinStructureStrength"
   ],
   "Debugging": [
     "DebugLogging"

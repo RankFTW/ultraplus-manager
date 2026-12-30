@@ -6,6 +6,13 @@ echo  Ultra+ Manager Linux Build Script
 echo ============================================
 echo.
 
+:: Sync version into Linux .csproj from linux/Version.txt
+py .\update_version.py --linux
+if errorlevel 1 (
+    echo ERROR: Version sync failed!
+    exit /b 1
+)
+
 :: Read version from linux/Version.txt
 set /p VERSION=<linux\Version.txt
 echo Version: %VERSION%
@@ -92,6 +99,9 @@ if exist "%PACKAGE_DIR%\%PACKAGE_NAME%.tar.gz" (
     echo ============================================
     echo.
     echo Package created: %PACKAGE_DIR%\%PACKAGE_NAME%.tar.gz
+    echo.
+    echo To publish this Linux release and update the stable download link:
+    echo   py scripts\upload_linux_version_s3.py
     echo.
 ) else (
     echo.

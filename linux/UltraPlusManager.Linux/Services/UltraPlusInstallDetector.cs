@@ -23,6 +23,16 @@ public static class UltraPlusInstallDetector
 
         string? winFolder = UltraPlusModManager.Services.ExecutableDirectoryLayout.GetDirectory(
             gamePath, config?.executable_directory);
+        var isGenericConfig = config?.mod_filename_prefixes?.FirstOrDefault() is string prefix &&
+            (string.Equals(prefix, UltraPlusModManager.Services.UnsupportedGameLayout.ModPrefix, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(prefix, UltraPlusModManager.Services.UnsupportedGameLayout.UE4ModPrefix, StringComparison.OrdinalIgnoreCase));
+        if (winFolder == null && isGenericConfig && !string.IsNullOrWhiteSpace(config?.exe_path))
+        {
+            var exeFullPath = Path.Combine(gamePath, config.exe_path.Replace('\\', Path.DirectorySeparatorChar));
+            var exeDir = Path.GetDirectoryName(exeFullPath);
+            if (!string.IsNullOrEmpty(exeDir) && Directory.Exists(exeDir))
+                winFolder = exeDir;
+        }
         if (winFolder == null && Directory.Exists(binariesPath))
         {
             try
