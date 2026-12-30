@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading.Tasks;
 using UltraPlusModManager.Models;
 
@@ -10,8 +11,10 @@ namespace UltraPlusModManager.Services
 {
     public sealed class PresetHotkeyService : IDisposable
     {
+        private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
         private readonly IntPtr _window;
-        private readonly GamePresetLibraryService _library = new();
+        private readonly GamePresetLibraryService _library;
         private readonly Dictionary<int, List<SavedGamePreset>> _registrations = new();
         private bool _applying;
         private bool _suspended;
@@ -24,8 +27,20 @@ namespace UltraPlusModManager.Services
         private static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")]
         private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr OpenProcess(uint desiredAccess, bool inheritHandle, uint processId);
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool QueryFullProcessImageNameW(IntPtr process, uint flags, StringBuilder exeName, ref uint size);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr handle);
 
-        public PresetHotkeyService(IntPtr window) => _window = window;
+        public PresetHotkeyService(IntPtr window, GamePresetLibraryService library = null)
+        {
+            _window = window;
+            _library = library ?? new GamePresetLibraryService();
+        }
+
+        public bool IsRegisteredHotkey(int id) => _registrations.ContainsKey(id);
 
         public string SetSuspended(bool suspended)
         {
@@ -93,9 +108,7 @@ namespace UltraPlusModManager.Services
             _applying = true;
             try
             {
-                GetWindowThreadProcessId(GetForegroundWindow(), out var processId);
-                using var process = Process.GetProcessById((int)processId);
-                var path = process.MainModule?.FileName;
+                var path = await Task.Run(TryGetForegroundExecutablePath);
                 if (string.IsNullOrEmpty(path)) return;
                 // The application callback checks each preset's game executable against this
                 // foreground path before writing settings; unrelated games remain untouched.
@@ -106,6 +119,33 @@ namespace UltraPlusModManager.Services
                 Debug.WriteLine($"Preset shortcut application failed: {exception}");
             }
             finally { _applying = false; }
+        }
+
+        /// <summary>
+        /// Uses PROCESS_QUERY_LIMITED_INFORMATION + QueryFullProcessImageNameW instead of
+        /// Process.MainModule so elevated and anti-cheat-protected games resolve without Access Denied.
+        /// </summary>
+        private static string TryGetForegroundExecutablePath()
+        {
+            var hwnd = GetForegroundWindow();
+            if (hwnd == IntPtr.Zero) return null;
+
+            GetWindowThreadProcessId(hwnd, out var processId);
+            if (processId == 0) return null;
+
+            var handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, processId);
+            if (handle == IntPtr.Zero) return null;
+
+            try
+            {
+                var buffer = new StringBuilder(1024);
+                var size = (uint)buffer.Capacity;
+                return QueryFullProcessImageNameW(handle, 0, buffer, ref size) ? buffer.ToString() : null;
+            }
+            finally
+            {
+                CloseHandle(handle);
+            }
         }
 
         public void Dispose()

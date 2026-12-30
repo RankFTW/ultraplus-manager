@@ -7,22 +7,50 @@ namespace UltraPlusModManager.Data
     public static class GameDatabase
     {
         private static GameDataService _gameDataService = new GameDataService();
-        
+
+        /// <summary>
+        /// Replaces the backing <see cref="GameDataService"/> with the instance initialized during
+        /// startup so the app loads gamedata.json once instead of keeping two disconnected copies.
+        /// </summary>
+        public static void UseService(GameDataService service)
+        {
+            if (service != null)
+                _gameDataService = service;
+        }
+
         public static Dictionary<string, GameConfig> SupportedGames
         {
             get
             {
-                System.Diagnostics.Debug.WriteLine($"GameDatabase using data source: {(_gameDataService.Version == "embedded" ? "Embedded C#" : $"JSON v{_gameDataService.Version}")}");
+                if (!_gameDataService.IsInitialized)
+                {
+#pragma warning disable CS0618
+                    _gameDataService.ReloadGameData();
+#pragma warning restore CS0618
+                }
                 return _gameDataService.SupportedGames;
             }
         }
-        public static Dictionary<string, string[]> GameSearchTerms => _gameDataService.GameSearchTerms;
-        
+
+        public static Dictionary<string, string[]> GameSearchTerms
+        {
+            get
+            {
+                if (!_gameDataService.IsInitialized)
+                {
+#pragma warning disable CS0618
+                    _gameDataService.ReloadGameData();
+#pragma warning restore CS0618
+                }
+                return _gameDataService.GameSearchTerms;
+            }
+        }
+
         public static void ReloadGameData()
         {
-            System.Diagnostics.Debug.WriteLine("GameDatabase.ReloadGameData() called");
+#pragma warning disable CS0618
             _gameDataService.ReloadGameData();
-            System.Diagnostics.Debug.WriteLine($"GameDatabase reloaded, now using: {(_gameDataService.Version == "embedded" ? "Embedded C#" : $"JSON v{_gameDataService.Version}")}");
+#pragma warning restore CS0618
         }
     }
 }

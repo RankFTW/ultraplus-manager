@@ -156,7 +156,10 @@ namespace UltraPlusModManager.ViewModels
 
             var version = Assembly.GetExecutingAssembly().GetName().Version;
             AppVersion = version != null ? $"{version.Major}.{version.Minor}.{version.Build}" : "1.0.0";
-            BuildDate = File.GetLastWriteTime(Assembly.GetExecutingAssembly().Location).ToString("yyyy-MM-dd");
+            var exePath = Environment.ProcessPath;
+            BuildDate = !string.IsNullOrEmpty(exePath) && File.Exists(exePath)
+                ? File.GetLastWriteTime(exePath).ToString("yyyy-MM-dd")
+                : DateTime.Now.ToString("yyyy-MM-dd");
 
             BackCommand = new RelayCommand(() => NavigateBack());
             ClearCacheCommand = new RelayCommand(async () => await ClearCache());
@@ -183,16 +186,31 @@ namespace UltraPlusModManager.ViewModels
         
         private async System.Threading.Tasks.Task ClearCache()
         {
+            var xamlRoot = App.MainWindow?.Content?.XamlRoot;
+            if (xamlRoot == null) return;
+
+            var confirm = new Microsoft.UI.Xaml.Controls.ContentDialog
+            {
+                Title = "Clear Cache",
+                Content = "This clears downloaded manifests, game database cache, setting overrides, FAQ cache, UE4SS download cache, and cached thumbnails.\n\nYour preferences, saved presets, manual game paths, and mod install records will be kept. Continue?",
+                PrimaryButtonText = "Clear Cache",
+                CloseButtonText = "Cancel",
+                XamlRoot = xamlRoot
+            };
+
+            if (await confirm.ShowAsync() != Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
+                return;
+
             try
             {
-                _dataService.ClearAllData();
+                _dataService.ClearCache();
                 
                 var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                 {
                     Title = "Cache Cleared",
-                    Content = "All cached data has been cleared successfully.",
+                    Content = "Cached downloads and metadata have been cleared. Your presets, preferences, and mod install records were preserved.",
                     CloseButtonText = "OK",
-                    XamlRoot = App.MainWindow.Content.XamlRoot
+                    XamlRoot = xamlRoot
                 };
                 await dialog.ShowAsync();
             }
@@ -203,7 +221,7 @@ namespace UltraPlusModManager.ViewModels
                     Title = "Error",
                     Content = $"Failed to clear cache: {ex.Message}",
                     CloseButtonText = "OK",
-                    XamlRoot = App.MainWindow.Content.XamlRoot
+                    XamlRoot = xamlRoot
                 };
                 await dialog.ShowAsync();
             }
@@ -218,14 +236,17 @@ namespace UltraPlusModManager.ViewModels
         {
             if (IsUpdatingUE4SS) return;
 
-            // Find games that currently have UltraPlus installed through UE4SS.
+            // Find games that currently have UltraPlus installed through UE4SS off the UI thread.
             System.Collections.Generic.List<Models.Game> ue4ssGames;
             try
             {
-                var gameDetectionService = new GameDetectionService();
-                ue4ssGames = gameDetectionService.DetectGames()
-                    .Where(g => g.HasUltraPlusUE4SS)
-                    .ToList();
+                ue4ssGames = await System.Threading.Tasks.Task.Run(() =>
+                {
+                    var gameDetectionService = new GameDetectionService();
+                    return gameDetectionService.DetectGames()
+                        .Where(g => g.HasUltraPlusUE4SS)
+                        .ToList();
+                });
             }
             catch (Exception ex)
             {
@@ -328,6 +349,14 @@ namespace UltraPlusModManager.ViewModels
             textBox.PreviewKeyDown += (s, e) =>
             {
                 e.Handled = true;
+                if (e.Key is Windows.System.VirtualKey.Control or Windows.System.VirtualKey.LeftControl or Windows.System.VirtualKey.RightControl
+                    or Windows.System.VirtualKey.Shift or Windows.System.VirtualKey.LeftShift or Windows.System.VirtualKey.RightShift
+                    or Windows.System.VirtualKey.Menu or Windows.System.VirtualKey.LeftMenu or Windows.System.VirtualKey.RightMenu
+                    or Windows.System.VirtualKey.LeftWindows or Windows.System.VirtualKey.RightWindows)
+                {
+                    return;
+                }
+
                 modifiers = 0;
                 if ((Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control) & Windows.UI.Core.CoreVirtualKeyStates.Down) != 0)
                     modifiers |= 0x0002;

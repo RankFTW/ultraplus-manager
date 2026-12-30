@@ -24,19 +24,17 @@
     <PackageReference Include="FsCheck.Xunit" Version="2.16.6" />
   </ItemGroup>
 
-  <!-- Include source files from main project that don't have WinUI dependencies -->
   <ItemGroup>
-    <Compile Include="..\..\src\Services\Initialization\InitializationPhase.cs" Link="Initialization\InitializationPhase.cs" />
-    <Compile Include="..\..\src\Services\Initialization\InitializationState.cs" Link="Initialization\InitializationState.cs" />
-    <Compile Include="..\..\src\Services\Initialization\InitializationResult.cs" Link="Initialization\InitializationResult.cs" />
-    <Compile Include="..\..\src\Services\Initialization\InitializationError.cs" Link="Initialization\InitializationError.cs" />
-    <Compile Include="..\..\src\Services\Initialization\InitializationLog.cs" Link="Initialization\InitializationLog.cs" />
-    <Compile Include="..\..\src\Services\Initialization\InitializationConfig.cs" Link="Initialization\InitializationConfig.cs" />
-    <Compile Include="..\..\src\Services\IPathResolutionService.cs" Link="Services\IPathResolutionService.cs" />
-    <Compile Include="..\..\src\Services\PathResolutionService.cs" Link="Services\PathResolutionService.cs" />
-    <Compile Include="..\..\src\Services\PathErrorMessages.cs" Link="Services\PathErrorMessages.cs" />
-    <Compile Include="..\..\src\Models\PathResolutionResult.cs" Link="Models\PathResolutionResult.cs" />
-    <Compile Include="..\..\src\Models\PathIssue.cs" Link="Models\PathIssue.cs" />
+    <ProjectReference Include="..\..\src\UltraPlusModManager.Core\UltraPlusModManager.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="TestData\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <EmbeddedResource Include="..\..\dumps\extensions_v2_settings_dump.json" LogicalName="TestData.extensions_v2_settings_dump.json" />
+    <EmbeddedResource Include="..\..\src\Data\UltraPlusSettings_description_overrides.json" LogicalName="TestData.UltraPlusSettings_description_overrides.json" />
+    <EmbeddedResource Include="..\..\src\Data\UltraPlusSettings_name_overrides.json" LogicalName="UltraPlusModManager.src.Data.UltraPlusSettings_name_overrides.json" />
   </ItemGroup>
 
 </Project>

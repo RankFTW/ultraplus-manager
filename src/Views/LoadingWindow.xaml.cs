@@ -96,9 +96,24 @@ namespace UltraPlusModManager.Views
             
             // Subscribe to state changes to manage timer and error details
             State.PropertyChanged += OnStatePropertyChanged;
+            this.Closed += LoadingWindow_Closed;
             
             // Start the timeout timer
             StartTimeoutTimer();
+        }
+
+        private void LoadingWindow_Closed(object sender, WindowEventArgs args)
+        {
+            this.Closed -= LoadingWindow_Closed;
+            ContentRoot.Loaded -= ContentRoot_Loaded;
+            _timeoutTimer.Stop();
+            _timeoutTimer.Tick -= OnTimeoutTimerTick;
+            State.PropertyChanged -= OnStatePropertyChanged;
+
+            if (State.CurrentPhase != InitializationPhase.Complete)
+            {
+                CancelRequested?.Invoke(this, EventArgs.Empty);
+            }
         }
 
         /// <summary>

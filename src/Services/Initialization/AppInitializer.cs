@@ -41,6 +41,7 @@ namespace UltraPlusModManager.Services.Initialization
 
         private DataPersistenceService? _dataPersistenceService;
         private GameDataService? _gameDataService;
+        private ConfigService? _configService;
         private UpdateService? _updateService;
         private ThumbnailSyncService? _thumbnailSyncService;
         private MainViewModel? _mainViewModel;
@@ -72,6 +73,11 @@ namespace UltraPlusModManager.Services.Initialization
         /// Gets the GameDataService instance after initialization.
         /// </summary>
         public GameDataService? GameDataService => _gameDataService;
+
+        /// <summary>
+        /// Gets the pre-initialized ConfigService instance created off the UI thread during Core phase.
+        /// </summary>
+        public ConfigService? ConfigService => _configService;
 
         /// <summary>
         /// Gets the UpdateService instance after initialization.
@@ -336,11 +342,25 @@ namespace UltraPlusModManager.Services.Initialization
 
             bool allSucceeded = true;
 
-            // Initialize GameDataService
-            if (!await InitializeGameDataServiceAsync(cancellationToken))
+            // Load GameDataService and pre-warm ConfigService (4 JSON files) concurrently off the UI thread.
+            var gameDataTask = InitializeGameDataServiceAsync(cancellationToken);
+            var configServiceTask = Task.Run(() =>
+            {
+                try
+                {
+                    _configService = new ConfigService();
+                }
+                catch (Exception ex)
+                {
+                    _log.AddEntry(InitializationPhase.Core, $"ConfigService pre-init warning: {ex.Message}", LogLevel.Warning);
+                }
+            }, cancellationToken);
+
+            if (!await gameDataTask)
             {
                 allSucceeded = false;
             }
+            await configServiceTask;
             _state.ProgressPercentage = 35;
 
             // Initialize GameDatabase (static class that uses GameDataService)
@@ -378,6 +398,7 @@ namespace UltraPlusModManager.Services.Initialization
                 timeoutCts.CancelAfter(_config.NetworkTimeout);
 
                 await _gameDataService.InitializeAsync(timeoutCts.Token);
+                GameDatabase.UseService(_gameDataService);
 
                 _log.AddEntry(InitializationPhase.Core, 
                     $"GameDataService initialized successfully (version: {_gameDataService.Version})");
@@ -461,74 +482,85 @@ namespace UltraPlusModManager.Services.Initialization
         }
 
         /// <summary>
-        /// Executes the Network phase: UpdateService, ThumbnailSyncService, and manifest downloads.
-        /// Network failures are handled gracefully - the app continues in offline mode.
+        /// Executes the Network phase setup: initializes UpdateService and ThumbnailSyncService
+        /// locally without blocking startup on HTTP requests. Call <see cref="RunDeferredNetworkSyncAsync"/>
+        /// after MainWindow is visible to fetch manifests and missing thumbnails in the background.
         /// </summary>
         private async Task<bool> ExecuteNetworkPhaseAsync(CancellationToken cancellationToken)
         {
             _state.CurrentPhase = InitializationPhase.Network;
-            _state.StatusMessage = "Checking for updates...";
-            _log.AddEntry(InitializationPhase.Network, "Starting Network phase");
+            _state.StatusMessage = "Preparing background services...";
+            _log.AddEntry(InitializationPhase.Network, "Starting Network phase (local setup)");
 
             bool allSucceeded = true;
-            bool anyNetworkFailure = false;
 
-            // Initialize UpdateService
             if (!await InitializeUpdateServiceAsync(cancellationToken))
             {
                 allSucceeded = false;
-                anyNetworkFailure = true;
             }
-            _state.ProgressPercentage = 55;
+            _state.ProgressPercentage = 60;
 
-            // Update manifests (downloads latest mod/addon manifests)
-            if (_updateService != null && _updateService.IsInitialized)
-            {
-                if (!await UpdateManifestsAsync(cancellationToken))
-                {
-                    allSucceeded = false;
-                    anyNetworkFailure = true;
-                }
-            }
-            _state.ProgressPercentage = 65;
-
-            // Initialize ThumbnailSyncService
             if (!await InitializeThumbnailSyncServiceAsync(cancellationToken))
             {
                 allSucceeded = false;
-                anyNetworkFailure = true;
-            }
-            _state.ProgressPercentage = 70;
-
-            // Sync missing thumbnails
-            if (_thumbnailSyncService != null && _thumbnailSyncService.IsInitialized)
-            {
-                if (!await SyncThumbnailsAsync(cancellationToken))
-                {
-                    // Thumbnail sync failure is non-blocking
-                    _log.AddEntry(InitializationPhase.Network, "Thumbnail sync failed - continuing without updated thumbnails", LogLevel.Warning);
-                }
             }
             _state.ProgressPercentage = 75;
 
-            // Set offline mode if any network operations failed
-            if (anyNetworkFailure)
-            {
-                _state.IsOfflineMode = true;
-                _log.AddEntry(InitializationPhase.Network, "Operating in offline mode due to network failures", LogLevel.Warning);
-            }
-
-            if (allSucceeded)
-            {
-                _log.AddEntry(InitializationPhase.Network, "Network phase completed successfully");
-            }
-            else
-            {
-                _log.AddEntry(InitializationPhase.Network, "Network phase completed with some failures - using cached data where available", LogLevel.Warning);
-            }
+            _log.AddEntry(InitializationPhase.Network,
+                allSucceeded
+                    ? "Network services ready (sync deferred to background)"
+                    : "Network service setup completed with warnings");
 
             // Network phase failures are not critical - we can continue with cached/embedded data
             return true;
+        }
+
+        /// <summary>
+        /// Runs manifest updates and missing thumbnail downloads concurrently in the background
+        /// after the main window has already painted.
+        /// </summary>
+        public async Task RunDeferredNetworkSyncAsync(CancellationToken cancellationToken = default)
+        {
+            var tasks = new List<Task>();
+
+            if (_updateService != null && _updateService.IsInitialized)
+            {
+                tasks.Add(Task.Run(async () =>
+                {
+                    try
+                    {
+                        var ok = await UpdateManifestsAsync(cancellationToken);
+                        if (!ok)
+                            _state.IsOfflineMode = true;
+                    }
+                    catch (OperationCanceledException) { }
+                    catch (Exception ex)
+                    {
+                        _log.AddEntry(InitializationPhase.Network, $"Deferred manifest update failed: {ex.Message}", LogLevel.Warning);
+                    }
+                }, cancellationToken));
+            }
+
+            if (_thumbnailSyncService != null && _thumbnailSyncService.IsInitialized)
+            {
+                tasks.Add(Task.Run(async () =>
+                {
+                    try
+                    {
+                        await SyncThumbnailsAsync(cancellationToken);
+                    }
+                    catch (OperationCanceledException) { }
+                    catch (Exception ex)
+                    {
+                        _log.AddEntry(InitializationPhase.Network, $"Deferred thumbnail sync failed: {ex.Message}", LogLevel.Warning);
+                    }
+                }, cancellationToken));
+            }
+
+            if (tasks.Count > 0)
+            {
+                await Task.WhenAll(tasks);
+            }
         }
 
         /// <summary>
@@ -948,6 +980,7 @@ namespace UltraPlusModManager.Services.Initialization
             _isInitialized = false;
             _dataPersistenceService = null;
             _gameDataService = null;
+            _configService = null;
             _updateService = null;
             _thumbnailSyncService = null;
             _mainViewModel = null;

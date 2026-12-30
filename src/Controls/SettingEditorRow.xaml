@@ -4,8 +4,6 @@
              FontSize="{ThemeResource TextControlFontSize}"
              xmlns:converters="using:UltraPlusModManager.Converters">
     <UserControl.Resources>
-        <converters:NumericRangeConverter x:Key="NumericRangeConverter"/>
-        <converters:TypeToVisibilityConverter x:Key="TypeToVisibilityConverter"/>
         <converters:StringToVisibilityConverter x:Key="StringToVisibilityConverter"/>
     </UserControl.Resources>
 
@@ -25,14 +23,9 @@
             </StackPanel>
 
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <ComboBox ItemsSource="{Binding Options}"
+                <ComboBox ItemsSource="{Binding DisplayOptions}"
                           SelectedItem="{Binding Value, Mode=TwoWay}"
-                          Width="170" MinHeight="32"
-                          Visibility="{Binding Type, Converter={StaticResource TypeToVisibilityConverter}, ConverterParameter=enum}"/>
-                <ComboBox ItemsSource="{Binding Converter={StaticResource NumericRangeConverter}}"
-                          SelectedItem="{Binding Value, Mode=TwoWay}"
-                          Width="170" MinHeight="32"
-                          Visibility="{Binding Type, Converter={StaticResource TypeToVisibilityConverter}, ConverterParameter=numeric}"/>
+                          Width="170" MinHeight="32"/>
             </StackPanel>
         </Grid>
     </Border>

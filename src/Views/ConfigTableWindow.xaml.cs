@@ -1,8 +1,11 @@
-using Microsoft.UI.Xaml;
 using System;
+using System.Collections.Generic;
 using System.IO;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
 using UltraPlusModManager.Models;
 using UltraPlusModManager.Services;
+using Windows.Graphics;
 
 namespace UltraPlusModManager.Views
 {
@@ -16,53 +19,54 @@ namespace UltraPlusModManager.Views
         {
             InitializeComponent();
             _dataService = new DataPersistenceService();
-            
-            Title = "Configuration Table";
-            
-            AppWindow.SetIcon("Assets/Icon/U_LOGO_3.ico");
-            
-            var titleBar = AppWindow.TitleBar;
-            titleBar.ForegroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255);
-            titleBar.BackgroundColor = Windows.UI.Color.FromArgb(255, 32, 32, 32);
-            titleBar.ButtonForegroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255);
-            titleBar.ButtonBackgroundColor = Windows.UI.Color.FromArgb(255, 32, 32, 32);
-            titleBar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(255, 64, 64, 64);
-            titleBar.ButtonPressedBackgroundColor = Windows.UI.Color.FromArgb(255, 96, 96, 96);
-            
+
+            Title = "Configuration Performance Costs";
+
+            try
+            {
+                var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Icon", "U_LOGO_3.ico");
+                if (File.Exists(iconPath))
+                    AppWindow.SetIcon(iconPath);
+
+                var titleBar = AppWindow.TitleBar;
+                titleBar.ForegroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255);
+                titleBar.BackgroundColor = Windows.UI.Color.FromArgb(255, 32, 32, 32);
+                titleBar.ButtonForegroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255);
+                titleBar.ButtonBackgroundColor = Windows.UI.Color.FromArgb(255, 32, 32, 32);
+                titleBar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(255, 64, 64, 64);
+                titleBar.ButtonPressedBackgroundColor = Windows.UI.Color.FromArgb(255, 96, 96, 96);
+            }
+            catch
+            {
+                // Ignore non-fatal titlebar/icon errors.
+            }
+
             LoadWindowBounds();
-            
             Closed += OnClosed;
         }
 
         public static ConfigTableWindow GetOrCreate()
         {
-            if (_instance == null)
-            {
-                _instance = new ConfigTableWindow();
-            }
+            _instance ??= new ConfigTableWindow();
             return _instance;
         }
 
-        public async void LoadHtml(string html)
+        public static void CloseInstance()
         {
             try
             {
-                if (WebView.CoreWebView2 != null)
-                {
-                    WebView.NavigateToString(html);
-                }
-                else
-                {
-                    var dataFolder = Path.Combine(Path.GetTempPath(), "UltraPlusWebView2");
-                    var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateWithOptionsAsync(null, dataFolder, new Microsoft.Web.WebView2.Core.CoreWebView2EnvironmentOptions());
-                    await WebView.EnsureCoreWebView2Async(env);
-                    WebView.NavigateToString(html);
-                }
+                _instance?.Close();
             }
-            catch (Exception ex)
+            catch
             {
-                System.Diagnostics.Debug.WriteLine($"WebView2 error: {ex.Message}");
+                // Ignore errors while closing during app shutdown.
             }
+            _instance = null;
+        }
+
+        public void LoadRows(IReadOnlyList<PerformanceCostRow> rows)
+        {
+            CostListView.ItemsSource = rows ?? Array.Empty<PerformanceCostRow>();
         }
 
         private void LoadWindowBounds()
@@ -70,33 +74,53 @@ namespace UltraPlusModManager.Views
             try
             {
                 var bounds = _dataService.LoadData<WindowBounds>(BoundsKey);
-                if (bounds.Width > 0 && bounds.Height > 0)
+                if (bounds.Width >= 400 && bounds.Height >= 300)
                 {
-                    AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(bounds.X, bounds.Y, bounds.Width, bounds.Height));
-                }
-                else
-                {
-                    AppWindow.Resize(new Windows.Graphics.SizeInt32(1200, 900));
+                    AppWindow.MoveAndResize(MainWindow.ClampToVisibleDisplayArea(bounds));
+                    return;
                 }
             }
             catch
             {
-                AppWindow.Resize(new Windows.Graphics.SizeInt32(1200, 900));
+                // Fall back to default size below.
+            }
+
+            try
+            {
+                var workArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+                var width = Math.Min(1000, Math.Max(600, (int)(workArea.Width * 0.7)));
+                var height = Math.Min(760, Math.Max(480, (int)(workArea.Height * 0.75)));
+                AppWindow.Resize(new SizeInt32(width, height));
+            }
+            catch
+            {
+                AppWindow.Resize(new SizeInt32(960, 720));
             }
         }
 
         private void OnClosed(object sender, WindowEventArgs args)
         {
+            Closed -= OnClosed;
             try
             {
+                if (AppWindow.Presenter is OverlappedPresenter presenter &&
+                    (presenter.State == OverlappedPresenterState.Minimized ||
+                     presenter.State == OverlappedPresenterState.Maximized))
+                {
+                    return;
+                }
+
                 var position = AppWindow.Position;
                 var size = AppWindow.Size;
+                if (position.X <= -32000 || position.Y <= -32000)
+                    return;
+
                 var bounds = new WindowBounds
                 {
                     X = position.X,
                     Y = position.Y,
-                    Width = size.Width,
-                    Height = size.Height
+                    Width = Math.Max(400, size.Width),
+                    Height = Math.Max(300, size.Height)
                 };
                 _dataService.SaveData(BoundsKey, bounds);
             }
@@ -104,7 +128,10 @@ namespace UltraPlusModManager.Views
             {
                 System.Diagnostics.Debug.WriteLine($"Failed to save window bounds: {ex.Message}");
             }
-            _instance = null;
+            finally
+            {
+                _instance = null;
+            }
         }
 
         private void CloseButton_Click(object sender, RoutedEventArgs e)

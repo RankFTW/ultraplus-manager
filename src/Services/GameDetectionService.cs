@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Principal;
+using System.Threading.Tasks;
 using System.Xml;
 using Microsoft.Win32;
 using UltraPlusModManager.Models;
@@ -16,6 +17,183 @@ namespace UltraPlusModManager.Services
     {
         private readonly IPathResolutionService _pathService;
         private readonly PathResolutionLog _pathLog;
+        private InstallRegistry _cachedInstallRegistry;
+        private GameMatchIndex _matchIndex;
+        private Dictionary<string, GameConfig> _matchIndexGamesSource;
+        private Dictionary<string, string[]> _matchIndexTermsSource;
+        private readonly object _matchIndexLock = new();
+
+        private static readonly string[] IgnoredUwpPackagePrefixes =
+        {
+            "Microsoft.Windows.",
+            "Microsoft.UI.",
+            "Microsoft.VCLibs",
+            "Microsoft.NET.",
+            "Microsoft.Services.",
+            "Microsoft.DesktopAppInstaller",
+            "Microsoft.Edge",
+            "Microsoft.Office",
+            "Microsoft.StorePurchaseApp",
+            "Microsoft.HEIF",
+            "Microsoft.VP9",
+            "Microsoft.AV1",
+            "Microsoft.WebMediaExtensions",
+            "Microsoft.WebpImageExtension",
+            "Microsoft.RawImageExtension",
+            "Microsoft.MPEG2VideoExtension",
+            "Microsoft.HEVCVideoExtension",
+            "Microsoft.ScreenSketch",
+            "Microsoft.Paint",
+            "Microsoft.SecHealthUI",
+            "Microsoft.LanguageExperiencePack",
+            "Microsoft.Bing",
+            "Microsoft.Todos",
+            "Microsoft.YourPhone",
+            "Microsoft.People",
+            "Microsoft.Zune",
+            "Microsoft.Copilot",
+            "Microsoft.OutlookForWindows",
+            "Microsoft.OneDriveSync",
+            "Microsoft.PowerAutomateDesktop",
+            "Microsoft.QuickAssist",
+            "Microsoft.WindowsTerminal",
+            "Microsoft.WindowsCalculator",
+            "Microsoft.WindowsNotepad",
+            "Microsoft.WindowsCamera",
+            "Microsoft.WindowsAlarms",
+            "Microsoft.WindowsFeedbackHub",
+            "Microsoft.WindowsMaps",
+            "Microsoft.WindowsSoundRecorder",
+            "Microsoft.WindowsStore",
+            "Microsoft.GetHelp",
+            "Microsoft.Getstarted",
+            "Microsoft.GamingApp",
+            "Microsoft.Xbox",
+            "Microsoft.AAD.",
+            "Microsoft.AccountsControl",
+            "Microsoft.AsyncTextService",
+            "Microsoft.BioEnrollment",
+            "Microsoft.CredDialogHost",
+            "Microsoft.ECApp",
+            "Microsoft.LockApp",
+            "Microsoft.Win32WebViewHost",
+            "MicrosoftWindows.",
+            "Windows.",
+            "Clipchamp.",
+            "NVIDIACorp.",
+            "RealtekSemiconductorCorp.",
+            "AppUp.",
+            "Intel",
+            "AdvancedMicroDevices"
+        };
+
+        private sealed class GameMatchIndex
+        {
+            public Dictionary<string, KeyValuePair<string, GameConfig>> ExactInstallFolder { get; } = new(StringComparer.OrdinalIgnoreCase);
+            public Dictionary<string, (KeyValuePair<string, GameConfig> Game, int TermLength)> ExactSearchTerm { get; } = new(StringComparer.OrdinalIgnoreCase);
+            public Dictionary<string, KeyValuePair<string, GameConfig>> NormalizedExeName { get; } = new(StringComparer.OrdinalIgnoreCase);
+            public Dictionary<string, (KeyValuePair<string, GameConfig> Game, int TermLength)> NormalizedSearchTermLong { get; } = new(StringComparer.OrdinalIgnoreCase);
+            public Dictionary<string, (KeyValuePair<string, GameConfig> Game, int TermLength)> NormalizedSearchTermAll { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+            public static GameMatchIndex Build(
+                Dictionary<string, GameConfig> supportedGames,
+                Dictionary<string, string[]> searchTerms)
+            {
+                var index = new GameMatchIndex();
+                if (supportedGames == null) return index;
+
+                foreach (var game in supportedGames)
+                {
+                    var cfg = game.Value;
+                    if (!string.IsNullOrEmpty(cfg.install_folder))
+                        index.ExactInstallFolder.TryAdd(cfg.install_folder, game);
+                    if (!string.IsNullOrEmpty(cfg.gamepass_install_folder))
+                        index.ExactInstallFolder.TryAdd(cfg.gamepass_install_folder, game);
+
+                    AddNormalizedExe(index.NormalizedExeName, cfg.executable_name, game);
+                    AddNormalizedExe(index.NormalizedExeName, Path.GetFileName(cfg.exe_path), game);
+                    AddNormalizedExe(index.NormalizedExeName, Path.GetFileName(cfg.gamepass_exe_path), game);
+
+                    if (searchTerms != null && searchTerms.TryGetValue(game.Key, out var terms))
+                    {
+                        foreach (var term in terms)
+                        {
+                            if (string.IsNullOrEmpty(term)) continue;
+
+                            if (!index.ExactSearchTerm.TryGetValue(term, out var existingExact) || term.Length > existingExact.TermLength)
+                                index.ExactSearchTerm[term] = (game, term.Length);
+
+                            var normalized = NormalizeName(term);
+                            if (normalized.Length == 0) continue;
+
+                            if (!index.NormalizedSearchTermAll.TryGetValue(normalized, out var existingAll) || term.Length > existingAll.TermLength)
+                                index.NormalizedSearchTermAll[normalized] = (game, term.Length);
+
+                            if (normalized.Length > 5 &&
+                                (!index.NormalizedSearchTermLong.TryGetValue(normalized, out var existingLong) || term.Length > existingLong.TermLength))
+                            {
+                                index.NormalizedSearchTermLong[normalized] = (game, term.Length);
+                            }
+                        }
+                    }
+                }
+
+                return index;
+            }
+
+            private static void AddNormalizedExe(
+                Dictionary<string, KeyValuePair<string, GameConfig>> map,
+                string rawExeName,
+                KeyValuePair<string, GameConfig> game)
+            {
+                if (string.IsNullOrWhiteSpace(rawExeName)) return;
+                var normalized = NormalizeExecutableName(rawExeName);
+                if (normalized.Length > 0)
+                    map.TryAdd(normalized, game);
+            }
+
+            public static string NormalizeExecutableName(string executableName)
+            {
+                if (string.IsNullOrWhiteSpace(executableName)) return string.Empty;
+                var nameWithoutExtension = Path.GetFileNameWithoutExtension(Path.GetFileName(executableName));
+                return nameWithoutExtension
+                    .Replace("WinGDK", "WinPlatform", StringComparison.OrdinalIgnoreCase)
+                    .Replace("WinGRTS", "WinPlatform", StringComparison.OrdinalIgnoreCase)
+                    .Replace("Win64", "WinPlatform", StringComparison.OrdinalIgnoreCase)
+                    .Replace("Win32", "WinPlatform", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        private GameMatchIndex GetMatchIndex()
+        {
+            var games = GameDatabase.SupportedGames;
+            var terms = GameDatabase.GameSearchTerms;
+            lock (_matchIndexLock)
+            {
+                if (_matchIndex != null &&
+                    ReferenceEquals(_matchIndexGamesSource, games) &&
+                    ReferenceEquals(_matchIndexTermsSource, terms))
+                {
+                    return _matchIndex;
+                }
+
+                _matchIndex = GameMatchIndex.Build(games, terms);
+                _matchIndexGamesSource = games;
+                _matchIndexTermsSource = terms;
+                return _matchIndex;
+            }
+        }
+
+        private static bool IsIgnoredSystemUwpPackage(string packageName)
+        {
+            if (string.IsNullOrWhiteSpace(packageName)) return true;
+            foreach (var prefix in IgnoredUwpPackagePrefixes)
+            {
+                if (packageName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
 
         public GameDetectionService() : this(new PathResolutionService(), new PathResolutionLog())
         {
@@ -54,61 +232,96 @@ namespace UltraPlusModManager.Services
         {
             var games = new List<Game>();
             var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            
-            // Load manual games first to prioritize them
-            var manualGames = LoadManualGames(seenPaths);
-            games.AddRange(manualGames);
-            
-            var steamGames = DetectSteamGames(seenPaths);
-            var epicGames = DetectEpicGames(seenPaths);
-            var gogGames = DetectGOGGames(seenPaths);
-            var eaGames = DetectEAGames(seenPaths);
-            var ubisoftGames = DetectUbisoftGames(seenPaths);
-            var battleNetGames = DetectBattleNetGames(seenPaths);
-            var rockstarGames = DetectRockstarGames(seenPaths);
-            // Launcher metadata takes precedence over shared-library filesystem discovery.
-            var gamePassGames = DetectGamePassGames(seenPaths);
-            
-            games.AddRange(steamGames);
-            games.AddRange(gamePassGames);
-            games.AddRange(epicGames);
-            games.AddRange(gogGames);
-            games.AddRange(eaGames);
-            games.AddRange(ubisoftGames);
-            games.AddRange(battleNetGames);
-            games.AddRange(rockstarGames);
-            
-            var registryGames = DetectRegistryGames(games);
-            games.AddRange(registryGames);
+            var dataService = new DataPersistenceService();
 
-            var preferences = new DataPersistenceService().LoadData<UserPreferences>("preferences.json");
-            if (preferences.GenericModOverrides != null)
+            // Pre-warm O(1) match index and load install_registry once for this pass so
+            // install_root_only games don't re-parse a ~600 KB JSON file repeatedly.
+            _ = GetMatchIndex();
+            try { _cachedInstallRegistry = dataService.LoadData<InstallRegistry>("install_registry.json"); }
+            catch { _cachedInstallRegistry = new InstallRegistry(); }
+
+            try
             {
-                for (var index = 0; index < games.Count; index++)
+                // Load manual games first to prioritize them.
+                var manualGames = LoadManualGames(seenPaths);
+                games.AddRange(manualGames);
+
+                // Snapshot manual seenPaths for parallel store scans; merge deterministically below.
+                HashSet<string> CopySeen() => new(seenPaths, StringComparer.OrdinalIgnoreCase);
+
+                var steamTask = Task.Run(() => DetectSteamGames(CopySeen()));
+                var epicTask = Task.Run(() => DetectEpicGames(CopySeen()));
+                var gogTask = Task.Run(() => DetectGOGGames(CopySeen()));
+                var eaTask = Task.Run(() => DetectEAGames(CopySeen()));
+                var ubisoftTask = Task.Run(() => DetectUbisoftGames(CopySeen()));
+                var gamePassTask = Task.Run(() => DetectGamePassGames(CopySeen()));
+                var uninstallTask = Task.Run(() => DetectUninstallAndPublisherGames(CopySeen()));
+
+                Task.WaitAll(steamTask, epicTask, gogTask, eaTask, ubisoftTask, gamePassTask, uninstallTask);
+
+                var (battleNetGames, rockstarGames, genericRegistryGames) = uninstallTask.Result;
+
+                var detectedGameKeys = new HashSet<string>(
+                    games.Select(g => g.Name),
+                    StringComparer.OrdinalIgnoreCase);
+
+                void MergeGames(IEnumerable<Game> candidates, bool deduplicateByKey = false)
                 {
-                    if (!preferences.GenericModOverrides.TryGetValue(games[index].Name, out var source) ||
-                        source == null || (source.EngineVersion != 4 && source.EngineVersion != 5)) continue;
-                    try
+                    foreach (var g in candidates)
                     {
-                        games[index] = CreateGenericOverride(games[index], source);
-                    }
-                    catch (Exception exception)
-                    {
-                        // Never silently download the game-specific mod when an explicit override fails.
-                        System.Diagnostics.Debug.WriteLine($"Generic override unavailable for {games[index].Name}: {exception.Message}");
-                        var game = games[index];
-                        game.Config = System.Text.Json.JsonSerializer.Deserialize<GameConfig>(
-                            System.Text.Json.JsonSerializer.Serialize(game.Config));
-                        game.Config.mod_filename_prefixes = new List<string>
-                        {
-                            UnsupportedGameLayout.GetModPrefix(source.EngineVersion)
-                        };
-                        game.ModSourceError = "The saved generic mod executable is unavailable or invalid. Use More → Change Mod Source to correct it. " + exception.Message;
+                        if (g == null || string.IsNullOrEmpty(g.Path)) continue;
+                        if (deduplicateByKey && detectedGameKeys.Contains(g.Name)) continue;
+                        if (!seenPaths.Add(g.Path)) continue;
+                        detectedGameKeys.Add(g.Name);
+                        games.Add(g);
                     }
                 }
+
+                // Preserve exact original priority order:
+                // Manual -> Steam -> GamePass -> Epic -> GOG -> EA -> Ubisoft -> Battle.net -> Rockstar -> Registry/MuiCache
+                MergeGames(steamTask.Result);
+                MergeGames(gamePassTask.Result);
+                MergeGames(epicTask.Result);
+                MergeGames(gogTask.Result);
+                MergeGames(eaTask.Result);
+                MergeGames(ubisoftTask.Result);
+                MergeGames(battleNetGames);
+                MergeGames(rockstarGames);
+                MergeGames(genericRegistryGames, deduplicateByKey: true);
+
+                var preferences = dataService.LoadData<UserPreferences>("preferences.json");
+                if (preferences.GenericModOverrides != null)
+                {
+                    for (var index = 0; index < games.Count; index++)
+                    {
+                        if (!preferences.GenericModOverrides.TryGetValue(games[index].Name, out var source) ||
+                            source == null || (source.EngineVersion != 4 && source.EngineVersion != 5)) continue;
+                        try
+                        {
+                            games[index] = CreateGenericOverride(games[index], source);
+                        }
+                        catch (Exception exception)
+                        {
+                            // Never silently download the game-specific mod when an explicit override fails.
+                            System.Diagnostics.Debug.WriteLine($"Generic override unavailable for {games[index].Name}: {exception.Message}");
+                            var game = games[index];
+                            game.Config = System.Text.Json.JsonSerializer.Deserialize<GameConfig>(
+                                System.Text.Json.JsonSerializer.Serialize(game.Config));
+                            game.Config.mod_filename_prefixes = new List<string>
+                            {
+                                UnsupportedGameLayout.GetModPrefix(source.EngineVersion)
+                            };
+                            game.ModSourceError = "The saved generic mod executable is unavailable or invalid. Use More → Change Mod Source to correct it. " + exception.Message;
+                        }
+                    }
+                }
+
+                return games;
             }
-            
-            return games;
+            finally
+            {
+                _cachedInstallRegistry = null;
+            }
         }
 
         public Game CreateGenericOverride(Game original, GenericModOverride source)
@@ -397,7 +610,11 @@ namespace UltraPlusModManager.Services
             try
             {
                 var packageManager = new PackageManager();
-                var userSecurityIdentifier = WindowsIdentity.GetCurrent()?.User?.Value ?? string.Empty;
+                string userSecurityIdentifier;
+                using (var identity = WindowsIdentity.GetCurrent())
+                {
+                    userSecurityIdentifier = identity?.User?.Value ?? string.Empty;
+                }
                 var packages = packageManager.FindPackagesForUser(userSecurityIdentifier);
 
                 foreach (var package in packages)
@@ -424,6 +641,10 @@ namespace UltraPlusModManager.Services
 
                         if (string.IsNullOrEmpty(gameDirectory))
                         {
+                            // Skip expensive cross-process COM InstalledLocation calls for known OS/system Store apps.
+                            if (IsIgnoredSystemUwpPackage(packageName))
+                                continue;
+
                             try
                             {
                                 var installedPath = package.InstalledLocation?.Path;
@@ -671,6 +892,7 @@ namespace UltraPlusModManager.Services
                         System.Diagnostics.Debug.WriteLine($"Skipping Epic {manifest.AppName}: missing or mismatched supported executable/layout at {installLocation} (launcher executable: {manifest.LaunchExecutable})");
                         continue;
                     }
+                    game.EpicAppId = manifest.AppName;
                     if (seenPaths.Add(installLocation)) games.Add(game);
                 }
                 catch (Exception exception)
@@ -685,23 +907,34 @@ namespace UltraPlusModManager.Services
         {
             var games = new List<Game>();
             seenPaths ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            
-            try
+
+            var gogRegistryPaths = new[]
             {
-                using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\GOG.com\Games")
-                             ?? Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\GOG.com\Games");
-                if (key != null)
+                @"SOFTWARE\GOG.com\Games",
+                @"SOFTWARE\WOW6432Node\GOG.com\Games"
+            };
+
+            foreach (var registryPath in gogRegistryPaths)
+            {
+                try
                 {
+                    using var key = Registry.LocalMachine.OpenSubKey(registryPath);
+                    if (key == null) continue;
+
                     foreach (var subKeyName in key.GetSubKeyNames())
                     {
-                        using var gameKey = key.OpenSubKey(subKeyName);
-                        var gamePath = gameKey?.GetValue("path")?.ToString();
-                        AddDetectedGameFromRoot(games, gamePath, "GOG", seenPaths);
+                        try
+                        {
+                            using var gameKey = key.OpenSubKey(subKeyName);
+                            var gamePath = gameKey?.GetValue("path")?.ToString();
+                            AddDetectedGameFromRoot(games, gamePath, "GOG", seenPaths);
+                        }
+                        catch { }
                     }
                 }
+                catch { }
             }
-            catch { }
-            
+
             return games;
         }
 
@@ -822,62 +1055,6 @@ namespace UltraPlusModManager.Services
             return games;
         }
 
-        private List<Game> DetectBattleNetGames(HashSet<string> seenPaths)
-        {
-            return DetectPublisherGamesFromUninstallRegistry(
-                seenPaths,
-                "Battle.net",
-                publisher => publisher.Contains("Blizzard", StringComparison.OrdinalIgnoreCase) ||
-                             publisher.Contains("Activision", StringComparison.OrdinalIgnoreCase));
-        }
-
-        private List<Game> DetectRockstarGames(HashSet<string> seenPaths)
-        {
-            return DetectPublisherGamesFromUninstallRegistry(
-                seenPaths,
-                "Rockstar",
-                publisher => publisher.Contains("Rockstar", StringComparison.OrdinalIgnoreCase));
-        }
-
-        private List<Game> DetectPublisherGamesFromUninstallRegistry(
-            HashSet<string> seenPaths,
-            string platform,
-            Func<string, bool> isPublisherMatch)
-        {
-            var games = new List<Game>();
-            foreach (var registryPath in new[]
-            {
-                @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
-                @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"
-            })
-            {
-                try
-                {
-                    using var key = Registry.LocalMachine.OpenSubKey(registryPath);
-                    if (key == null) continue;
-
-                    foreach (var subKeyName in key.GetSubKeyNames())
-                    {
-                        using var appKey = key.OpenSubKey(subKeyName);
-                        var publisher = appKey?.GetValue("Publisher")?.ToString() ?? string.Empty;
-                        if (!isPublisherMatch(publisher)) continue;
-
-                        AddDetectedGameFromRoot(
-                            games,
-                            appKey?.GetValue("InstallLocation")?.ToString(),
-                            platform,
-                            seenPaths);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"{platform} detection failed for {registryPath}: {ex.Message}");
-                }
-            }
-
-            return games;
-        }
-
         private void AddDetectedGameFromRoot(
             List<Game> games,
             string gamePath,
@@ -925,55 +1102,20 @@ namespace UltraPlusModManager.Services
 
         private KeyValuePair<string, GameConfig>? FindMatchingGame(string dirName)
         {
-            System.Diagnostics.Debug.WriteLine($"Trying to match directory: {dirName}");
-            var normalizedDirName = NormalizeName(dirName);
-            
-            // First pass: exact matches only (install_folder or gamepass_install_folder)
-            foreach (var game in GameDatabase.SupportedGames)
-            {
-                if (!string.IsNullOrEmpty(game.Value.install_folder) && 
-                    dirName.Equals(game.Value.install_folder, StringComparison.OrdinalIgnoreCase))
-                {
-                    System.Diagnostics.Debug.WriteLine($"Matched by install_folder: {game.Key}");
-                    return game;
-                }
-                
-                if (!string.IsNullOrEmpty(game.Value.gamepass_install_folder) && 
-                    dirName.Equals(game.Value.gamepass_install_folder, StringComparison.OrdinalIgnoreCase))
-                {
-                    System.Diagnostics.Debug.WriteLine($"Matched by gamepass_install_folder: {game.Key}");
-                    return game;
-                }
-            }
-            
-            // Second pass: exact search term matches
-            // Collect all matches first, then pick the most specific one
-            var exactSearchMatches = new List<(KeyValuePair<string, GameConfig> game, string matchedTerm)>();
-            foreach (var game in GameDatabase.SupportedGames)
-            {
-                if (GameDatabase.GameSearchTerms.TryGetValue(game.Key, out var searchTerms))
-                {
-                    foreach (var term in searchTerms)
-                    {
-                        if (dirName.Equals(term, StringComparison.OrdinalIgnoreCase))
-                        {
-                            exactSearchMatches.Add((game, term));
-                            break;
-                        }
-                    }
-                }
-            }
-            
-            if (exactSearchMatches.Count > 0)
-            {
-                // Return the match with the longest term (most specific)
-                var bestMatch = exactSearchMatches.OrderByDescending(m => m.matchedTerm.Length).First();
-                System.Diagnostics.Debug.WriteLine($"Matched by exact search terms: {bestMatch.game.Key}");
-                return bestMatch.game;
-            }
-            
-            // Third pass: EA games ancestor directory check
-            foreach (var game in GameDatabase.SupportedGames)
+            if (string.IsNullOrEmpty(dirName)) return null;
+
+            var index = GetMatchIndex();
+
+            // First pass: O(1) exact install_folder / gamepass_install_folder match
+            if (index.ExactInstallFolder.TryGetValue(dirName, out var exactFolderMatch))
+                return exactFolderMatch;
+
+            // Second pass: O(1) exact search term match (longest term already won when building index)
+            if (index.ExactSearchTerm.TryGetValue(dirName, out var exactTermMatch))
+                return exactTermMatch.Game;
+
+            // Third pass: ancestor directory check (only when dirName actually contains separators)
+            if (dirName.IndexOfAny(new[] { '\\', '/' }) >= 0)
             {
                 var currentPath = dirName;
                 for (int i = 0; i < 4; i++)
@@ -981,39 +1123,22 @@ namespace UltraPlusModManager.Services
                     currentPath = Path.GetDirectoryName(currentPath);
                     if (currentPath == null) break;
                     var folderName = Path.GetFileName(currentPath);
-                    if (!string.IsNullOrEmpty(game.Value.install_folder) && 
-                        folderName != null &&
-                        folderName.Equals(game.Value.install_folder, StringComparison.OrdinalIgnoreCase))
+                    if (!string.IsNullOrEmpty(folderName) &&
+                        index.ExactInstallFolder.TryGetValue(folderName, out var ancestorMatch))
                     {
-                        System.Diagnostics.Debug.WriteLine($"Matched by ancestor directory: {game.Key}");
-                        return game;
+                        return ancestorMatch;
                     }
                 }
             }
-            
-            // Fourth pass: normalized exact matches only as last resort
-            // Only match if normalized names are exactly equal - no partial/fuzzy matching
-            foreach (var game in GameDatabase.SupportedGames)
+
+            // Fourth pass: O(1) normalized exact match (length > 5)
+            var normalizedDirName = NormalizeName(dirName);
+            if (normalizedDirName.Length > 5 &&
+                index.NormalizedSearchTermLong.TryGetValue(normalizedDirName, out var normalizedMatch))
             {
-                if (GameDatabase.GameSearchTerms.TryGetValue(game.Key, out var searchTerms))
-                {
-                    foreach (var term in searchTerms)
-                    {
-                        var normalizedTerm = NormalizeName(term);
-                        // Require minimum length to avoid false positives
-                        if (normalizedTerm.Length <= 5) continue;
-                        
-                        // Only exact normalized match - no partial matching to avoid false positives
-                        if (normalizedDirName.Equals(normalizedTerm, StringComparison.OrdinalIgnoreCase))
-                        {
-                            System.Diagnostics.Debug.WriteLine($"Matched by normalized search terms: {game.Key} (term: {term})");
-                            return game;
-                        }
-                    }
-                }
+                return normalizedMatch.Game;
             }
-            
-            System.Diagnostics.Debug.WriteLine($"No match found for: {dirName}");
+
             return null;
         }
 
@@ -1029,8 +1154,7 @@ namespace UltraPlusModManager.Services
             {
                 try
                 {
-                    var dataService = new DataPersistenceService();
-                    var registry = dataService.LoadData<InstallRegistry>("install_registry.json");
+                    var registry = _cachedInstallRegistry ?? new DataPersistenceService().LoadData<InstallRegistry>("install_registry.json");
                     var hasMod = registry.Installations.ContainsKey(gameKey);
                     return (hasMod, false, null);
                 }
@@ -1106,100 +1230,121 @@ namespace UltraPlusModManager.Services
             return $"ms-appx:///Assets/Thumbnails/{gameKey}.jpg";
         }
         
-        private List<Game> DetectRegistryGames(List<Game> existingGames = null)
+        /// <summary>
+        /// Scans Windows Uninstall hives ONCE (instead of 3 separate passes) to discover
+        /// Battle.net, Rockstar, and general registry-installed games, plus MuiCache.
+        /// Matches candidate names in-memory BEFORE touching disk/symlink resolution.
+        /// </summary>
+        private (List<Game> BattleNet, List<Game> Rockstar, List<Game> GenericRegistry) DetectUninstallAndPublisherGames(
+            HashSet<string> initialSeenPaths)
         {
-            var games = new List<Game>();
-            var scannedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var battleNetGames = new List<Game>();
+            var rockstarGames = new List<Game>();
+            var genericGames = new List<Game>();
+            var battleNetSeen = new HashSet<string>(initialSeenPaths, StringComparer.OrdinalIgnoreCase);
+            var rockstarSeen = new HashSet<string>(initialSeenPaths, StringComparer.OrdinalIgnoreCase);
+            var scannedPaths = new HashSet<string>(initialSeenPaths, StringComparer.OrdinalIgnoreCase);
             var detectedGameKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            
-            // Add existing games to avoid duplicates
-            if (existingGames != null)
+
+            var uninstallHives = new[]
             {
-                foreach (var game in existingGames)
-                {
-                    scannedPaths.Add(game.Path);
-                    detectedGameKeys.Add(game.Name);
-                }
-            }
-            var registryKeys = new[]
-            {
-                Registry.CurrentUser.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
-                Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
-                Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall")
+                (Key: Registry.CurrentUser.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"), CheckPublisher: false),
+                (Key: Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"), CheckPublisher: true),
+                (Key: Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"), CheckPublisher: true)
             };
-            
-            foreach (var key in registryKeys)
+
+            foreach (var (key, checkPublisher) in uninstallHives)
             {
                 try
                 {
-                    if (key != null)
+                    if (key == null) continue;
+
+                    foreach (var subKeyName in key.GetSubKeyNames())
                     {
-                        foreach (var subKeyName in key.GetSubKeyNames())
+                        try
                         {
                             using var appKey = key.OpenSubKey(subKeyName);
                             if (appKey == null) continue;
-                            
-                            var installLocation = appKey.GetValue("InstallLocation")?.ToString()?.Trim().Trim('"').TrimEnd('\\', '/');
+
+                            var rawInstallLocation = appKey.GetValue("InstallLocation")?.ToString();
+                            if (string.IsNullOrWhiteSpace(rawInstallLocation)) continue;
+
+                            var installLocation = rawInstallLocation.Trim().Trim('"').TrimEnd('\\', '/');
                             if (string.IsNullOrEmpty(installLocation)) continue;
+
+                            // Fast in-memory name pre-filter BEFORE any disk or symlink I/O!
+                            var rawDirName = Path.GetFileName(installLocation);
+                            var matchedGame = FindMatchingGame(rawDirName);
+                            if (matchedGame == null) continue;
+
+                            if (checkPublisher)
+                            {
+                                var publisher = appKey.GetValue("Publisher")?.ToString() ?? string.Empty;
+                                if (publisher.Contains("Blizzard", StringComparison.OrdinalIgnoreCase) ||
+                                    publisher.Contains("Activision", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    AddDetectedGameFromRoot(battleNetGames, installLocation, "Battle.net", battleNetSeen);
+                                    continue;
+                                }
+                                if (publisher.Contains("Rockstar", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    AddDetectedGameFromRoot(rockstarGames, installLocation, "Rockstar", rockstarSeen);
+                                    continue;
+                                }
+                            }
 
                             var resolvedInstallLocation = _pathService.ResolvePath(installLocation);
                             if (resolvedInstallLocation == null || !Directory.Exists(resolvedInstallLocation)) continue;
-                            
+                            if (!scannedPaths.Add(resolvedInstallLocation)) continue;
+
                             var helpLink = appKey.GetValue("HelpLink")?.ToString() ?? "";
                             var uninstallString = appKey.GetValue("UninstallString")?.ToString() ?? "";
-                            
+
                             var platform = "Unknown";
                             if (installLocation.Contains("steamapps", StringComparison.OrdinalIgnoreCase) ||
                                 helpLink.Contains("steam", StringComparison.OrdinalIgnoreCase) ||
                                 uninstallString.Contains("steam", StringComparison.OrdinalIgnoreCase))
                                 platform = "Steam";
-                            else if (installLocation.Contains("GOG Galaxy") ||
+                            else if (installLocation.Contains("GOG Galaxy", StringComparison.OrdinalIgnoreCase) ||
+                                     installLocation.Contains("GOG Games", StringComparison.OrdinalIgnoreCase) ||
                                      helpLink.Contains("gog.com", StringComparison.OrdinalIgnoreCase) ||
-                                     uninstallString.Contains("GOG Galaxy"))
+                                     uninstallString.Contains("GOG Galaxy", StringComparison.OrdinalIgnoreCase))
                                 platform = "GOG";
                             else if (installLocation.Contains("EA Games", StringComparison.OrdinalIgnoreCase) ||
                                      helpLink.Contains("ea.com", StringComparison.OrdinalIgnoreCase) ||
-                                     uninstallString.Contains("EAInstaller"))
+                                     uninstallString.Contains("EAInstaller", StringComparison.OrdinalIgnoreCase))
                                 platform = "EA";
                             else if (helpLink.Contains("epicgames.com", StringComparison.OrdinalIgnoreCase) ||
                                      uninstallString.Contains("Epic", StringComparison.OrdinalIgnoreCase))
                                 platform = "Epic";
 
                             platform = DetectPlatformFromPath(resolvedInstallLocation, platform);
-                            
-                            var dirName = Path.GetFileName(resolvedInstallLocation);
-                            var matchedGame = FindMatchingGame(dirName);
-                            if (matchedGame != null && scannedPaths.Add(resolvedInstallLocation))
+
+                            var resolvedDirName = Path.GetFileName(resolvedInstallLocation);
+                            var finalMatch = string.Equals(resolvedDirName, rawDirName, StringComparison.OrdinalIgnoreCase)
+                                ? matchedGame
+                                : (FindMatchingGame(resolvedDirName) ?? matchedGame);
+
+                            var game = ScanForSupportedGame(resolvedInstallLocation, finalMatch.Value, platform);
+                            if (game != null)
                             {
-                                var game = ScanForSupportedGame(resolvedInstallLocation, matchedGame.Value, platform);
-                                if (game != null && detectedGameKeys.Add(matchedGame.Value.Key))
+                                if (!finalMatch.Value.Value.install_root_only && string.IsNullOrEmpty(game.CachedUE4SSPath))
+                                    continue;
+
+                                if (!detectedGameKeys.Add(finalMatch.Value.Key))
+                                    continue;
+
+                                if (platform == "Steam" && uninstallString.Contains("steam://uninstall/", StringComparison.OrdinalIgnoreCase))
                                 {
-                                    // For install_root_only games (like Cyberpunk 2077), skip Win folder check
-                                    if (!matchedGame.Value.Value.install_root_only)
-                                    {
-                                        // Verify Win folder exists for normal games
-                                        if (string.IsNullOrEmpty(game.CachedUE4SSPath)) continue;
-                                    }
-                                    
-                                    // Collect Steam app ID for this specific install location
-                                    var steamAppId = "";
-                                    if (platform == "Steam" && uninstallString.Contains("steam://uninstall/"))
-                                    {
-                                        var match = System.Text.RegularExpressions.Regex.Match(uninstallString, @"steam://uninstall/(\d+)");
-                                        if (match.Success)
-                                        {
-                                            steamAppId = match.Groups[1].Value;
-                                        }
-                                    }
-                                    
-                                    if (!string.IsNullOrEmpty(steamAppId))
-                                    {
-                                        game.SteamAppId = steamAppId;
-                                    }
-                                    games.Add(game);
+                                    var match = System.Text.RegularExpressions.Regex.Match(uninstallString, @"steam://uninstall/(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                                    if (match.Success)
+                                        game.SteamAppId = match.Groups[1].Value;
                                 }
+
+                                genericGames.Add(game);
                             }
                         }
+                        catch { }
                     }
                 }
                 catch { }
@@ -1208,8 +1353,8 @@ namespace UltraPlusModManager.Services
                     key?.Dispose();
                 }
             }
-            
-            // Scan MuiCache for game executables
+
+            // Scan MuiCache — match game name in-memory BEFORE calling File.Exists on disk.
             try
             {
                 using var muiKey = Registry.CurrentUser.OpenSubKey(@"Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache");
@@ -1217,39 +1362,38 @@ namespace UltraPlusModManager.Services
                 {
                     foreach (var valueName in muiKey.GetValueNames())
                     {
-                        if (valueName.EndsWith(".FriendlyAppName", StringComparison.OrdinalIgnoreCase))
+                        if (!valueName.EndsWith(".FriendlyAppName", StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        var gameName = muiKey.GetValue(valueName)?.ToString();
+                        if (string.IsNullOrEmpty(gameName)) continue;
+
+                        var matchedGame = FindMatchingGameByName(gameName);
+                        if (matchedGame == null) continue;
+
+                        var exePath = valueName.Substring(0, valueName.Length - ".FriendlyAppName".Length);
+                        if (!File.Exists(exePath)) continue;
+
+                        var gameDir = GetGameRootFromExecutable(exePath, matchedGame.Value.Value);
+                        if (!string.IsNullOrEmpty(gameDir) && Directory.Exists(gameDir) && scannedPaths.Add(gameDir))
                         {
-                            var gameName = muiKey.GetValue(valueName)?.ToString();
-                            var exePath = valueName.Substring(0, valueName.Length - ".FriendlyAppName".Length);
-                            
-                            if (!string.IsNullOrEmpty(gameName) && File.Exists(exePath))
+                            var game = ScanForSupportedGame(
+                                gameDir,
+                                matchedGame.Value,
+                                "Unknown",
+                                exePath,
+                                new[] { gameName });
+                            if (game != null && detectedGameKeys.Add(matchedGame.Value.Key))
                             {
-                                var matchedGame = FindMatchingGameByName(gameName);
-                                if (matchedGame != null)
-                                {
-                                    var gameDir = GetGameRootFromExecutable(exePath, matchedGame.Value.Value);
-                                    if (!string.IsNullOrEmpty(gameDir) && Directory.Exists(gameDir) && scannedPaths.Add(gameDir))
-                                    {
-                                        var game = ScanForSupportedGame(
-                                            gameDir,
-                                            matchedGame.Value,
-                                            "Unknown",
-                                            exePath,
-                                            new[] { gameName });
-                                        if (game != null && detectedGameKeys.Add(matchedGame.Value.Key))
-                                        {
-                                            games.Add(game);
-                                        }
-                                    }
-                                }
+                                genericGames.Add(game);
                             }
                         }
                     }
                 }
             }
             catch { }
-            
-            return games;
+
+            return (battleNetGames, rockstarGames, genericGames);
         }
         
         private Game ScanForSupportedGame(
@@ -1317,57 +1461,24 @@ namespace UltraPlusModManager.Services
             try
             {
                 if (string.IsNullOrEmpty(gameName))
-                {
                     return null;
-                }
-                
-                // First: exact configured folder or executable matches.
-                foreach (var game in GameDatabase.SupportedGames)
-                {
-                    if (!string.IsNullOrEmpty(game.Value.install_folder) && 
-                        gameName.Equals(game.Value.install_folder, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return game;
-                    }
 
-                    if (!string.IsNullOrEmpty(game.Value.gamepass_install_folder) &&
-                        gameName.Equals(game.Value.gamepass_install_folder, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return game;
-                    }
+                var index = GetMatchIndex();
 
-                    if (GameIdentityMatchPolicy.DoesExecutableCorroborate(
-                        gameName,
-                        game.Value.executable_name,
-                        game.Value.exe_path,
-                        game.Value.gamepass_exe_path))
-                    {
-                        return game;
-                    }
-                }
-                
-                // Second: exact normalized aliases. Broad substring matching caused generic
-                // internal names (for example "Voyage") to match unrelated applications.
+                // First: O(1) exact folder or normalized executable match.
+                if (index.ExactInstallFolder.TryGetValue(gameName, out var exactFolder))
+                    return exactFolder;
+
+                var normalizedExe = GameMatchIndex.NormalizeExecutableName(gameName);
+                if (normalizedExe.Length > 0 && index.NormalizedExeName.TryGetValue(normalizedExe, out var exeMatch))
+                    return exeMatch;
+
+                // Second: O(1) exact normalized alias match (longest term won when building index).
                 var normalizedGameName = NormalizeName(gameName);
-                var matches = new List<(KeyValuePair<string, GameConfig> game, string term)>();
-                foreach (var game in GameDatabase.SupportedGames)
+                if (normalizedGameName.Length > 0 &&
+                    index.NormalizedSearchTermAll.TryGetValue(normalizedGameName, out var aliasMatch))
                 {
-                    if (GameDatabase.GameSearchTerms.TryGetValue(game.Key, out var searchTerms))
-                    {
-                        foreach (var term in searchTerms)
-                        {
-                            if (normalizedGameName.Equals(NormalizeName(term), StringComparison.OrdinalIgnoreCase))
-                            {
-                                matches.Add((game, term));
-                            }
-                        }
-                    }
-                }
-                
-                if (matches.Count > 0)
-                {
-                    // Return the match with the longest term (most specific)
-                    return matches.OrderByDescending(m => m.term.Length).First().game;
+                    return aliasMatch.Game;
                 }
             }
             catch (Exception ex)

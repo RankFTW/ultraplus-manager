@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using UltraPlusModManager.Services;
@@ -9,14 +10,9 @@ namespace UltraPlusModManager.Views
     /// <summary>
     /// Shows download and extraction progress for a mod or add-on archive, with Cancel for both
     /// stages. Installs write through <see cref="ArchiveInstallTransaction"/>, so cancelling
-    /// mid-extraction restores the previous files. Once extraction reports 100% the remaining
-    /// steps are quick and not fully reversible, so Cancel is withdrawn ("Finishing...").
-    /// After Cancel the dialog stays open showing "Cancelling..." until the owner calls
-    /// <see cref="Close"/>, which every path must do once the operation has stopped.
-    /// Create and use it on the UI thread; <see cref="Progress"/> marshals reports back to it.
-    /// Close it before showing any other ContentDialog, since WinUI allows only one at a time.
+    /// mid-extraction restores the previous files.
     /// </summary>
-    public sealed class ArchiveTransferDialog
+    public sealed class ArchiveTransferDialog : IDisposable
     {
         private const string CancelText = "Cancel";
 
@@ -25,10 +21,12 @@ namespace UltraPlusModManager.Views
         private readonly ProgressBar _progressBar;
         private readonly TextBlock _statusText;
         private readonly CancellationTokenSource _cancellation = new();
+        private Task<ContentDialogResult> _showTask;
         private ArchiveTransferStage _stage;
         private bool _canCancel;
         private bool _isShown;
         private bool _isClosing;
+        private bool _disposed;
 
         public ArchiveTransferDialog(string fileName, XamlRoot xamlRoot)
         {
@@ -87,14 +85,50 @@ namespace UltraPlusModManager.Views
         public void Close()
         {
             _isClosing = true;
-            _dialog.Hide();
+            try { _dialog.Hide(); } catch { }
+        }
+
+        /// <summary>
+        /// Closes the dialog and awaits completion of its <see cref="ContentDialog.ShowAsync"/>
+        /// lifecycle so a subsequent <see cref="ContentDialog"/> does not race with WinUI's
+        /// single-active-dialog limit.
+        /// </summary>
+        public async Task CloseAsync()
+        {
+            Close();
+            if (_showTask != null)
+            {
+                try { await _showTask; } catch { }
+            }
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _dialog.Closing -= OnClosing;
+            Close();
+            _cancellation.Dispose();
         }
 
         private void ShowDialog()
         {
             if (_isShown) return;
             _isShown = true;
-            _ = _dialog.ShowAsync();
+            _showTask = ShowDialogSafeAsync();
+        }
+
+        private async Task<ContentDialogResult> ShowDialogSafeAsync()
+        {
+            try
+            {
+                return await _dialog.ShowAsync();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"ArchiveTransferDialog.ShowAsync failed: {ex.Message}");
+                return ContentDialogResult.None;
+            }
         }
 
         private void SetCancellable(bool canCancel)
@@ -106,7 +140,7 @@ namespace UltraPlusModManager.Views
         private void Show(ArchiveTransferProgress progress)
         {
             // Late reports from a finished stage, or after Cancel, must not overwrite the status.
-            if (_isClosing || _cancellation.IsCancellationRequested || progress.Stage != _stage) return;
+            if (_isClosing || _disposed || _cancellation.IsCancellationRequested || progress.Stage != _stage) return;
 
             _progressBar.IsIndeterminate = !progress.IsDeterminate;
             _progressBar.Value = progress.Percent;
@@ -127,15 +161,16 @@ namespace UltraPlusModManager.Views
         {
             if (_isClosing) return;
 
-            // Stay open until the owner calls Close: rolling back takes a moment, and the dialog
-            // is the only feedback that the cancel is being handled.
             args.Cancel = true;
             if (!_canCancel) return;
 
             SetCancellable(false);
             _progressBar.IsIndeterminate = true;
             _statusText.Text = "Cancelling...";
-            _cancellation.Cancel();
+            if (!_disposed)
+            {
+                try { _cancellation.Cancel(); } catch { }
+            }
         }
     }
 }

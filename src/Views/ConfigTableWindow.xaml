@@ -1,18 +1,88 @@
 <Window
     x:Class="UltraPlusModManager.Views.ConfigTableWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    
-    <Grid>
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:UltraPlusModManager.Models">
+
+    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        
-        <WebView2 x:Name="WebView" xmlns="using:Microsoft.UI.Xaml.Controls" Grid.Row="0" />
-        
-        <Grid Grid.Row="1" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-            <Button Content="Close" Click="CloseButton_Click" 
+
+        <StackPanel Grid.Row="0" Margin="20,16,20,12" Spacing="6">
+            <TextBlock Text="Performance Costs" FontSize="22" FontWeight="SemiBold"/>
+            <TextBlock Text="Estimated performance impact of each setting option (varies by game and hardware). Settings omitted from this table have negligible performance impact."
+                       Opacity="0.8" TextWrapping="Wrap"/>
+        </StackPanel>
+
+        <Border Grid.Row="1" Margin="20,0,20,0" Background="#8C55F4" CornerRadius="6,6,0,0"
+                BorderBrush="#8C55F4" BorderThickness="1,1,1,0" Padding="12,10">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="Setting" FontWeight="SemiBold" Foreground="White"/>
+                <TextBlock Grid.Column="1" Text="Low" FontWeight="SemiBold" Foreground="White"/>
+                <TextBlock Grid.Column="2" Text="Medium" FontWeight="SemiBold" Foreground="White"/>
+                <TextBlock Grid.Column="3" Text="High" FontWeight="SemiBold" Foreground="White"/>
+                <TextBlock Grid.Column="4" Text="Very High" FontWeight="SemiBold" Foreground="White"/>
+            </Grid>
+        </Border>
+
+        <ListView x:Name="CostListView"
+                  Grid.Row="2"
+                  Margin="20,0,20,0"
+                  SelectionMode="None"
+                  BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                  BorderThickness="1,0,1,1">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="Margin" Value="0"/>
+                    <Setter Property="MinHeight" Value="36"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListViewItem">
+                                <ContentPresenter/>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="models:PerformanceCostRow">
+                    <Border BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                            BorderThickness="0,0,0,1"
+                            Padding="12,8">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{x:Bind SettingKey}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock Grid.Column="1" Text="{x:Bind Low}" TextWrapping="Wrap" Opacity="0.9"/>
+                            <TextBlock Grid.Column="2" Text="{x:Bind Medium}" TextWrapping="Wrap" Opacity="0.9"/>
+                            <TextBlock Grid.Column="3" Text="{x:Bind High}" TextWrapping="Wrap" Opacity="0.9"/>
+                            <TextBlock Grid.Column="4" Text="{x:Bind VeryHigh}" TextWrapping="Wrap" Opacity="0.9"/>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+
+        <Grid Grid.Row="3" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+            <Button Content="Close" Click="CloseButton_Click"
                     HorizontalAlignment="Center" Margin="0,12,0,12" Padding="24,8"/>
         </Grid>
     </Grid>

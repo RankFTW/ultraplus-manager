@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using Microsoft.UI.Xaml;
@@ -14,7 +15,6 @@ using UltraPlusModManager.Models;
 using UltraPlusModManager.Services;
 using UltraPlusModManager.Data;
 using Microsoft.UI.Dispatching;
-using System.Management;
 
 namespace UltraPlusModManager.ViewModels
 {
@@ -32,8 +32,18 @@ namespace UltraPlusModManager.ViewModels
         private readonly UpdateService _updateService;
         private readonly ThumbnailSyncService _thumbnailSyncService;
         private readonly UE4SSUpdateService _ue4ssUpdateService;
+        private readonly ModVersionService _modVersionService;
+        private readonly S3ModService _s3ModService;
         private readonly DispatcherTimer _statusTimer;
         private FileSystemWatcher _configWatcher;
+        private static readonly TimeSpan PeriodicUpdateCheckInterval = TimeSpan.FromMinutes(30);
+        private static readonly TimeSpan FocusManifestRefreshCooldown = TimeSpan.FromMinutes(5);
+
+        private int _configWatcherVersion;
+        private int _checkingAllVersions;
+        private int _versionCheckPending;
+        private CancellationTokenSource _backgroundUpdateCts;
+        private string _lastPromptedAppVersion;
         private Game _selectedGame;
         private bool _isLoading;
         private bool _showDefaults;
@@ -64,12 +74,20 @@ namespace UltraPlusModManager.ViewModels
         private List<string> _allNotDetectedGames = new();
         private bool? _hasNvidiaGpu;
         private int _addonLoadVersion;
+        private int _configLoadVersion;
+        private int _refreshGamesVersion;
+        private int _statusPollInFlight;
+        private CancellationTokenSource _saveLastGameCts;
+        private readonly ConfigRowLayoutState _rowLayoutState = new();
+        private Visibility _showKeybindsButton = Visibility.Collapsed;
+        private Visibility _showRayReconstructionButton = Visibility.Collapsed;
 
         public const string SavePresetAction = "💾 Save Preset...";
         public const string ManageSavedPresetsAction = "💾 Saved Preset Library...";
         public const string ImportPresetAction = "📥 Import Code...";
 
         public ConfigService ConfigService => _configService;
+        public UpdateService UpdateService => _updateService;
         
         public bool ShowCategories
         {
@@ -92,6 +110,7 @@ namespace UltraPlusModManager.ViewModels
             set
             {
                 _hideDescriptions = value;
+                _rowLayoutState.Update(_isCompactConfigLayout, _hideDescriptions, AppFontSize);
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(HideConfigDescriptions));
                 OnPropertyChanged(nameof(ShowCompactConfigDescriptions));
@@ -274,6 +293,7 @@ namespace UltraPlusModManager.ViewModels
             {
                 if (_isCompactConfigLayout == value) return;
                 _isCompactConfigLayout = value;
+                _rowLayoutState.Update(_isCompactConfigLayout, _hideDescriptions, AppFontSize);
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(HideConfigDescriptions));
                 OnPropertyChanged(nameof(ShowCompactConfigDescriptions));
@@ -387,6 +407,7 @@ namespace UltraPlusModManager.ViewModels
 
         private void NotifyFontSizeChanged()
         {
+            _rowLayoutState.Update(_isCompactConfigLayout, _hideDescriptions, AppFontSize);
             OnPropertyChanged(nameof(AppFontSize));
             OnPropertyChanged(nameof(IsFontSize10));
             OnPropertyChanged(nameof(IsFontSize12));
@@ -487,6 +508,7 @@ namespace UltraPlusModManager.ViewModels
         public ObservableCollection<ConfigSetting> ConfigSettings { get; } = new();
         public ObservableCollection<ConfigSetting> StandardSettings { get; } = new();
         public ObservableCollection<ConfigCategoryGroup> StandardConfigCategories { get; } = new();
+        public ObservableCollection<object> VisibleConfigItems { get; } = new();
         public ObservableCollection<string> AvailableConfigCategories { get; } = new();
         public ObservableCollection<GameAddon> Addons { get; } = new();
         public ObservableCollection<string> AvailablePresets { get; } = new();
@@ -509,15 +531,13 @@ namespace UltraPlusModManager.ViewModels
                 OnPropertyChanged(nameof(CanInstall));
                 OnPropertyChanged(nameof(CanUpdate));
                 OnPropertyChanged(nameof(ShowConfig));
-                OnPropertyChanged(nameof(ShowKeybindsButton));
-                OnPropertyChanged(nameof(ShowRayReconstructionButton));
-                ForceLoadConfig();
+                _ = LoadConfigForSelectedGameAsync(value);
                 _ = LoadAddonsAsync();
                 _ = LoadAvailableVersions();
 
                 if (selectedGameChanged && value != null)
                 {
-                    TrySaveLastSelectedGame(value.Name);
+                    ScheduleSaveLastSelectedGame(value.Name);
                     QueueModEnablerNotice(value);
                 }
             }
@@ -675,18 +695,44 @@ namespace UltraPlusModManager.ViewModels
             _pendingUltimateAsiLoaderNoticeAddon = null;
         }
 
-        private void TrySaveLastSelectedGame(string gameKey)
+        private void ScheduleSaveLastSelectedGame(string gameKey)
+        {
+            if (string.IsNullOrEmpty(gameKey)) return;
+
+            var previousCts = Interlocked.Exchange(ref _saveLastGameCts, null);
+            if (previousCts != null)
+            {
+                try { previousCts.Cancel(); } catch { }
+                previousCts.Dispose();
+            }
+
+            var cts = new CancellationTokenSource();
+            _saveLastGameCts = cts;
+            _ = SaveLastSelectedGameDebouncedAsync(gameKey, cts);
+        }
+
+        private async Task SaveLastSelectedGameDebouncedAsync(string gameKey, CancellationTokenSource cts)
         {
             try
             {
+                await Task.Delay(250, cts.Token).ConfigureAwait(false);
                 var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
                 preferences.LastSelectedGameKey = gameKey;
                 preferences.DefaultGameKey = null;
                 _dataService.SaveData("preferences.json", preferences);
             }
+            catch (OperationCanceledException)
+            {
+                // Superseded by a newer selection.
+            }
             catch (Exception ex)
             {
                 Debug.WriteLine($"Unable to save last selected game: {ex.Message}");
+            }
+            finally
+            {
+                if (Interlocked.CompareExchange(ref _saveLastGameCts, null, cts) == cts)
+                    cts.Dispose();
             }
         }
 
@@ -699,40 +745,75 @@ namespace UltraPlusModManager.ViewModels
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         }
+
         public Visibility ShowKeybindsButton
         {
-            get
+            get => _showKeybindsButton;
+            private set
             {
-                if (SelectedGame?.HasUltraPlus != true) return Visibility.Collapsed;
-                var configPath = SelectedGame.GetConfigPath();
-                if (configPath == null) return Visibility.Collapsed;
-                var keybindsPath = Path.Combine(Path.GetDirectoryName(configPath), "keybinds.ini");
-                return File.Exists(keybindsPath) ? Visibility.Visible : Visibility.Collapsed;
+                if (_showKeybindsButton == value) return;
+                _showKeybindsButton = value;
+                OnPropertyChanged();
             }
         }
-        
+
         public Visibility ShowRayReconstructionButton
         {
-            get
+            get => _showRayReconstructionButton;
+            private set
             {
-                if (SelectedGame == null) return Visibility.Collapsed;
-                if (!HasNvidiaGpu()) return Visibility.Collapsed;
-                if (!ConfigSettings.Any(s => s.Key.Contains("Denoiser", StringComparison.OrdinalIgnoreCase) || 
-                                             s.Key.Contains("RayReconstruction", StringComparison.OrdinalIgnoreCase))) 
-                    return Visibility.Collapsed;
-                
+                if (_showRayReconstructionButton == value) return;
+                _showRayReconstructionButton = value;
+                OnPropertyChanged();
+            }
+        }
+
+        private (Visibility Keybinds, Visibility RayReconstruction) ProbeCapabilityButtons(
+            Game game,
+            string configPath,
+            IReadOnlyList<ConfigSetting> settings)
+        {
+            var keybindsVis = Visibility.Collapsed;
+            if (game?.HasUltraPlus == true && !string.IsNullOrEmpty(configPath))
+            {
+                var configDir = Path.GetDirectoryName(configPath);
+                if (!string.IsNullOrEmpty(configDir) && File.Exists(Path.Combine(configDir, "keybinds.ini")))
+                    keybindsVis = Visibility.Visible;
+            }
+
+            var rrVis = Visibility.Collapsed;
+            if (game != null &&
+                HasNvidiaGpu() &&
+                settings != null &&
+                settings.Any(s => s.Key.Contains("Denoiser", StringComparison.OrdinalIgnoreCase) ||
+                                  s.Key.Contains("RayReconstruction", StringComparison.OrdinalIgnoreCase)))
+            {
                 try
                 {
-                    var dllDir = GamePathService.FindDlssDllDirectory(SelectedGame);
-                    if (dllDir == null) return Visibility.Collapsed;
-                    
-                    var targetPath = Path.Combine(dllDir, "nvngx_dlssd.dll");
-                    return !File.Exists(targetPath) ? Visibility.Visible : Visibility.Collapsed;
+                    var dllDir = GamePathService.FindDlssDllDirectory(game);
+                    if (dllDir != null && !File.Exists(Path.Combine(dllDir, "nvngx_dlssd.dll")))
+                        rrVis = Visibility.Visible;
                 }
-                catch
-                {
-                    return Visibility.Collapsed;
-                }
+                catch { }
+            }
+
+            return (keybindsVis, rrVis);
+        }
+
+        private async Task RefreshCapabilityButtonsAsync(Game targetGame, string configPath, IReadOnlyList<ConfigSetting> settings)
+        {
+            if (targetGame == null)
+            {
+                ShowKeybindsButton = Visibility.Collapsed;
+                ShowRayReconstructionButton = Visibility.Collapsed;
+                return;
+            }
+
+            var (keybinds, rr) = await Task.Run(() => ProbeCapabilityButtons(targetGame, configPath, settings));
+            if (ReferenceEquals(SelectedGame, targetGame))
+            {
+                ShowKeybindsButton = keybinds;
+                ShowRayReconstructionButton = rr;
             }
         }
         
@@ -850,15 +931,21 @@ namespace UltraPlusModManager.ViewModels
 
         public void SelectRunningGame()
         {
+            var processes = Process.GetProcesses();
             try
             {
-                var runningProcesses = Process.GetProcesses().Select(p => p.ProcessName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var runningGame = _allGames.FirstOrDefault(g => 
+                var runningProcesses = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var process in processes)
+                {
+                    try { runningProcesses.Add(process.ProcessName); } catch { }
+                }
+
+                var runningGame = _allGames.FirstOrDefault(g =>
                 {
                     var exePath = g.GetExecutablePath();
                     return !string.IsNullOrEmpty(exePath) && runningProcesses.Contains(Path.GetFileNameWithoutExtension(exePath));
                 });
-                
+
                 if (runningGame != null)
                 {
                     SelectedGame = runningGame;
@@ -867,6 +954,13 @@ namespace UltraPlusModManager.ViewModels
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error detecting running game: {ex.Message}");
+            }
+            finally
+            {
+                foreach (var process in processes)
+                {
+                    try { process.Dispose(); } catch { }
+                }
             }
         }
 
@@ -941,18 +1035,35 @@ namespace UltraPlusModManager.ViewModels
         }
 
         public MainViewModel()
+            : this(null, null, null, null, deferInitialRefresh: false)
         {
+        }
+
+        public MainViewModel(
+            DataPersistenceService dataService,
+            UpdateService updateService,
+            ThumbnailSyncService thumbnailSyncService,
+            ConfigService configService = null,
+            bool deferInitialRefresh = false)
+        {
+            _dataService = dataService ?? new DataPersistenceService();
+            _updateService = updateService ?? new UpdateService();
+            _thumbnailSyncService = thumbnailSyncService ?? new ThumbnailSyncService();
+            _modVersionService = new ModVersionService();
+            _s3ModService = new S3ModService();
             _gameDetectionService = new GameDetectionService();
-            _modService = new EmbeddedModService();
-            _configService = new ConfigService();
-            _dataService = new DataPersistenceService();
+            _modService = new EmbeddedModService(
+                new PathResolutionService(),
+                _updateService,
+                _modVersionService,
+                _s3ModService,
+                _dataService);
+            _configService = configService ?? new ConfigService();
             _themeService = new ThemeService(_dataService);
             _sharingService = new PresetSharingService();
             _presetLibraryService = new GamePresetLibraryService();
 
             _guidanceService = new GuidanceService(_dataService);
-            _updateService = new UpdateService();
-            _thumbnailSyncService = new ThumbnailSyncService();
             _ue4ssUpdateService = new UE4SSUpdateService();
             _thumbnailSyncService.ThumbnailsUpdated += OnThumbnailsUpdated;
             _updateService.ManifestUpdated += OnManifestUpdated;
@@ -999,6 +1110,7 @@ namespace UltraPlusModManager.ViewModels
                 _ => "Full"
             };
             AppFontSize = preferences.FontSize > 0 ? preferences.FontSize : 14;
+            _rowLayoutState.Update(_isCompactConfigLayout, _hideDescriptions, AppFontSize);
             
             SettingsViewModel.UpdateAppFontSize = (fontSize) => {
                 AppFontSize = fontSize;
@@ -1006,7 +1118,7 @@ namespace UltraPlusModManager.ViewModels
             };
 
 
-            RefreshGamesCommand = new RelayCommand(() => RefreshGames());
+            RefreshGamesCommand = new RelayCommand(async () => await RefreshGamesAsync(reloadGameData: true));
             InstallModCommand = new RelayCommand(() => InstallMod());
             DismissNewSettingsCommand = new RelayCommand(() =>
             {
@@ -1053,7 +1165,10 @@ namespace UltraPlusModManager.ViewModels
             // - CheckAppUpdateSilently() - can be triggered manually via command
             // - CheckGameDataUpdateSilently() - can be triggered manually via command
 
-            RefreshGames();
+            if (!deferInitialRefresh)
+            {
+                _ = RefreshGamesAsync(reloadGameData: false);
+            }
         }
         
         /// <summary>
@@ -1069,74 +1184,68 @@ namespace UltraPlusModManager.ViewModels
         {
             if (IsInitialized)
                 return;
-                
+
             try
             {
-                // Perform any async initialization that was previously fire-and-forget
-                // These are now optional background operations that don't block startup
-                await Task.Run(async () =>
-                {
-                    try { await CheckAppUpdateSilently(); }
-                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"App update check error: {ex.Message}"); }
-                });
-                
-                await Task.Run(async () =>
-                {
-                    try { await CheckGameDataUpdateSilently(); }
-                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Game data update check error: {ex.Message}"); }
-                });
-                
-                // Check for description overrides update (Requirements 1.2, 1.3)
-                await Task.Run(async () =>
-                {
-                    try { await CheckDescriptionOverridesUpdateSilently(); }
-                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Description overrides update check error: {ex.Message}"); }
-                });
-
-                await Task.Run(async () =>
-                {
-                    try { await CheckNameOverridesUpdateSilently(); }
-                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Name overrides update check error: {ex.Message}"); }
-                });
-                
-                // Check for UI categories update (Requirements 1.2, 1.3)
-                await Task.Run(async () =>
-                {
-                    try { await CheckForUiCategoriesUpdateAsync(); }
-                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"UI categories update check error: {ex.Message}"); }
-                });
-                
-                // Check for FAQ update
-                await Task.Run(async () =>
-                {
-                    try { await CheckForFaqUpdateSilently(); }
-                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"FAQ update check error: {ex.Message}"); }
-                });
-                
-                // Check all games for available mod/addon updates so green dots appear in the game list
-                await Task.Run(async () =>
-                {
-                    try
-                    {
-                        App.MainWindow?.DispatcherQueue?.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-                        {
-                            _ = CheckAllGameVersionsAsync();
-                        });
-                    }
-                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"All game version check error: {ex.Message}"); }
-                });
+                // Run independent background update checks concurrently instead of serially.
+                await Task.WhenAll(
+                    RunBackgroundCheckAsync("App update", CheckAppUpdateSilently),
+                    RunBackgroundCheckAsync("Game data update", CheckGameDataUpdateSilently),
+                    RunBackgroundCheckAsync("Description overrides update", CheckDescriptionOverridesUpdateSilently),
+                    RunBackgroundCheckAsync("Name overrides update", CheckNameOverridesUpdateSilently),
+                    RunBackgroundCheckAsync("UI categories update", CheckForUiCategoriesUpdateAsync),
+                    RunBackgroundCheckAsync("FAQ update", CheckForFaqUpdateSilently));
             }
             finally
             {
                 IsInitialized = true;
+                StartBackgroundUpdateChecks();
+            }
+        }
+
+        private static async Task RunBackgroundCheckAsync(string name, Func<Task> check)
+        {
+            try
+            {
+                await check();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"{name} check error: {ex.Message}");
             }
         }
         
         private void UpdateGameStatuses()
         {
-            if (SelectedGame != null)
+            var game = SelectedGame;
+            if (game == null) return;
+            if (Interlocked.CompareExchange(ref _statusPollInFlight, 1, 0) != 0) return;
+
+            _ = ProbeAndApplyGameStatusAsync(game);
+        }
+
+        private async Task ProbeAndApplyGameStatusAsync(Game game)
+        {
+            try
             {
-                SelectedGame.UpdateStatus();
+                var snapshot = await Task.Run(() => game.ProbeStatus());
+                var dispatcher = App.MainWindow?.DispatcherQueue;
+                if (dispatcher != null)
+                {
+                    dispatcher.TryEnqueue(() => game.ApplyStatus(snapshot));
+                }
+                else
+                {
+                    game.ApplyStatus(snapshot);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Background status probe error: {ex.Message}");
+            }
+            finally
+            {
+                Volatile.Write(ref _statusPollInFlight, 0);
             }
         }
         
@@ -1235,6 +1344,83 @@ namespace UltraPlusModManager.ViewModels
             _statusTimer?.Stop();
         }
 
+        /// <summary>
+        /// Starts a single low-overhead background periodic timer (off the UI thread) that checks
+        /// for manifest, game data, and app updates using conditional HTTP requests (ETag / 304).
+        /// Does zero UI work or disk writes when nothing has changed.
+        /// </summary>
+        public void StartBackgroundUpdateChecks()
+        {
+            if (_backgroundUpdateCts != null)
+                return;
+
+            var cts = new CancellationTokenSource();
+            _backgroundUpdateCts = cts;
+            _ = RunPeriodicUpdateLoopAsync(cts.Token);
+        }
+
+        public void StopBackgroundUpdateChecks()
+        {
+            var cts = Interlocked.Exchange(ref _backgroundUpdateCts, null);
+            if (cts == null) return;
+
+            try { cts.Cancel(); } catch { }
+            cts.Dispose();
+        }
+
+        /// <summary>
+        /// Triggered when the main window regains focus. Performs a lightweight conditional
+        /// manifest check only if the cooldown has elapsed since the last check.
+        /// </summary>
+        public void RefreshManifestsOnFocusIfStale()
+        {
+            var token = _backgroundUpdateCts?.Token ?? CancellationToken.None;
+            if (token.IsCancellationRequested) return;
+
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await _updateService.UpdateManifestsIfStaleAsync(FocusManifestRefreshCooldown, token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Focus manifest refresh error: {ex.Message}");
+                }
+            });
+        }
+
+        private async Task RunPeriodicUpdateLoopAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                using var timer = new PeriodicTimer(PeriodicUpdateCheckInterval);
+                while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    await RunBackgroundCheckAsync(
+                        "Periodic manifest check",
+                        () => _updateService.UpdateManifestsIfStaleAsync(PeriodicUpdateCheckInterval, cancellationToken))
+                        .ConfigureAwait(false);
+
+                    await RunBackgroundCheckAsync(
+                        "Periodic game data check",
+                        CheckGameDataUpdateSilently)
+                        .ConfigureAwait(false);
+
+                    await RunBackgroundCheckAsync(
+                        "Periodic app update check",
+                        CheckAppUpdateSilently)
+                        .ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Periodic update loop stopped: {ex.Message}");
+            }
+        }
+
         private void StartConfigWatcher()
         {
             StopConfigWatcher();
@@ -1249,6 +1435,7 @@ namespace UltraPlusModManager.ViewModels
 
             try
             {
+                var watcherVersion = System.Threading.Interlocked.Increment(ref _configWatcherVersion);
                 _configWatcher = new FileSystemWatcher
                 {
                     Path = Path.GetDirectoryName(configPath),
@@ -1258,8 +1445,22 @@ namespace UltraPlusModManager.ViewModels
 
                 _configWatcher.Changed += async (s, e) =>
                 {
-                    await Task.Delay(100);
-                    App.MainWindow.DispatcherQueue.TryEnqueue(() => LoadConfig());
+                    try
+                    {
+                        await Task.Delay(150);
+                        if (watcherVersion != System.Threading.Volatile.Read(ref _configWatcherVersion))
+                            return;
+
+                        App.MainWindow?.DispatcherQueue?.TryEnqueue(() =>
+                        {
+                            if (watcherVersion == System.Threading.Volatile.Read(ref _configWatcherVersion))
+                                LoadConfig();
+                        });
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"Config watcher callback error: {ex.Message}");
+                    }
                 };
 
                 _configWatcher.EnableRaisingEvents = true;
@@ -1272,6 +1473,7 @@ namespace UltraPlusModManager.ViewModels
 
         private void StopConfigWatcher()
         {
+            System.Threading.Interlocked.Increment(ref _configWatcherVersion);
             if (_configWatcher != null)
             {
                 _configWatcher.EnableRaisingEvents = false;
@@ -1282,56 +1484,235 @@ namespace UltraPlusModManager.ViewModels
 
         private void RefreshGames()
         {
-            IsLoading = true;
-            
-            // Store current selection for preservation
+            _ = RefreshGamesAsync(reloadGameData: true);
+        }
+
+        public async Task RefreshGamesAsync(bool reloadGameData = true)
+        {
+            var version = ++_refreshGamesVersion;
+            var showOverlay = reloadGameData && _allGames.Count > 0;
+            if (showOverlay)
+                IsLoading = true;
+
+            // On cold startup, hydrate immediately from the last-detected games cache so the
+            // sidebar, artwork, and selected game's configuration appear without waiting for a
+            // full multi-store scan. A full background scan still runs immediately after to reconcile.
+            var hydratedFromCache = false;
+            if (!reloadGameData && _allGames.Count == 0)
+            {
+                hydratedFromCache = TryHydrateFromDetectedGamesCache();
+            }
+
             var previouslySelectedGameName = SelectedGame?.Name;
-            
+
             try
             {
-                GameDatabase.ReloadGameData();
-                
-                var detectionResult = _gameDetectionService.DetectGamesWithNotFound();
-                _allGames.Clear();
-                _allNotDetectedGames.Clear();
-                
-                foreach (var game in detectionResult.DetectedGames.OrderBy(g => g.DisplayName))
+                var detectionResult = await Task.Run(() =>
                 {
-                    _allGames.Add(game);
-                }
-                
-                var detectedGameKeys = _allGames.Select(g => g.Name).ToHashSet();
-                foreach (var gameName in detectionResult.NotDetectedGames)
+                    if (reloadGameData)
+                        GameDatabase.ReloadGameData();
+
+                    return _gameDetectionService.DetectGamesWithNotFound();
+                });
+
+                if (version != _refreshGamesVersion)
+                    return;
+
+                var sortedDetected = detectionResult.DetectedGames
+                    .OrderBy(g => g.DisplayName)
+                    .ToList();
+
+                // Persist fresh snapshot for instant next startup (fire-and-forget off UI thread).
+                _ = SaveDetectedGamesCacheAsync(sortedDetected);
+
+                var detectedGameKeys = sortedDetected.Select(g => g.Name).ToHashSet();
+                var freshNotDetected = detectionResult.NotDetectedGames
+                    .Where(gameName => !detectedGameKeys.Contains(gameName))
+                    .ToList();
+
+                // If startup already hydrated identical games from cache, avoid resetting UI lists
+                // or re-triggering SelectedGame / config reload (zero flicker!).
+                if (!hydratedFromCache || HaveDetectedGamesChanged(_allGames, sortedDetected))
                 {
-                    if (!detectedGameKeys.Contains(gameName))
+                    var selectionToPreserve = SelectedGame?.Name ?? previouslySelectedGameName;
+                    _allGames.Clear();
+                    _allNotDetectedGames.Clear();
+
+                    foreach (var game in sortedDetected)
+                        _allGames.Add(game);
+
+                    foreach (var gameName in freshNotDetected)
                         _allNotDetectedGames.Add(gameName);
+
+                    FilterGames();
+                    RestoreGameSelection(selectionToPreserve);
                 }
 
-                FilterGames();
-                
-                RestoreGameSelection(previouslySelectedGameName);
-                
-                // Sync missing thumbnails after games are loaded (non-blocking background operation)
-                // Note: Initial thumbnail sync is handled by AppInitializer during startup
-                // This handles any new games detected after initial load
-                SyncThumbnailsInBackground();
-                
-                // Check for path resolution issues and update UI
+                // On manual refresh (or after adding games), sync thumbnails for any newly discovered
+                // games. On initial launch, AppInitializer.RunDeferredNetworkSyncAsync already runs sync.
+                if (reloadGameData || _allGames.Any(g => UnsupportedGameLayout.IsUnsupportedGameKey(g.Name)))
+                {
+                    SyncThumbnailsInBackground();
+                }
+
                 UpdatePathIssueStatus();
-                
-                // Check all games for available updates in the background
                 _ = CheckAllGameVersionsAsync();
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error during game refresh: {ex.Message}");
-                // Show error to user for critical failures
                 ShowGameDetectionErrorDialog(ex.Message);
             }
             finally
             {
-                IsLoading = false;
+                if (showOverlay && version == _refreshGamesVersion)
+                    IsLoading = false;
             }
+        }
+
+        private bool TryHydrateFromDetectedGamesCache()
+        {
+            try
+            {
+                var cache = _dataService.LoadData<DetectedGamesCache>("detected_games_cache.json");
+                if (cache?.Games == null || cache.Games.Count == 0)
+                    return false;
+
+                var supported = GameDatabase.SupportedGames;
+                if (supported == null || supported.Count == 0)
+                    return false;
+
+                var hydrated = new List<Game>();
+                var hydratedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (var entry in cache.Games)
+                {
+                    if (entry == null || string.IsNullOrWhiteSpace(entry.Name) || string.IsNullOrWhiteSpace(entry.Path))
+                        continue;
+
+                    // Skip unsupported manual entries in the quick cache; full scan loads their dynamic config.
+                    if (UnsupportedGameLayout.IsUnsupportedGameKey(entry.Name))
+                        continue;
+
+                    if (!supported.TryGetValue(entry.Name, out var config))
+                        continue;
+
+                    if (!Directory.Exists(entry.Path))
+                        continue;
+
+                    var displayName = !string.IsNullOrEmpty(config.full_name)
+                        ? config.full_name
+                        : (!string.IsNullOrEmpty(config.game_name) ? config.game_name : entry.DisplayName);
+
+                    var game = new Game
+                    {
+                        Name = entry.Name,
+                        DisplayName = displayName,
+                        Path = entry.Path,
+                        Platform = entry.Platform,
+                        IsInstalled = true,
+                        SteamAppId = entry.SteamAppId,
+                        EpicAppId = entry.EpicAppId,
+                        Config = config,
+                        CachedExecutablePath = entry.CachedExecutablePath,
+                        CachedUE4SSPath = entry.CachedUE4SSPath,
+                        ThumbnailPath = entry.ThumbnailPath,
+                        HasUltraPlus = entry.HasUltraPlus,
+                        HasUltraPlusPak = entry.HasUltraPlusPak,
+                        HasUltraPlusUE4SS = entry.HasUltraPlusUE4SS
+                    };
+
+                    if (hydratedKeys.Add(game.Name))
+                        hydrated.Add(game);
+                }
+
+                if (hydrated.Count == 0)
+                    return false;
+
+                _allGames.Clear();
+                _allNotDetectedGames.Clear();
+
+                foreach (var game in hydrated.OrderBy(g => g.DisplayName))
+                    _allGames.Add(game);
+
+                foreach (var kvp in supported)
+                {
+                    if (!hydratedKeys.Contains(kvp.Key))
+                        _allNotDetectedGames.Add(kvp.Value.game_name ?? kvp.Key);
+                }
+
+                FilterGames();
+                RestoreGameSelection(null);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Detected games cache hydration skipped: {ex.Message}");
+                return false;
+            }
+        }
+
+        private async Task SaveDetectedGamesCacheAsync(List<Game> detectedGames)
+        {
+            try
+            {
+                var cache = new DetectedGamesCache
+                {
+                    UpdatedUtc = DateTime.UtcNow,
+                    Games = detectedGames
+                        .Where(g => g != null && !UnsupportedGameLayout.IsUnsupportedGameKey(g.Name))
+                        .Select(g => new DetectedGameCacheEntry
+                        {
+                            Name = g.Name,
+                            DisplayName = g.DisplayName,
+                            Path = g.Path,
+                            Platform = g.Platform,
+                            SteamAppId = g.SteamAppId,
+                            EpicAppId = g.EpicAppId,
+                            CachedExecutablePath = g.CachedExecutablePath,
+                            CachedUE4SSPath = g.CachedUE4SSPath,
+                            ThumbnailPath = g.ThumbnailPath,
+                            HasUltraPlus = g.HasUltraPlus,
+                            HasUltraPlusPak = g.HasUltraPlusPak,
+                            HasUltraPlusUE4SS = g.HasUltraPlusUE4SS
+                        })
+                        .ToList()
+                };
+
+                await _dataService.SaveDataAsync("detected_games_cache.json", cache).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Unable to save detected games cache: {ex.Message}");
+            }
+        }
+
+        private static bool HaveDetectedGamesChanged(IReadOnlyList<Game> current, IReadOnlyList<Game> incoming)
+        {
+            if (current.Count != incoming.Count)
+                return true;
+
+            for (var i = 0; i < current.Count; i++)
+            {
+                var a = current[i];
+                var b = incoming[i];
+                if (!string.Equals(a.Name, b.Name, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(a.Path, b.Path, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(a.Platform, b.Platform, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(a.CachedExecutablePath, b.CachedExecutablePath, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(a.CachedUE4SSPath, b.CachedUE4SSPath, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(a.ThumbnailPath, b.ThumbnailPath, StringComparison.OrdinalIgnoreCase) ||
+                    a.HasUltraPlus != b.HasUltraPlus ||
+                    a.HasUltraPlusPak != b.HasUltraPlusPak ||
+                    a.HasUltraPlusUE4SS != b.HasUltraPlusUE4SS ||
+                    !string.Equals(a.ModSourceDisplay, b.ModSourceDisplay, StringComparison.Ordinal) ||
+                    !string.Equals(a.ModSourceError, b.ModSourceError, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -1640,13 +2021,142 @@ namespace UltraPlusModManager.ViewModels
                 setting.ConfigureHighlighting(_settingHighlightDurationSeconds);
         }
 
+        private async Task LoadConfigForSelectedGameAsync(Game targetGame)
+        {
+            var loadVersion = ++_configLoadVersion;
+
+            if (targetGame?.HasUltraPlus != true)
+            {
+                ClearLoadedConfig();
+                return;
+            }
+
+            // Capture display flags before offloading disk I/O so background work touches no mutable VM state.
+            var showCategories = _showCategories;
+            var useFriendlyNames = _useFriendlySettingNames;
+            var showDefaults = _showDefaults;
+            var showPerformanceCost = _showPerformanceCost;
+            var highlightDurationSeconds = _settingHighlightDurationSeconds;
+
+            try
+            {
+                var prepared = await Task.Run<(string ConfigPath, List<ConfigSetting> Settings, List<string> PresetNames, Visibility KeybindsVis, Visibility RayReconstructionVis)?>(() =>
+                {
+                    var configPath = targetGame.GetConfigPath();
+                    if (configPath == null || !File.Exists(configPath))
+                        return null;
+
+                    var settings = _configService.LoadConfig(configPath, targetGame);
+                    var categories = _configService.CategorizeSettings(settings);
+                    var categoryOrder = categories.Select((c, i) => new { c.Name, Index = i })
+                        .GroupBy(x => x.Name)
+                        .ToDictionary(g => g.Key, g => g.First().Index);
+
+                    settings = showCategories
+                        ? settings.OrderBy(s => categoryOrder.GetValueOrDefault(s.Category, int.MaxValue)).ToList()
+                        : settings.OrderBy(s => s.DisplayName).ToList();
+
+                    var enableKeybindsValue = settings
+                        .FirstOrDefault(setting => setting.Key == "EnableKeybinds")?.Value;
+
+                    string lastCategory = null;
+                    foreach (var setting in settings)
+                    {
+                        setting.UseFriendlyName = useFriendlyNames;
+                        setting.ShowDefaults = showDefaults;
+                        setting.ShowPerformanceCost = showPerformanceCost;
+                        setting.ShowKeybindIndicator = KeybindIndicatorPolicy.ShouldShow(
+                            enableKeybindsValue,
+                            setting.Keybind);
+                        setting.ShowCategoryHeader = showCategories && setting.Category != lastCategory;
+                        if (setting.ShowCategoryHeader) lastCategory = setting.Category;
+                        // Pre-warm cached numeric/enum option list off the UI thread.
+                        _ = setting.DisplayOptions;
+                    }
+
+                    // Scan presets ONCE and migrate custom presets off the UI thread.
+                    var rawPresets = _configService.GetAvailablePresets(configPath, targetGame);
+                    MigrateCustomPresetsToLibrary(targetGame, configPath, rawPresets);
+                    var orderedPresets = rawPresets.OrderBy(p =>
+                        p.StartsWith("uplus_", StringComparison.OrdinalIgnoreCase)
+                            ? -1
+                            : Array.IndexOf(QualityPresetOrder, p.ToLower()));
+                    var presetNames = _presetLibraryService
+                        .GetAvailablePresetNames(targetGame.Name, orderedPresets)
+                        .ToList();
+
+                    var (keybindsVis, rrVis) = ProbeCapabilityButtons(targetGame, configPath, settings);
+
+                    return (configPath, settings, presetNames, keybindsVis, rrVis);
+                });
+
+                if (loadVersion != _configLoadVersion || !ReferenceEquals(SelectedGame, targetGame))
+                    return;
+
+                if (prepared == null)
+                {
+                    ClearLoadedConfig();
+                    return;
+                }
+
+                var (configPath, settings, presetNames, keybindsVis, rrVis) = prepared.Value;
+
+                foreach (var existing in ConfigSettings)
+                    existing.PropertyChanged -= Setting_PropertyChanged;
+
+                ConfigSettings.Clear();
+                StandardSettings.Clear();
+                AvailablePresets.Clear();
+
+                foreach (var setting in settings)
+                {
+                    setting.Layout = _rowLayoutState;
+                    setting.ConfigureHighlighting(highlightDurationSeconds);
+                    setting.PropertyChanged += Setting_PropertyChanged;
+                    ConfigSettings.Add(setting);
+                    StandardSettings.Add(setting);
+                }
+
+                ObserveConfigSettings();
+                RebuildConfigCategoryGroups();
+
+                AvailablePresets.Add(SavePresetAction);
+                AvailablePresets.Add(ManageSavedPresetsAction);
+                AvailablePresets.Add(ImportPresetAction);
+                foreach (var preset in presetNames)
+                    AvailablePresets.Add(preset);
+
+                ShowKeybindsButton = keybindsVis;
+                ShowRayReconstructionButton = rrVis;
+                StartConfigWatcher();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Async config load error: {ex.Message}");
+            }
+        }
+
+        private void ClearLoadedConfig()
+        {
+            foreach (var existing in ConfigSettings)
+                existing.PropertyChanged -= Setting_PropertyChanged;
+
+            ConfigSettings.Clear();
+            StandardSettings.Clear();
+            RebuildConfigCategoryGroups();
+            AvailablePresets.Clear();
+            ShowKeybindsButton = Visibility.Collapsed;
+            ShowRayReconstructionButton = Visibility.Collapsed;
+            StopConfigWatcher();
+        }
+
         private void LoadConfig()
         {
             try
             {
-                // Installs, updates and external refreshes can add/remove keybinds.ini
-                // without changing the selected game or the toolbar dimensions.
-                OnPropertyChanged(nameof(ShowKeybindsButton));
+                // Supersede any in-flight async switch load so it cannot overwrite this explicit load.
+                ++_configLoadVersion;
+
                 if (SelectedGame?.HasUltraPlus == true)
                 {
                     var configPath = SelectedGame.GetConfigPath();
@@ -1661,12 +2171,15 @@ namespace UltraPlusModManager.ViewModels
                                 LoadPresets(configPath);
                                 ObserveConfigSettings();
                                 RebuildConfigCategoryGroups();
+                                _ = RefreshCapabilityButtonsAsync(SelectedGame, configPath, ConfigSettings.ToList());
                                 return;
                             }
                             // New settings detected, fall through to full reload
                         }
                         
                         // Full load for first time or when no settings exist
+                        foreach (var existing in ConfigSettings)
+                            existing.PropertyChanged -= Setting_PropertyChanged;
                         ConfigSettings.Clear();
                         StandardSettings.Clear();
                         AvailablePresets.Clear();
@@ -1694,6 +2207,7 @@ namespace UltraPlusModManager.ViewModels
                         
                         foreach (var setting in settings)
                         {
+                            setting.Layout = _rowLayoutState;
                             setting.ConfigureHighlighting(_settingHighlightDurationSeconds);
                             setting.PropertyChanged += Setting_PropertyChanged;
                             setting.UseFriendlyName = _useFriendlySettingNames;
@@ -1712,19 +2226,17 @@ namespace UltraPlusModManager.ViewModels
                         RebuildConfigCategoryGroups();
                         
                         LoadPresets(configPath);
-                        OnPropertyChanged(nameof(ShowRayReconstructionButton));
+                        _ = RefreshCapabilityButtonsAsync(SelectedGame, configPath, ConfigSettings.ToList());
                         StartConfigWatcher();
+                    }
+                    else
+                    {
+                        ClearLoadedConfig();
                     }
                 }
                 else
                 {
-                    // Clear settings when no game selected or no UltraPlus
-                    ConfigSettings.Clear();
-                    StandardSettings.Clear();
-                    RebuildConfigCategoryGroups();
-                    AvailablePresets.Clear();
-                    OnPropertyChanged(nameof(ShowRayReconstructionButton));
-                    StopConfigWatcher();
+                    ClearLoadedConfig();
                 }
             }
             catch (Exception ex)
@@ -1775,7 +2287,7 @@ namespace UltraPlusModManager.ViewModels
             var newSettings = StandardSettings.Where(setting => IsNew(setting) && Matches(setting)).ToList();
             if (newSettings.Count > 0)
             {
-                var group = new ConfigCategoryGroup { Name = "New Settings", ShowHeader = true };
+                var group = new ConfigCategoryGroup { Name = "New Settings", ShowHeader = true, Layout = _rowLayoutState };
                 foreach (var setting in newSettings) group.Settings.Add(setting);
                 StandardConfigCategories.Add(group);
                 AvailableConfigCategories.Add(group.Name);
@@ -1789,9 +2301,27 @@ namespace UltraPlusModManager.ViewModels
                 AvailableConfigCategories.Add(category);
             }
 
+            RebuildVisibleConfigItems();
+
             var matchCount = StandardConfigCategories.Sum(group => group.Count);
             ConfigSearchSummary = hasQuery ? $"{matchCount} of {ConfigSettings.Count}" : string.Empty;
             HasNoConfigSearchResults = hasQuery && matchCount == 0;
+        }
+
+        private void RebuildVisibleConfigItems()
+        {
+            VisibleConfigItems.Clear();
+            foreach (var group in StandardConfigCategories)
+            {
+                if (group.ShowHeader)
+                    VisibleConfigItems.Add(group);
+
+                if (!group.IsCollapsed)
+                {
+                    foreach (var setting in group.Settings)
+                        VisibleConfigItems.Add(setting);
+                }
+            }
         }
 
         private void AddCategoryGroups(
@@ -1809,6 +2339,7 @@ namespace UltraPlusModManager.ViewModels
                 {
                     Name = settingGroup.Key,
                     ShowHeader = _showCategories,
+                    Layout = _rowLayoutState,
                     IsCollapsed = !searchActive && _collapsedConfigCategories.Contains(settingGroup.Key)
                 };
 
@@ -1838,15 +2369,24 @@ namespace UltraPlusModManager.ViewModels
             else
                 _collapsedConfigCategories.Remove(categoryName);
 
+            var changed = false;
             foreach (var category in StandardConfigCategories
                          .Where(group => string.Equals(group.Name, categoryName, StringComparison.OrdinalIgnoreCase)))
             {
-                category.IsCollapsed = collapsed;
+                if (category.IsCollapsed != collapsed)
+                {
+                    category.IsCollapsed = collapsed;
+                    changed = true;
+                }
             }
+
+            if (changed)
+                RebuildVisibleConfigItems();
         }
 
         private void SetAllConfigCategoriesCollapsed(bool collapsed)
         {
+            var changed = false;
             foreach (var category in StandardConfigCategories.Where(group => group.ShowHeader))
             {
                 if (collapsed)
@@ -1854,8 +2394,15 @@ namespace UltraPlusModManager.ViewModels
                 else
                     _collapsedConfigCategories.Remove(category.Name);
 
-                category.IsCollapsed = collapsed;
+                if (category.IsCollapsed != collapsed)
+                {
+                    category.IsCollapsed = collapsed;
+                    changed = true;
+                }
             }
+
+            if (changed)
+                RebuildVisibleConfigItems();
         }
 
         public void NavigateToConfigCategory(string categoryName)
@@ -1882,9 +2429,10 @@ namespace UltraPlusModManager.ViewModels
             try
             {
                 StopConfigWatcher();
+                foreach (var existing in ConfigSettings)
+                    existing.PropertyChanged -= Setting_PropertyChanged;
                 ConfigSettings.Clear();
                 StandardSettings.Clear();
-                OnPropertyChanged(nameof(ShowRayReconstructionButton));
                 LoadConfig();
             }
             catch (Exception ex)
@@ -1903,17 +2451,17 @@ namespace UltraPlusModManager.ViewModels
         private void LoadPresets(string configPath)
         {
             var presets = _configService.GetAvailablePresets(configPath, SelectedGame);
-            MigrateCustomPresetsToLibrary(configPath, presets);
-            RefreshPresetList(configPath);
+            MigrateCustomPresetsToLibrary(SelectedGame, configPath, presets);
+            RefreshPresetList(configPath, presets);
         }
 
-        private void RefreshPresetList(string configPath)
+        private void RefreshPresetList(string configPath, List<string> preloadedPresets = null)
         {
             AvailablePresets.Clear();
             AvailablePresets.Add(SavePresetAction);
             AvailablePresets.Add(ManageSavedPresetsAction);
             AvailablePresets.Add(ImportPresetAction);
-            var presets = _configService.GetAvailablePresets(configPath, SelectedGame);
+            var presets = preloadedPresets ?? _configService.GetAvailablePresets(configPath, SelectedGame);
             var orderedPresets = presets.OrderBy(p => p.StartsWith("uplus_", StringComparison.OrdinalIgnoreCase) ? -1 : Array.IndexOf(QualityPresetOrder, p.ToLower()));
             foreach (var preset in _presetLibraryService.GetAvailablePresetNames(SelectedGame?.Name, orderedPresets))
             {
@@ -1925,23 +2473,23 @@ namespace UltraPlusModManager.ViewModels
         /// Copies custom presets created by earlier manager versions out of the game folder the
         /// first time they are seen. Existing library entries are never overwritten by migration.
         /// </summary>
-        private void MigrateCustomPresetsToLibrary(string configPath, IEnumerable<string> presetNames)
+        private void MigrateCustomPresetsToLibrary(Game targetGame, string configPath, IEnumerable<string> presetNames)
         {
-            if (SelectedGame == null) return;
+            if (targetGame == null) return;
 
             foreach (var presetName in presetNames)
             {
                 try
                 {
-                    if (!_configService.IsCustomPreset(configPath, presetName, SelectedGame)) continue;
+                    if (!_configService.IsCustomPreset(configPath, presetName, targetGame)) continue;
 
-                    var values = _configService.GetPresetValues(configPath, presetName, SelectedGame);
+                    var values = _configService.GetPresetValues(configPath, presetName, targetGame);
                     if (values == null || values.Count == 0) continue;
 
-                    var description = _configService.GetPresetDescription(configPath, presetName, SelectedGame);
+                    var description = _configService.GetPresetDescription(configPath, presetName, targetGame);
                     _presetLibraryService.ImportPresetIfMissing(
-                        SelectedGame.Name,
-                        SelectedGame.DisplayName,
+                        targetGame.Name,
+                        targetGame.DisplayName,
                         presetName,
                         description,
                         values);
@@ -1971,10 +2519,10 @@ namespace UltraPlusModManager.ViewModels
                     {
                         foreach (var setting in ConfigSettings)
                             setting.PropertyChanged -= Setting_PropertyChanged;
-                        
-                        var oldValues = ConfigSettings.ToDictionary(s => s.Key, s => s.Value);
+
+                        var oldValues = SnapshotSettingValues();
                         var success = _configService.ApplyPreset(configPath, presetName, ConfigSettings.ToList(), SelectedGame);
-                        
+
                         if (success)
                         {
                             await _configService.SaveConfig(configPath, ConfigSettings.ToList());
@@ -1999,7 +2547,10 @@ namespace UltraPlusModManager.ViewModels
                     finally
                     {
                         foreach (var setting in ConfigSettings)
+                        {
+                            setting.PropertyChanged -= Setting_PropertyChanged;
                             setting.PropertyChanged += Setting_PropertyChanged;
+                        }
                     }
                 }
             }
@@ -2110,13 +2661,24 @@ namespace UltraPlusModManager.ViewModels
         /// Returns true when the selected game has a saved default config file that the wizard can
         /// restore, i.e. a full "reset all settings" is possible.
         /// </summary>
+        private Dictionary<string, string> SnapshotSettingValues()
+        {
+            var snapshot = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var setting in ConfigSettings)
+            {
+                if (!string.IsNullOrEmpty(setting?.Key))
+                    snapshot[setting.Key] = setting.Value;
+            }
+            return snapshot;
+        }
+
         public bool CanResetToDefaults()
         {
             var configPath = SelectedGame?.GetConfigPath();
             if (SelectedGame?.HasUltraPlus != true || configPath == null)
                 return false;
 
-            var defaultPath = configPath.Replace(".ini", ".default");
+            var defaultPath = Path.ChangeExtension(configPath, ".default");
             return System.IO.File.Exists(defaultPath);
         }
 
@@ -2141,7 +2703,7 @@ namespace UltraPlusModManager.ViewModels
 
             // Snapshot the pre-wizard values so the highlight reflects everything the wizard changed,
             // including the reset, regardless of how many steps run.
-            var oldValues = ConfigSettings.ToDictionary(s => s.Key, s => s.Value);
+            var oldValues = SnapshotSettingValues();
 
             // Reset to defaults first. This rewrites the config file and reloads the settings, so it
             // runs before the subscribe/apply block below operates on the (reloaded) collection.
@@ -2200,7 +2762,10 @@ namespace UltraPlusModManager.ViewModels
             finally
             {
                 foreach (var setting in ConfigSettings)
+                {
+                    setting.PropertyChanged -= Setting_PropertyChanged;
                     setting.PropertyChanged += Setting_PropertyChanged;
+                }
             }
         }
 
@@ -2532,64 +3097,49 @@ namespace UltraPlusModManager.ViewModels
         public async Task<bool> ImportPreset(string code)
         {
             if (SelectedGame?.HasUltraPlus != true || string.IsNullOrWhiteSpace(code)) return false;
-            
+
+            Dictionary<string, string> presetValues;
             try
             {
-                var presetValues = await _sharingService.ImportPreset(code);
-                
+                presetValues = await _sharingService.ImportPreset(code);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Import error: {ex.Message}");
+                return false;
+            }
+
+            if (presetValues == null || SelectedGame?.HasUltraPlus != true) return false;
+
+            try
+            {
                 foreach (var setting in ConfigSettings)
                     setting.PropertyChanged -= Setting_PropertyChanged;
-                
-                var oldValues = ConfigSettings.ToDictionary(s => s.Key, s => s.Value);
-                
-                foreach (var kvp in presetValues)
-                {
-                    var setting = ConfigSettings.FirstOrDefault(s =>
-                        string.Equals(s.Key, kvp.Key, StringComparison.OrdinalIgnoreCase));
-                    if (setting == null) continue;
-                    
-                    if (setting.Options != null && setting.Options.Length > 0)
-                    {
-                        if (!setting.Options.Contains(kvp.Value)) continue;
-                    }
-                    
-                    if (setting.Type == "numeric")
-                    {
-                        if (!double.TryParse(kvp.Value, System.Globalization.NumberStyles.Float, 
-                            System.Globalization.CultureInfo.InvariantCulture, out var numValue))
-                            continue;
-                        
-                        if (setting.Min.HasValue && numValue < setting.Min.Value) continue;
-                        if (setting.Max.HasValue && numValue > setting.Max.Value) continue;
-                    }
-                    
-                    setting.Value = kvp.Value;
-                }
-                
+
+                var oldValues = SnapshotSettingValues();
+                ApplyOverrideValues(presetValues);
+
                 var configPath = SelectedGame.GetConfigPath();
                 if (configPath != null)
                 {
                     await _configService.SaveConfig(configPath, ConfigSettings.ToList());
                 }
-                
-                foreach (var setting in ConfigSettings)
-                {
-                    if (oldValues.TryGetValue(setting.Key, out var oldValue) && oldValue != setting.Value)
-                        setting.HighlightChange();
-                }
-                
-                
-                foreach (var setting in ConfigSettings)
-                    setting.PropertyChanged += Setting_PropertyChanged;
-                
+
+                HighlightAndScrollChanges(oldValues);
                 return true;
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Import error: {ex.Message}");
-                foreach (var setting in ConfigSettings)
-                    setting.PropertyChanged += Setting_PropertyChanged;
                 return false;
+            }
+            finally
+            {
+                foreach (var setting in ConfigSettings)
+                {
+                    setting.PropertyChanged -= Setting_PropertyChanged;
+                    setting.PropertyChanged += Setting_PropertyChanged;
+                }
             }
         }
         
@@ -2729,14 +3279,17 @@ namespace UltraPlusModManager.ViewModels
                     SelectedGame.HasAddonUpdateAvailable = false;
                 }
                 
-                if (SelectedGame?.Config?.addons != null)
+                var targetGame = SelectedGame;
+                if (targetGame?.Config?.addons != null)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Found {SelectedGame.Config.addons.Count} addons for {SelectedGame.Name}");
-                    
-                    var versionService = new ModVersionService();
-                    var allAvailableAddons = await versionService.GetAvailableAddonsAsync(SelectedGame.Name, null, 0);
-                    
-                    foreach (var addon in SelectedGame.Config.addons)
+                    System.Diagnostics.Debug.WriteLine($"Found {targetGame.Config.addons.Count} addons for {targetGame.Name}");
+
+                    var allAvailableAddons = await _modVersionService.GetAvailableAddonsAsync(targetGame.Name, null, 0);
+                    Dictionary<string, List<InstallMetadata>> addonRegistry = null;
+                    try { addonRegistry = _dataService.LoadData<Dictionary<string, List<InstallMetadata>>>("addon_registry.json"); }
+                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Addon registry error: {ex.Message}"); }
+
+                    foreach (var addon in targetGame.Config.addons)
                     {
                         if (currentVersion != _addonLoadVersion) return;
                         System.Diagnostics.Debug.WriteLine($"Processing addon: {addon?.Name}");
@@ -2749,42 +3302,36 @@ namespace UltraPlusModManager.ViewModels
                                 Description = addon.Description,
                                 IsInstalled = false
                             };
-                            
+
                             // Check if installed via registry
-                            try
+                            if (addonRegistry != null && addonRegistry.TryGetValue(targetGame.Name, out var installedAddons))
                             {
-                                var dataService = new DataPersistenceService();
-                                var registry = dataService.LoadData<Dictionary<string, List<InstallMetadata>>>("addon_registry.json");
-                                if (registry.ContainsKey(SelectedGame.Name))
+                                var installedAddon = installedAddons
+                                    .Where(a => a.Version != null &&
+                                                !string.IsNullOrEmpty(addon.FileName) &&
+                                                ModVersionService.VersionMatchesAddon(a.Version, addon.FileName))
+                                    .OrderByDescending(a => a.InstallDate)
+                                    .FirstOrDefault();
+
+                                if (installedAddon != null)
                                 {
-                                    var installedAddon = registry[SelectedGame.Name]
-                                        .Where(a => a.Version != null && 
-                                                    !string.IsNullOrEmpty(addon.FileName) && 
-                                                    ModVersionService.VersionMatchesAddon(a.Version, addon.FileName))
-                                        .OrderByDescending(a => a.InstallDate)
-                                        .FirstOrDefault();
-                                    
-                                    if (installedAddon != null)
-                                    {
-                                        newAddon.IsInstalled = true;
-                                        newAddon.InstalledVersion = AddonVersionLabel.FromRegistryVersion(installedAddon.Version) ?? "Unknown";
-                                    }
+                                    newAddon.IsInstalled = true;
+                                    newAddon.InstalledVersion = AddonVersionLabel.FromRegistryVersion(installedAddon.Version) ?? "Unknown";
                                 }
                             }
-                            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Addon registry error: {ex.Message}"); }
-                            
+
                             // Check for manually installed addons by searching Paks directory
                             if (!newAddon.IsInstalled)
                             {
                                 try
                                 {
-                                    var paksPath = GamePathService.GetPakModsPath(SelectedGame);
+                                    var paksPath = GamePathService.GetPakModsPath(targetGame);
                                     if (Directory.Exists(paksPath))
                                     {
                                         var addonFiles = Directory.GetFiles(paksPath, "*.pak")
                                             .Where(f => Path.GetFileName(f).Contains(addon.FileName, StringComparison.OrdinalIgnoreCase))
                                             .ToList();
-                                        
+
                                         if (addonFiles.Any())
                                         {
                                             newAddon.IsInstalled = true;
@@ -2794,40 +3341,36 @@ namespace UltraPlusModManager.ViewModels
                                 }
                                 catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Manual addon detection error: {ex.Message}"); }
                             }
-                            
+
                             // Match available version from batch fetch
-                            var latestAddon = allAvailableAddons.FirstOrDefault(a => ModVersionService.MatchesAddonName(a.FileName, SelectedGame.Name, addon.FileName));
+                            var latestAddon = allAvailableAddons.FirstOrDefault(a => ModVersionService.MatchesAddonName(a.FileName, targetGame.Name, addon.FileName));
                             if (latestAddon != null)
                             {
                                 newAddon.AvailableVersion = "v" + latestAddon.Version.TrimEnd('.');
                             }
-                            
+
                             // Use description from manifest if available, otherwise from config
-                            if (string.IsNullOrEmpty(newAddon.Description))
+                            if (string.IsNullOrEmpty(newAddon.Description) && latestAddon != null && !string.IsNullOrEmpty(latestAddon.Description))
                             {
-                                var manifestEntry = allAvailableAddons.FirstOrDefault(a => ModVersionService.MatchesAddonName(a.FileName, SelectedGame.Name, addon.FileName));
-                                if (manifestEntry != null && !string.IsNullOrEmpty(manifestEntry.Description))
-                                {
-                                    newAddon.Description = manifestEntry.Description;
-                                }
+                                newAddon.Description = latestAddon.Description;
                             }
-                            
+
                             if (currentVersion != _addonLoadVersion) return;
                             Addons.Add(newAddon);
                         }
                     }
-                    
+
                     // Update addon update availability on the game model
-                    if (SelectedGame != null)
+                    if (ReferenceEquals(SelectedGame, targetGame))
                     {
-                        SelectedGame.HasAddonUpdateAvailable = Addons.Any(a => a.HasVersionMismatch);
+                        targetGame.HasAddonUpdateAvailable = Addons.Any(a => a.HasVersionMismatch);
 
                         var loaderDependentAddon = Addons.FirstOrDefault(addon =>
                             addon.IsInstalled &&
                             UltimateAsiLoaderDetector.IsRequiredByAddonDescription(addon.Description));
                         if (loaderDependentAddon != null)
                         {
-                            QueueUltimateAsiLoaderNotice(SelectedGame, loaderDependentAddon);
+                            QueueUltimateAsiLoaderNotice(targetGame, loaderDependentAddon);
                         }
                     }
                 }
@@ -2846,7 +3389,7 @@ namespace UltraPlusModManager.ViewModels
             try
             {
                 await _modService.InstallRayReconstructionDll(SelectedGame);
-                OnPropertyChanged(nameof(ShowRayReconstructionButton));
+                await RefreshCapabilityButtonsAsync(SelectedGame, SelectedGame.GetConfigPath(), ConfigSettings.ToList());
             }
             catch (Exception ex)
             {
@@ -2865,7 +3408,8 @@ namespace UltraPlusModManager.ViewModels
         /// </summary>
         private async Task UpdateUE4SS()
         {
-            if (SelectedGame?.HasUltraPlusUE4SS != true) return;
+            var game = SelectedGame;
+            if (game?.HasUltraPlusUE4SS != true) return;
 
             var confirm = new ContentDialog
             {
@@ -2881,7 +3425,7 @@ namespace UltraPlusModManager.ViewModels
             if (await confirm.ShowAsync() != ContentDialogResult.Primary)
                 return;
 
-            var cts = new System.Threading.CancellationTokenSource();
+            using var cts = new System.Threading.CancellationTokenSource();
             var progressBar = new ProgressBar { Minimum = 0, Maximum = 100, Value = 0, Width = 300, IsIndeterminate = true };
             var statusText = new TextBlock
             {
@@ -2900,7 +3444,7 @@ namespace UltraPlusModManager.ViewModels
                 CloseButtonText = "Cancel",
                 XamlRoot = App.MainWindow.Content.XamlRoot
             };
-            progressDialog.CloseButtonClick += (s, e) => cts.Cancel();
+            progressDialog.CloseButtonClick += (s, e) => { try { cts.Cancel(); } catch { } };
 
             var lastUIUpdate = DateTime.MinValue;
             var throttledProgress = new Progress<(long bytesDownloaded, long totalBytes)>(p =>
@@ -2919,59 +3463,43 @@ namespace UltraPlusModManager.ViewModels
                 }
             });
 
-            _ = progressDialog.ShowAsync();
+            var showProgressTask = progressDialog.ShowAsync().AsTask();
 
             UE4SSUpdateResult result;
             try
             {
-                var game = SelectedGame;
                 result = await Task.Run(() => _ue4ssUpdateService.UpdateGameAsync(game, null, throttledProgress, cts.Token));
             }
             catch (OperationCanceledException)
             {
                 progressDialog.Hide();
+                try { await showProgressTask; } catch { }
                 return;
             }
             catch (Exception ex)
             {
-                progressDialog.Hide();
                 result = new UE4SSUpdateResult { Success = false, Message = ex.Message };
             }
 
             progressDialog.Hide();
+            try { await showProgressTask; } catch { }
 
             var resultDialog = new ContentDialog
             {
                 Title = result.Success ? "UE4SS Updated" : "Update Failed",
                 Content = result.Success
-                    ? $"UE4SS was updated successfully for {SelectedGame.DisplayName}."
+                    ? $"UE4SS was updated successfully for {game.DisplayName}."
                     : $"Could not update UE4SS: {result.Message}",
                 CloseButtonText = "OK",
                 XamlRoot = App.MainWindow.Content.XamlRoot
             };
             await resultDialog.ShowAsync();
         }
-        
+
         private bool HasNvidiaGpu()
         {
-            if (_hasNvidiaGpu.HasValue) return _hasNvidiaGpu.Value;
-            
-            try
-            {
-                using var searcher = new ManagementObjectSearcher("SELECT Name FROM Win32_VideoController");
-                foreach (ManagementObject obj in searcher.Get())
-                {
-                    var name = obj["Name"]?.ToString();
-                    if (name?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) == true)
-                    {
-                        _hasNvidiaGpu = true;
-                        return true;
-                    }
-                }
-            }
-            catch { }
-            _hasNvidiaGpu = false;
-            return false;
+            _hasNvidiaGpu ??= GpuDetector.HasNvidiaGpu();
+            return _hasNvidiaGpu.Value;
         }
         private async Task OverrideGamePath(Game game)
         {
@@ -3654,6 +4182,9 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
+        public Task CaptureFullConfigScreenshotAsync(FrameworkElement configElement) =>
+            CaptureConfigScreenshot(configElement, compact: false);
+
         private async Task CaptureConfigScreenshot(FrameworkElement configElement, bool compact)
         {
             if (SelectedGame == null || (!compact && configElement == null)) return;
@@ -3693,75 +4224,53 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
-        private async Task ExportConfigTable()
+        private Task ExportConfigTable()
         {
-            if (SelectedGame?.HasUltraPlus != true || !ConfigSettings.Any()) return;
-            
-            try
-            {
-                var html = GenerateConfigHtmlTable();
-                var window = Views.ConfigTableWindow.GetOrCreate();
-                window.Title = $"{SelectedGame.DisplayName} - Configuration";
-                window.LoadHtml(html);
-                window.Activate();
-            }
-            catch (Exception ex)
-            {
-                var dialog = new ContentDialog
-                {
-                    Title = "WebView2 Not Available",
-                    Content = $"WebView2 Runtime is required for this feature. Please install it from:\nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703 : {ex.Message}",
-                    CloseButtonText = "OK",
-                    XamlRoot = App.MainWindow.Content.XamlRoot
-                };
-                await dialog.ShowAsync();
-            }
+            if (SelectedGame?.HasUltraPlus != true || !ConfigSettings.Any()) return Task.CompletedTask;
+
+            var rows = BuildPerformanceCostRows();
+            var window = Views.ConfigTableWindow.GetOrCreate();
+            window.Title = $"{SelectedGame.DisplayName} - Performance Costs";
+            window.LoadRows(rows);
+            window.Activate();
+            return Task.CompletedTask;
         }
-        
-        private string GenerateConfigHtmlTable()
+
+        private List<PerformanceCostRow> BuildPerformanceCostRows()
         {
-            var sb = new System.Text.StringBuilder();
-            sb.AppendLine("<!DOCTYPE html><html><head><style>");
-            sb.AppendLine("body { font-family: 'Segoe UI', sans-serif; margin: 20px; padding-bottom: 40px; background: #1e1e1e; color: #fff; }");
-            sb.AppendLine("h1 { color: #fff; margin-bottom: 10px; }");
-            sb.AppendLine("p { margin-bottom: 20px; line-height: 1.5; }");
-            sb.AppendLine("table { width: 100%; border-collapse: collapse; margin-top: 20px; margin-bottom: 40px; }");
-            sb.AppendLine("th { background: #8C55F4; color: white; padding: 12px; text-align: left; font-weight: 600; }");
-            sb.AppendLine("td { padding: 10px; border-bottom: 1px solid #333; }");
-            sb.AppendLine("tr:hover { background: #2a2a2a; }");
-            sb.AppendLine("</style></head><body>");
-            sb.AppendLine($"<h1>Performance Costs</h1>");
-            sb.AppendLine($"<p>This table is an estimate of the cost of settings, performance for each setting may vary per game. Each column represents the performance impact. If a setting is not present, it has a negligible impact.</p>");
-            sb.AppendLine("<table><thead><tr><th>Setting</th><th>Low</th><th>Medium</th><th>High</th><th>Very High</th></tr></thead><tbody>");
-            
+            var rows = new List<PerformanceCostRow>();
             var performanceCosts = _configService.GetPerformanceCosts();
-            
-            foreach (var setting in ConfigSettings.OrderBy(s => s.Key))
+
+            foreach (var setting in ConfigSettings.OrderBy(s => s.Key, StringComparer.OrdinalIgnoreCase))
             {
                 if (!performanceCosts.TryGetValue(setting.Key, out var costs)) continue;
-                
-                var low = new System.Collections.Generic.List<string>();
-                var medium = new System.Collections.Generic.List<string>();
-                var high = new System.Collections.Generic.List<string>();
-                var veryHigh = new System.Collections.Generic.List<string>();
-                
+
+                var low = new List<string>();
+                var medium = new List<string>();
+                var high = new List<string>();
+                var veryHigh = new List<string>();
+
                 foreach (var kvp in costs)
                 {
                     if (setting.Options == null || !setting.Options.Contains(kvp.Key)) continue;
-                    
+
                     if (kvp.Value == "low") low.Add(kvp.Key);
                     else if (kvp.Value == "medium") medium.Add(kvp.Key);
                     else if (kvp.Value == "high") high.Add(kvp.Key);
                     else if (kvp.Value == "very_high") veryHigh.Add(kvp.Key);
                 }
-                
+
                 if (low.Count + medium.Count + high.Count + veryHigh.Count == 0) continue;
-                
-                sb.AppendLine($"<tr><td>{setting.Key}</td><td>{string.Join(", ", low)}</td><td>{string.Join(", ", medium)}</td><td>{string.Join(", ", high)}</td><td>{string.Join(", ", veryHigh)}</td></tr>");
+
+                rows.Add(new PerformanceCostRow(
+                    setting.Key,
+                    string.Join(", ", low),
+                    string.Join(", ", medium),
+                    string.Join(", ", high),
+                    string.Join(", ", veryHigh)));
             }
-            
-            sb.AppendLine("</tbody></table></body></html>");
-            return sb.ToString();
+
+            return rows;
         }
         
 
@@ -3822,8 +4331,22 @@ namespace UltraPlusModManager.ViewModels
                                 GamePathService.GetLaunchPath(game), game.SteamAppId, launchArg);
                             break;
                         case "Epic":
-                            startInfo.FileName = $"com.epicgames.launcher://apps/{GetEpicAppId()}?action=launch&silent=true";
-                            startInfo.UseShellExecute = true;
+                            var epicAppId = GetEpicAppId(game);
+                            if (!string.IsNullOrWhiteSpace(epicAppId))
+                            {
+                                startInfo.FileName = $"com.epicgames.launcher://apps/{Uri.EscapeDataString(epicAppId)}?action=launch&silent=true";
+                                startInfo.UseShellExecute = true;
+                            }
+                            else
+                            {
+                                var epicExePath = GamePathService.GetLaunchPath(game);
+                                if (!string.IsNullOrEmpty(epicExePath) && File.Exists(epicExePath))
+                                {
+                                    startInfo.FileName = epicExePath;
+                                    startInfo.WorkingDirectory = Path.GetDirectoryName(epicExePath);
+                                    startInfo.Arguments = launchArg;
+                                }
+                            }
                             break;
                         default:
                             var exePath = GamePathService.GetLaunchPath(game);
@@ -3838,7 +4361,7 @@ namespace UltraPlusModManager.ViewModels
                 
                 if (!string.IsNullOrEmpty(startInfo.FileName))
                 {
-                    System.Diagnostics.Process.Start(startInfo);
+                    using var launched = System.Diagnostics.Process.Start(startInfo);
                 }
             }
             catch (Exception ex)
@@ -3855,10 +4378,9 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
-        private string GetEpicAppId()
+        private static string GetEpicAppId(Game game)
         {
-            // This would need to be implemented based on your game database
-            return "";
+            return game?.EpicAppId ?? string.Empty;
         }
         
         private async Task CheckGameDataUpdate()
@@ -4092,12 +4614,26 @@ namespace UltraPlusModManager.ViewModels
                 var newVersion = await _updateService.CheckForAppUpdate();
                 if (newVersion != null)
                 {
-                    App.MainWindow?.DispatcherQueue?.TryEnqueue(async () => {
-                        // Wait for XamlRoot to be available using a TaskCompletionSource
-                        var xamlRoot = await WaitForXamlRootAsync();
-                        if (xamlRoot != null)
+                    if (string.Equals(_lastPromptedAppVersion, newVersion.Version, StringComparison.OrdinalIgnoreCase))
+                        return;
+
+                    App.MainWindow?.DispatcherQueue?.TryEnqueue(async () =>
+                    {
+                        try
                         {
-                            await ShowUpdateDialog(newVersion);
+                            if (IsLoading || string.Equals(_lastPromptedAppVersion, newVersion.Version, StringComparison.OrdinalIgnoreCase))
+                                return;
+
+                            var xamlRoot = await WaitForXamlRootAsync();
+                            if (xamlRoot != null)
+                            {
+                                _lastPromptedAppVersion = newVersion.Version;
+                                await ShowUpdateDialog(newVersion);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine($"Update dialog display deferred/failed: {ex.Message}");
                         }
                     });
                 }
@@ -4183,43 +4719,37 @@ namespace UltraPlusModManager.ViewModels
         private async Task ShowUpdateDialog(VersionInfo version)
         {
             var stackPanel = new StackPanel { Spacing = 12 };
-            
+
             var currentVersion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-            var infoText = new TextBlock 
-            { 
-                Text = $"Version {version.Version} is available ({version.InstallerSize / 1024 / 1024:F1} MB)\nCurrent version: {currentVersion}",
+            var sizeMb = version.InstallerSize / (1024.0 * 1024.0);
+            var infoText = new TextBlock
+            {
+                Text = $"Version {version.Version} is available ({sizeMb:F1} MB)\nCurrent version: {currentVersion}",
                 TextWrapping = TextWrapping.Wrap
             };
             stackPanel.Children.Add(infoText);
-            
+
             if (!string.IsNullOrEmpty(version.Changelog))
             {
-                var changelogHeader = new TextBlock 
-                { 
+                var changelogHeader = new TextBlock
+                {
                     Text = "What's New:",
                     FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                     Margin = new Thickness(0, 8, 0, 4)
                 };
                 stackPanel.Children.Add(changelogHeader);
-                
-                var markdown = new CommunityToolkit.WinUI.Controls.MarkdownTextBlock
+
+                var markdown = Controls.MarkdownBlockRenderer.Create(version.Changelog);
+
+                var scrollViewer = new ScrollViewer
                 {
-                    Text = version.Changelog,
-                    Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                    UseEmphasisExtras = true,
-                    UseListExtras = true,
-                    UseTaskLists = true
-                };
-                
-                var scrollViewer = new ScrollViewer 
-                { 
-                    Content = markdown, 
+                    Content = markdown,
                     MaxHeight = 300,
                     Margin = new Thickness(0, 0, 0, 8)
                 };
                 stackPanel.Children.Add(scrollViewer);
             }
-            
+
             var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
             {
                 Title = "Update Available",
@@ -4228,7 +4758,7 @@ namespace UltraPlusModManager.ViewModels
                 CloseButtonText = "Later",
                 XamlRoot = App.MainWindow.Content.XamlRoot
             };
-            
+
             var result = await dialog.ShowAsync();
             if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
             {
@@ -4241,25 +4771,35 @@ namespace UltraPlusModManager.ViewModels
             IsLoading = true;
             try
             {
-                var tempPath = Path.Combine(Path.GetTempPath(), "UltraPlusModManager2-Setup.exe");
-                var success = await _updateService.DownloadInstaller(version.InstallerUrl, tempPath);
-                
+                var updateDir = Path.Combine(PathService.GetDataPath(), "Updates");
+                Directory.CreateDirectory(updateDir);
+                var tempPath = Path.Combine(updateDir, $"UltraPlusManager-Setup-{Guid.NewGuid():N}.exe");
+                var success = await _updateService.DownloadInstaller(
+                    version.InstallerUrl,
+                    tempPath,
+                    version.Sha256,
+                    version.InstallerSize);
+
                 if (success)
                 {
                     var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                     {
                         Title = "Download Complete",
-                        Content = "The installer has been downloaded. The application will now close to begin installation.",
+                        Content = "The installer has been downloaded and verified. The application will now close to begin installation.",
                         PrimaryButtonText = "Install Now",
                         CloseButtonText = "Cancel",
                         XamlRoot = App.MainWindow.Content.XamlRoot
                     };
-                    
+
                     var result = await dialog.ShowAsync();
                     if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary)
                     {
                         _updateService.LaunchInstaller(tempPath);
                         App.MainWindow.Close();
+                    }
+                    else
+                    {
+                        AtomicFile.SafeDelete(tempPath);
                     }
                 }
                 else
@@ -4267,7 +4807,7 @@ namespace UltraPlusModManager.ViewModels
                     var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                     {
                         Title = "Download Failed",
-                        Content = "Failed to download the installer. Please try again later.",
+                        Content = "Failed to download or verify the installer. Please try again later.",
                         CloseButtonText = "OK",
                         XamlRoot = App.MainWindow.Content.XamlRoot
                     };
@@ -4282,20 +4822,21 @@ namespace UltraPlusModManager.ViewModels
 
         private void OnThumbnailsUpdated()
         {
-            App.MainWindow.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => {
+            App.MainWindow?.DispatcherQueue?.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
                 var appDataThumbnailsPath = Path.Combine(PathService.GetDataPath(), "Thumbnails");
                 if (Directory.Exists(appDataThumbnailsPath))
                 {
-                    var updatedFiles = Directory.GetFiles(appDataThumbnailsPath, "*.jpg").Select(f => Path.GetFileNameWithoutExtension(f)).ToHashSet();
+                    var updatedFiles = Directory.GetFiles(appDataThumbnailsPath, "*.jpg")
+                        .Select(f => Path.GetFileNameWithoutExtension(f))
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
                     var gamesToUpdate = _allGames.Where(g => updatedFiles.Contains(g.Name)).ToList();
-                    
+
                     if (gamesToUpdate.Count > 0)
                     {
                         foreach (var game in gamesToUpdate)
                         {
-                            game.PropertyChanged -= OnGamePropertyChanged;
                             game.ThumbnailPath = Path.Combine(appDataThumbnailsPath, $"{game.Name}.jpg");
-                            game.PropertyChanged += OnGamePropertyChanged;
                         }
                         OnPropertyChanged(nameof(Games));
                     }
@@ -4309,12 +4850,20 @@ namespace UltraPlusModManager.ViewModels
         /// </summary>
         private void OnManifestUpdated(string manifestName)
         {
+            // Invalidate synchronously so immediate callers (e.g. InstallFromS3 right after
+            // UpdateManifests completes) never read a stale cached manifest.
+            _modVersionService.InvalidateCache(manifestName);
+
             App.MainWindow?.DispatcherQueue?.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => {
                 System.Diagnostics.Debug.WriteLine($"Manifest updated: {manifestName}");
-                // Notify that available versions may have changed
-                OnPropertyChanged(nameof(SelectedGame));
                 // Check all games for available updates so green dots appear without selecting each game
                 _ = CheckAllGameVersionsAsync();
+                if (string.Equals(manifestName, "addons_manifest.json", StringComparison.OrdinalIgnoreCase) && SelectedGame != null)
+                {
+                    _ = LoadAddonsAsync();
+                }
+                // Notify that available versions may have changed
+                OnPropertyChanged(nameof(SelectedGame));
             });
         }
         
@@ -4365,17 +4914,19 @@ namespace UltraPlusModManager.ViewModels
 
         private async Task LoadAvailableVersions()
         {
-            if (SelectedGame == null) return;
-            
+            var targetGame = SelectedGame;
+            if (targetGame == null) return;
+
             try
             {
-                var versionService = new ModVersionService();
-                var latestMod = (await versionService.GetLast5VersionsAsync(SelectedGame.Name, SelectedGame.Platform, SelectedGame.Config?.mod_filename_prefixes?.FirstOrDefault())).FirstOrDefault();
+                var latestMod = (await _modVersionService.GetLast5VersionsAsync(
+                    targetGame.Name, targetGame.Platform, targetGame.Config?.mod_filename_prefixes)).FirstOrDefault();
                 if (latestMod != null)
                 {
-                    SelectedGame.AvailableVersion = latestMod.Version;
-                    SelectedGame.RefreshInstalledVersionState();
-                    OnPropertyChanged(nameof(SelectedGame));
+                    targetGame.AvailableVersion = latestMod.Version;
+                    targetGame.RefreshInstalledVersionState();
+                    if (ReferenceEquals(SelectedGame, targetGame))
+                        OnPropertyChanged(nameof(SelectedGame));
                 }
             }
             catch (Exception ex)
@@ -4387,74 +4938,34 @@ namespace UltraPlusModManager.ViewModels
         /// <summary>
         /// Checks available mod and addon versions for all detected games in the background,
         /// so the green update dot appears in the game list without requiring each game to be selected.
+        /// Coalesces concurrent requests so a manifest update arriving during an in-flight check
+        /// always triggers one fresh pass instead of being dropped.
         /// </summary>
         private async Task CheckAllGameVersionsAsync()
         {
+            Interlocked.Exchange(ref _versionCheckPending, 1);
+            if (Interlocked.CompareExchange(ref _checkingAllVersions, 1, 0) != 0)
+                return;
+
+            var ownsLock = true;
             try
             {
-                var versionService = new ModVersionService();
-                
-                foreach (var game in _allGames)
+                while (true)
                 {
-                    try
+                    Interlocked.Exchange(ref _versionCheckPending, 0);
+                    await RunCheckAllGameVersionsPassAsync();
+
+                    if (Volatile.Read(ref _versionCheckPending) == 0)
                     {
-                        // Check mod version
-                        var latestMod = (await versionService.GetLast5VersionsAsync(game.Name, game.Platform, game.Config?.mod_filename_prefixes?.FirstOrDefault())).FirstOrDefault();
-                        if (latestMod != null)
+                        Interlocked.Exchange(ref _checkingAllVersions, 0);
+                        ownsLock = false;
+
+                        if (Volatile.Read(ref _versionCheckPending) == 0 ||
+                            Interlocked.CompareExchange(ref _checkingAllVersions, 1, 0) != 0)
                         {
-                            game.AvailableVersion = latestMod.Version;
+                            return;
                         }
-                        
-                        // Check addon versions
-                        if (game.Config?.addons != null && game.Config.addons.Count > 0)
-                        {
-                            var allAvailableAddons = await versionService.GetAvailableAddonsAsync(game.Name, null, 0);
-                            var dataService = new DataPersistenceService();
-                            Dictionary<string, List<InstallMetadata>> addonRegistry = null;
-                            try { addonRegistry = dataService.LoadData<Dictionary<string, List<InstallMetadata>>>("addon_registry.json"); }
-                            catch { }
-                            
-                            bool anyAddonMismatch = false;
-                            foreach (var addon in game.Config.addons)
-                            {
-                                if (addon?.FileName == null) continue;
-                                
-                                // Check if installed
-                                string installedVersion = null;
-                                if (addonRegistry != null && addonRegistry.ContainsKey(game.Name))
-                                {
-                                    var installed = addonRegistry[game.Name]
-                                        .Where(a => a.Version != null && ModVersionService.VersionMatchesAddon(a.Version, addon.FileName))
-                                        .OrderByDescending(a => a.InstallDate)
-                                        .FirstOrDefault();
-                                    if (installed != null)
-                                    {
-                                        installedVersion = AddonVersionLabel.FromRegistryVersion(installed.Version);
-                                    }
-                                }
-                                
-                                if (installedVersion == null) continue;
-                                
-                                // Check available version
-                                var latestAddon = allAvailableAddons.FirstOrDefault(a => ModVersionService.MatchesAddonName(a.FileName, game.Name, addon.FileName));
-                                if (latestAddon != null)
-                                {
-                                    var availableVersion = "v" + latestAddon.Version.TrimEnd('.');
-                                    var tempAddon = new GameAddon { IsInstalled = true, InstalledVersion = installedVersion, AvailableVersion = availableVersion };
-                                    if (tempAddon.HasVersionMismatch)
-                                    {
-                                        anyAddonMismatch = true;
-                                        break;
-                                    }
-                                }
-                            }
-                            
-                            game.HasAddonUpdateAvailable = anyAddonMismatch;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"Version check error for {game.Name}: {ex.Message}");
+                        ownsLock = true;
                     }
                 }
             }
@@ -4462,12 +4973,122 @@ namespace UltraPlusModManager.ViewModels
             {
                 System.Diagnostics.Debug.WriteLine($"CheckAllGameVersionsAsync error: {ex.Message}");
             }
+            finally
+            {
+                if (ownsLock)
+                {
+                    Volatile.Write(ref _checkingAllVersions, 0);
+                }
+            }
+        }
+
+        private async Task RunCheckAllGameVersionsPassAsync()
+        {
+            var gamesSnapshot = _allGames.ToList();
+            if (gamesSnapshot.Count == 0)
+                return;
+
+            var inputs = gamesSnapshot.Select(g => (
+                Game: g,
+                Name: g.Name,
+                Platform: g.Platform,
+                Prefixes: g.Config?.mod_filename_prefixes?.ToArray(),
+                AddonFileNames: g.Config?.addons?
+                    .Where(a => !string.IsNullOrEmpty(a?.FileName))
+                    .Select(a => a.FileName)
+                    .ToArray()
+            )).ToList();
+
+            var updates = await Task.Run(async () =>
+            {
+                Dictionary<string, List<InstallMetadata>> addonRegistry = null;
+                try { addonRegistry = _dataService.LoadData<Dictionary<string, List<InstallMetadata>>>("addon_registry.json"); }
+                catch { }
+
+                var results = new List<(Game Game, string AvailableVersion, bool? HasAddonUpdate)>(inputs.Count);
+
+                foreach (var item in inputs)
+                {
+                    try
+                    {
+                        string availableVersion = null;
+                        var latestMod = (await _modVersionService.GetLast5VersionsAsync(
+                            item.Name, item.Platform, item.Prefixes).ConfigureAwait(false)).FirstOrDefault();
+                        if (latestMod != null)
+                        {
+                            availableVersion = latestMod.Version;
+                        }
+
+                        bool? anyAddonMismatch = null;
+                        if (item.AddonFileNames != null && item.AddonFileNames.Length > 0)
+                        {
+                            var allAvailableAddons = await _modVersionService.GetAvailableAddonsAsync(item.Name, null, 0).ConfigureAwait(false);
+                            var mismatch = false;
+                            foreach (var addonFileName in item.AddonFileNames)
+                            {
+                                string installedVersion = null;
+                                if (addonRegistry != null && addonRegistry.TryGetValue(item.Name, out var installedAddons))
+                                {
+                                    var installed = installedAddons
+                                        .Where(a => a.Version != null && ModVersionService.VersionMatchesAddon(a.Version, addonFileName))
+                                        .OrderByDescending(a => a.InstallDate)
+                                        .FirstOrDefault();
+                                    if (installed != null)
+                                    {
+                                        installedVersion = AddonVersionLabel.FromRegistryVersion(installed.Version);
+                                    }
+                                }
+
+                                if (installedVersion == null) continue;
+
+                                var latestAddon = allAvailableAddons.FirstOrDefault(a => ModVersionService.MatchesAddonName(a.FileName, item.Name, addonFileName));
+                                if (latestAddon != null)
+                                {
+                                    var availAddonVersion = "v" + latestAddon.Version.TrimEnd('.');
+                                    var tempAddon = new GameAddon { IsInstalled = true, InstalledVersion = installedVersion, AvailableVersion = availAddonVersion };
+                                    if (tempAddon.HasVersionMismatch)
+                                    {
+                                        mismatch = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            anyAddonMismatch = mismatch;
+                        }
+
+                        results.Add((item.Game, availableVersion, anyAddonMismatch));
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Version check error for {item.Name}: {ex.Message}");
+                    }
+                }
+
+                return results;
+            });
+
+            foreach (var (game, availableVersion, hasAddonUpdate) in updates)
+            {
+                if (availableVersion != null)
+                {
+                    game.AvailableVersion = availableVersion;
+                }
+                if (hasAddonUpdate.HasValue)
+                {
+                    game.HasAddonUpdateAvailable = hasAddonUpdate.Value;
+                }
+            }
+
+            if (SelectedGame != null)
+            {
+                OnPropertyChanged(nameof(SelectedGame));
+            }
         }
 
         private async Task ViewChangelog()
         {
             if (SelectedGame?.HasUltraPlus != true) return;
-            
+
             try
             {
                 var configPath = SelectedGame.GetConfigPath();
@@ -4477,16 +5098,8 @@ namespace UltraPlusModManager.ViewModels
                     if (File.Exists(changelogPath))
                     {
                         var content = await File.ReadAllTextAsync(changelogPath);
-                        
-                        var markdown = new CommunityToolkit.WinUI.Controls.MarkdownTextBlock
-                        {
-                            Text = content,
-                            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                            UseEmphasisExtras = true,
-                            UseListExtras = true,
-                            UseTaskLists = true
-                        };
-                        
+                        var markdown = Controls.MarkdownBlockRenderer.Create(content);
+
                         var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                         {
                             Title = "Ultra+ Changelog",

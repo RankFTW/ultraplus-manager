@@ -6,8 +6,10 @@ using Microsoft.UI.Composition;
 using UltraPlusModManager.ViewModels;
 using UltraPlusModManager.Models;
 using System;
+using System.ComponentModel;
 using System.IO;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
 
@@ -27,8 +29,17 @@ namespace UltraPlusModManager.Views
         private bool _isPageLoaded;
         private bool _isConfigToolbarUpdateQueued;
         private double _configTitleDesiredWidth;
+        private readonly ConditionalWeakTable<ComboBox, SettingComboBoxState> _settingComboStates = new();
+
+        private sealed class SettingComboBoxState
+        {
+            public ConfigSetting CurrentSetting;
+            public bool SuppressSelectionChanged;
+            public PropertyChangedEventHandler PropertyChangedHandler;
+        }
 
         public MainViewModel ViewModel => (MainViewModel)DataContext;
+        internal Panel ScreenshotRenderHost => OffscreenRenderHost;
         private static bool _hasDownloadedStatusTable = false;
         
         public MainPage()
@@ -81,6 +92,11 @@ namespace UltraPlusModManager.Views
         private void MainPage_Loaded(object sender, RoutedEventArgs e)
         {
             _isPageLoaded = true;
+            ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+            ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+            ViewModel.ScrollToSettingRequested -= OnScrollToSettingRequested;
+            ViewModel.ScrollToSettingRequested += OnScrollToSettingRequested;
+
             if (XamlRoot != null)
             {
                 XamlRoot.Changed -= XamlRoot_Changed;
@@ -281,14 +297,19 @@ namespace UltraPlusModManager.Views
         
         private void OnScrollToSettingRequested(ConfigSetting setting)
         {
-            if (setting == null) return;
-            
-            // Defer until the layout pass completes so the item container exists and is positioned
+            if (setting == null || StandardSettingsItems == null) return;
+
+            // Defer until layout completes, then realize the target item via ItemsRepeater even if
+            // it is currently virtualized offscreen.
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
             {
-                var container = FindElementWithDataContext(StandardSettingsItems, setting);
-                
-                container?.StartBringIntoView(new BringIntoViewOptions
+                var index = ViewModel.VisibleConfigItems.IndexOf(setting);
+                if (index < 0) return;
+
+                var element = StandardSettingsItems.GetOrCreateElement(index) as FrameworkElement;
+                StandardSettingsItems.UpdateLayout();
+
+                element?.StartBringIntoView(new BringIntoViewOptions
                 {
                     AnimationDesired = true,
                     VerticalAlignmentRatio = 0.0,
@@ -299,22 +320,135 @@ namespace UltraPlusModManager.Views
             });
         }
 
-        private static FrameworkElement FindElementWithDataContext(DependencyObject parent, object dataContext)
+        private void CategoryHeader_Click(object sender, RoutedEventArgs e)
         {
-            if (parent == null) return null;
-
-            var childCount = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent);
-            for (var index = 0; index < childCount; index++)
+            if (sender is FrameworkElement { Tag: ConfigCategoryGroup group })
             {
-                var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(parent, index);
-                if (child is FrameworkElement element && ReferenceEquals(element.DataContext, dataContext))
-                    return element;
+                ViewModel.ToggleConfigCategoryCommand.Execute(group);
+            }
+        }
 
-                var descendant = FindElementWithDataContext(child, dataContext);
-                if (descendant != null) return descendant;
+        private void NotDetectedGame_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement { Tag: string gameName })
+            {
+                ViewModel.SelectGameExeCommand.Execute(gameName);
+            }
+        }
+
+        private void SettingComboBox_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (sender is ComboBox comboBox)
+            {
+                BindSettingComboBox(comboBox, comboBox.DataContext as ConfigSetting);
+            }
+        }
+
+        private void SettingComboBox_Unloaded(object sender, RoutedEventArgs e)
+        {
+            if (sender is ComboBox comboBox && _settingComboStates.TryGetValue(comboBox, out var state))
+            {
+                DetachSettingComboBox(state);
+            }
+        }
+
+        private void SettingComboBox_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+        {
+            if (sender is ComboBox comboBox)
+            {
+                BindSettingComboBox(comboBox, args.NewValue as ConfigSetting);
+            }
+        }
+
+        private void SettingComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (sender is not ComboBox comboBox) return;
+            if (!_settingComboStates.TryGetValue(comboBox, out var state)) return;
+            if (state.SuppressSelectionChanged) return;
+
+            var setting = state.CurrentSetting;
+            if (setting != null &&
+                comboBox.SelectedItem is string newValue &&
+                !string.Equals(setting.Value, newValue, StringComparison.Ordinal))
+            {
+                setting.Value = newValue;
+            }
+        }
+
+        private void BindSettingComboBox(ComboBox comboBox, ConfigSetting setting)
+        {
+            var state = _settingComboStates.GetOrCreateValue(comboBox);
+            if (ReferenceEquals(state.CurrentSetting, setting))
+            {
+                // Ensure UI selection matches setting even if reloaded with the same DataContext.
+                if (setting != null && !Equals(comboBox.SelectedItem, setting.Value))
+                {
+                    state.SuppressSelectionChanged = true;
+                    try
+                    {
+                        if (!ReferenceEquals(comboBox.ItemsSource, setting.DisplayOptions))
+                            comboBox.ItemsSource = setting.DisplayOptions;
+                        comboBox.SelectedItem = setting.Value;
+                    }
+                    finally
+                    {
+                        state.SuppressSelectionChanged = false;
+                    }
+                }
+                return;
             }
 
-            return null;
+            DetachSettingComboBox(state);
+            state.CurrentSetting = setting;
+            state.SuppressSelectionChanged = true;
+            try
+            {
+                comboBox.ItemsSource = setting?.DisplayOptions;
+                comboBox.SelectedItem = setting?.Value;
+            }
+            finally
+            {
+                state.SuppressSelectionChanged = false;
+            }
+
+            if (setting != null)
+            {
+                state.PropertyChangedHandler = (_, args) =>
+                {
+                    if (args.PropertyName != nameof(ConfigSetting.Value)) return;
+
+                    void ApplySelection()
+                    {
+                        if (!ReferenceEquals(state.CurrentSetting, setting)) return;
+                        state.SuppressSelectionChanged = true;
+                        try
+                        {
+                            if (!Equals(comboBox.SelectedItem, setting.Value))
+                                comboBox.SelectedItem = setting.Value;
+                        }
+                        finally
+                        {
+                            state.SuppressSelectionChanged = false;
+                        }
+                    }
+
+                    if (comboBox.DispatcherQueue != null && !comboBox.DispatcherQueue.HasThreadAccess)
+                        comboBox.DispatcherQueue.TryEnqueue(ApplySelection);
+                    else
+                        ApplySelection();
+                };
+                setting.PropertyChanged += state.PropertyChangedHandler;
+            }
+        }
+
+        private static void DetachSettingComboBox(SettingComboBoxState state)
+        {
+            if (state.CurrentSetting != null && state.PropertyChangedHandler != null)
+            {
+                state.CurrentSetting.PropertyChanged -= state.PropertyChangedHandler;
+            }
+            state.CurrentSetting = null;
+            state.PropertyChangedHandler = null;
         }
         
         private void UpdateFontScale()
@@ -364,6 +498,8 @@ namespace UltraPlusModManager.Views
         public void NavigateBack()
         {
             ContentFrame.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+            ContentFrame.Content = null;
+            ContentFrame.BackStack.Clear();
             GameDetailsBorder.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
             SidebarToggle.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
             UpdateResponsiveLayout();
@@ -419,36 +555,51 @@ namespace UltraPlusModManager.Views
 
         private async void GameInfoHelp_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+            try
             {
-                Title = "Game Information Help",
-                Content = "• Name: Display name of the game\n" +
-                         "• Platform: Where the game was detected (Steam, GamePass, EA, etc.)\n" +
-                         "• Path: Installation directory on your computer\n" +
-                         "• Ultra+ Version: Version of Ultra+ mod installed, or 'Not Installed'\n" +
-                         "• Status: Detects if game is running with Ultra+ extensions active\n" +
-                         "  - Not Running: Game is not currently running\n" +
-                         "  - Running - U+ Extensions Active: Game is running with Ultra+ active\n" +
-                         "  - Running - U+ not detected: UE4SS is installed, but Ultra+ is not active in the running game\n" +
-                         "  - Running: Game is running without a detected UE4SS installation\n" +
-                         "• Components: Shows which Ultra+ parts are installed:\n" +
-                         "  - PAK: Modified game files\n" +
-                         "  - UE4SS: Script system for injection and configuration",
-                CloseButtonText = "OK",
-                XamlRoot = this.XamlRoot
-            };
-            await dialog.ShowAsync().AsTask();
+                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                {
+                    Title = "Game Information Help",
+                    Content = "• Name: Display name of the game\n" +
+                             "• Platform: Where the game was detected (Steam, GamePass, EA, etc.)\n" +
+                             "• Path: Installation directory on your computer\n" +
+                             "• Ultra+ Version: Version of Ultra+ mod installed, or 'Not Installed'\n" +
+                             "• Status: Detects if game is running with Ultra+ extensions active\n" +
+                             "  - Not Running: Game is not currently running\n" +
+                             "  - Running - U+ Extensions Active: Game is running with Ultra+ active\n" +
+                             "  - Running - U+ not detected: UE4SS is installed, but Ultra+ is not active in the running game\n" +
+                             "  - Running: Game is running without a detected UE4SS installation\n" +
+                             "• Components: Shows which Ultra+ parts are installed:\n" +
+                             "  - PAK: Modified game files\n" +
+                             "  - UE4SS: Script system for injection and configuration",
+                    CloseButtonText = "OK",
+                    XamlRoot = this.XamlRoot
+                };
+                await dialog.ShowAsync().AsTask();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"GameInfoHelp_Click error: {ex.Message}");
+            }
         }
 
         private async void OpenWebLink_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            if (sender is not Microsoft.UI.Xaml.Controls.MenuFlyoutItem { Tag: string url } ||
-                !Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            try
             {
-                return;
-            }
+                if (sender is not Microsoft.UI.Xaml.Controls.MenuFlyoutItem { Tag: string url } ||
+                    !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+                    (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                {
+                    return;
+                }
 
-            await Windows.System.Launcher.LaunchUriAsync(uri);
+                await Windows.System.Launcher.LaunchUriAsync(uri);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"OpenWebLink_Click error: {ex.Message}");
+            }
         }
         
         private void PresetComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -503,7 +654,7 @@ namespace UltraPlusModManager.Views
                 {
                     var configPath = ViewModel.SelectedGame?.GetConfigPath();
                     if (ViewModel.IsSavedPreset(presetName) ||
-                        (configPath != null && ViewModel.ConfigService.IsCustomPreset(configPath, presetName)))
+                        (configPath != null && ViewModel.ConfigService.IsCustomPreset(configPath, presetName, ViewModel.SelectedGame)))
                     {
                         button.Opacity = 1;
                     }
@@ -514,35 +665,41 @@ namespace UltraPlusModManager.Views
         private async void ShowSavedPresetLibrary()
         {
             if (ViewModel.SelectedGame == null) return;
-
-            string preferredSourceGameKey = null;
-            while (true)
+            try
             {
-                var dialog = new SavedPresetLibraryDialog(
-                    ViewModel.SelectedGame.Name,
-                    ViewModel.SelectedGame.DisplayName,
-                    ViewModel.GetAllSavedPresets(),
-                    preferredSourceGameKey)
+                string preferredSourceGameKey = null;
+                while (true)
                 {
-                    XamlRoot = this.XamlRoot
-                };
+                    var dialog = new SavedPresetLibraryDialog(
+                        ViewModel.SelectedGame.Name,
+                        ViewModel.SelectedGame.DisplayName,
+                        ViewModel.GetAllSavedPresets(),
+                        preferredSourceGameKey)
+                    {
+                        XamlRoot = this.XamlRoot
+                    };
 
-                var result = await dialog.ShowAsync();
-                var selectedPreset = dialog.SelectedPreset;
-                preferredSourceGameKey = dialog.SelectedSourceGameKey;
-                if (result == ContentDialogResult.Primary && selectedPreset != null)
-                {
-                    await ViewModel.RestoreSavedPreset(selectedPreset);
+                    var result = await dialog.ShowAsync();
+                    var selectedPreset = dialog.SelectedPreset;
+                    preferredSourceGameKey = dialog.SelectedSourceGameKey;
+                    if (result == ContentDialogResult.Primary && selectedPreset != null)
+                    {
+                        await ViewModel.RestoreSavedPreset(selectedPreset);
+                        return;
+                    }
+
+                    if (result == ContentDialogResult.Secondary && selectedPreset != null)
+                    {
+                        await ViewModel.DeleteSavedPreset(selectedPreset);
+                        continue;
+                    }
+
                     return;
                 }
-
-                if (result == ContentDialogResult.Secondary && selectedPreset != null)
-                {
-                    await ViewModel.DeleteSavedPreset(selectedPreset);
-                    continue;
-                }
-
-                return;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"ShowSavedPresetLibrary error: {ex.Message}");
             }
         }
 
@@ -560,7 +717,14 @@ namespace UltraPlusModManager.Views
         
         private async void ConfigureKeybinds_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            await ViewModel.OpenKeybindsDialog(this.XamlRoot);
+            try
+            {
+                await ViewModel.OpenKeybindsDialog(this.XamlRoot);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"ConfigureKeybinds_Click error: {ex.Message}");
+            }
         }
 
         private async void ConsoleSettings_Click(object sender, RoutedEventArgs e)
@@ -576,67 +740,92 @@ namespace UltraPlusModManager.Views
             catch (Exception exception)
             {
                 System.Diagnostics.Debug.WriteLine($"Console Settings failed for {game.Name}: {exception.Message}");
-                await new ContentDialog
+                try
                 {
-                    Title = "Console Settings",
-                    Content = exception.Message,
-                    CloseButtonText = "OK",
-                    XamlRoot = XamlRoot
-                }.ShowAsync();
+                    await new ContentDialog
+                    {
+                        Title = "Console Settings",
+                        Content = exception.Message,
+                        CloseButtonText = "OK",
+                        XamlRoot = XamlRoot
+                    }.ShowAsync();
+                }
+                catch { }
             }
         }
 
         private async void SetupWizard_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            var (hasDefaults, qualityPresets, otherPresets) = ViewModel.GetWizardPresets();
-            var canReset = ViewModel.CanResetToDefaults();
-            var hasHdr = ViewModel.HasSetting("HDR");
-            var hasDenoiser = ViewModel.HasSetting("Denoiser");
-            var denoiserFaq = hasDenoiser ? new Services.FaqService().FindByQuestionContains("denoiser") : null;
-            var systemSettings = ViewModel.GetWizardCategorySettings("System");
-            var customSettings = ViewModel.GetWizardCategorySettings("U+ Custom");
-            var postProcessingSettings = ViewModel.GetWizardCategorySettings("Postprocessing");
-            var upscalerSetting = ViewModel.GetWizardSetting("Upscaler");
-
-            if (!hasDefaults && qualityPresets.Count == 0 && otherPresets.Count == 0 && systemSettings.Count == 0 && customSettings.Count == 0 && postProcessingSettings.Count == 0 && upscalerSetting == null)
+            try
             {
-                var info = new ContentDialog
+                var (hasDefaults, qualityPresets, otherPresets) = ViewModel.GetWizardPresets();
+                var canReset = ViewModel.CanResetToDefaults();
+                var hasHdr = ViewModel.HasSetting("HDR");
+                var hasDenoiser = ViewModel.HasSetting("Denoiser");
+                var denoiserFaq = hasDenoiser ? new Services.FaqService().FindByQuestionContains("denoiser") : null;
+                var systemSettings = ViewModel.GetWizardCategorySettings("System");
+                var customSettings = ViewModel.GetWizardCategorySettings("U+ Custom");
+                var postProcessingSettings = ViewModel.GetWizardCategorySettings("Postprocessing");
+                var upscalerSetting = ViewModel.GetWizardSetting("Upscaler");
+
+                if (!hasDefaults && qualityPresets.Count == 0 && otherPresets.Count == 0 && systemSettings.Count == 0 && customSettings.Count == 0 && postProcessingSettings.Count == 0 && upscalerSetting == null)
                 {
-                    Title = "Configuration Wizard",
-                    Content = "No presets or configurable settings are available for this game, so there is nothing for the wizard to apply.",
-                    CloseButtonText = "OK",
+                    var info = new ContentDialog
+                    {
+                        Title = "Configuration Wizard",
+                        Content = "No presets or configurable settings are available for this game, so there is nothing for the wizard to apply.",
+                        CloseButtonText = "OK",
+                        XamlRoot = this.XamlRoot
+                    };
+                    await info.ShowAsync();
+                    return;
+                }
+
+                var wizard = new ConfigurationWizardDialog(hasDefaults, canReset, qualityPresets, otherPresets, hasHdr, hasDenoiser, denoiserFaq, systemSettings, customSettings, postProcessingSettings)
+                {
                     XamlRoot = this.XamlRoot
                 };
-                await info.ShowAsync();
-                return;
+                wizard.ConfigureUpscalerSetting(upscalerSetting);
+
+                if (await wizard.ShowAsync() == ContentDialogResult.Primary)
+                {
+                    var resetFirst = wizard.GetResetRequested();
+                    var presets = wizard.GetSelectedPresets();
+                    var overrides = wizard.GetChangedSettings();
+                    if (resetFirst || presets.Count > 0 || overrides.Count > 0)
+                        ViewModel.ApplyWizardConfiguration(resetFirst, presets, overrides);
+                }
             }
-
-            var wizard = new ConfigurationWizardDialog(hasDefaults, canReset, qualityPresets, otherPresets, hasHdr, hasDenoiser, denoiserFaq, systemSettings, customSettings, postProcessingSettings)
+            catch (Exception ex)
             {
-                XamlRoot = this.XamlRoot
-            };
-            wizard.ConfigureUpscalerSetting(upscalerSetting);
-
-            if (await wizard.ShowAsync() == ContentDialogResult.Primary)
-            {
-                var resetFirst = wizard.GetResetRequested();
-                var presets = wizard.GetSelectedPresets();
-                var overrides = wizard.GetChangedSettings();
-                if (resetFirst || presets.Count > 0 || overrides.Count > 0)
-                    ViewModel.ApplyWizardConfiguration(resetFirst, presets, overrides);
+                System.Diagnostics.Debug.WriteLine($"SetupWizard_Click error: {ex.Message}");
             }
         }
 
         private async void ConfigHelp_Click(object sender, RoutedEventArgs e)
         {
-            var help = new ConfigurationHelpDialog { XamlRoot = this.XamlRoot };
-            await help.ShowAsync();
+            try
+            {
+                var help = new ConfigurationHelpDialog { XamlRoot = this.XamlRoot };
+                await help.ShowAsync();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"ConfigHelp_Click error: {ex.Message}");
+            }
         }
 
         private async void Faq_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            var faq = new FaqDialog { XamlRoot = this.XamlRoot };
-            await faq.ShowAsync();
+            try
+            {
+                var faq = new FaqDialog { XamlRoot = this.XamlRoot };
+                await faq.ShowAsync();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Faq_Click error: {ex.Message}");
+            }
         }
 
         private void SidebarToggle_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
@@ -841,9 +1030,32 @@ namespace UltraPlusModManager.Views
             return null;
         }
 
-        private void CaptureFullScreenshot_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        private async void CaptureFullScreenshot_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            ViewModel.CaptureFullConfigScreenshotCommand.Execute(ConfigSection);
+            var previousCacheLength = StandardSettingsItems?.VerticalCacheLength ?? 2.0;
+            try
+            {
+                if (StandardSettingsItems != null)
+                {
+                    // Temporarily expand realization cache so offscreen virtualized rows render in full captures.
+                    StandardSettingsItems.VerticalCacheLength = 200.0;
+                    StandardSettingsItems.UpdateLayout();
+                    await Task.Delay(50);
+                }
+
+                await ViewModel.CaptureFullConfigScreenshotAsync(ConfigSection);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"CaptureFullScreenshot_Click error: {ex.Message}");
+            }
+            finally
+            {
+                if (StandardSettingsItems != null)
+                {
+                    StandardSettingsItems.VerticalCacheLength = previousCacheLength;
+                }
+            }
         }
 
         private void CaptureCompactScreenshot_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
@@ -853,47 +1065,62 @@ namespace UltraPlusModManager.Views
 
         private async void SharePreset_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            var code = await ViewModel.SharePreset();
-            if (code != null)
+            try
             {
-                var dialog = new ContentDialog
+                var code = await ViewModel.SharePreset();
+                if (code != null)
                 {
-                    Title = "Preset Shared",
-                    Content = $"Share this code:\n\n{code}",
-                    CloseButtonText = "Copy & Close",
-                    XamlRoot = this.XamlRoot
-                };
-                await dialog.ShowAsync();
-                
-                var dataPackage = new DataPackage();
-                dataPackage.SetText(code);
-                Clipboard.SetContent(dataPackage);
+                    var dialog = new ContentDialog
+                    {
+                        Title = "Preset Shared",
+                        Content = $"Share this code:\n\n{code}",
+                        CloseButtonText = "Copy & Close",
+                        XamlRoot = this.XamlRoot
+                    };
+                    await dialog.ShowAsync();
+
+                    var dataPackage = new DataPackage();
+                    dataPackage.SetText(code);
+                    Clipboard.SetContent(dataPackage);
+                    Clipboard.Flush();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"SharePreset_Click error: {ex.Message}");
             }
         }
 
         private async void ImportPreset_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            var inputBox = new TextBox { PlaceholderText = "Enter preset code" };
-            var dialog = new ContentDialog
+            try
             {
-                Title = "Import Preset",
-                Content = inputBox,
-                PrimaryButtonText = "Import",
-                CloseButtonText = "Cancel",
-                XamlRoot = this.XamlRoot
-            };
-            
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-            {
-                var success = await ViewModel.ImportPreset(inputBox.Text);
-                var resultDialog = new ContentDialog
+                var inputBox = new TextBox { PlaceholderText = "Enter preset code" };
+                var dialog = new ContentDialog
                 {
-                    Title = success ? "Success" : "Error",
-                    Content = success ? "Preset imported successfully" : "Invalid code or import failed",
-                    CloseButtonText = "OK",
+                    Title = "Import Preset",
+                    Content = inputBox,
+                    PrimaryButtonText = "Import",
+                    CloseButtonText = "Cancel",
                     XamlRoot = this.XamlRoot
                 };
-                await resultDialog.ShowAsync();
+
+                if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+                {
+                    var success = await ViewModel.ImportPreset(inputBox.Text);
+                    var resultDialog = new ContentDialog
+                    {
+                        Title = success ? "Success" : "Error",
+                        Content = success ? "Preset imported successfully" : "Invalid code or import failed",
+                        CloseButtonText = "OK",
+                        XamlRoot = this.XamlRoot
+                    };
+                    await resultDialog.ShowAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"ImportPreset_Click error: {ex.Message}");
             }
         }
 
@@ -1032,51 +1259,49 @@ namespace UltraPlusModManager.Views
 
         private async void ShowStatusTable_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            var tablePath = Services.UpdateService.GetLocalGamesTablePath();
-            
-            if (!_hasDownloadedStatusTable)
+            try
             {
-                var updateService = new Services.UpdateService();
-                await updateService.UpdateGamesTable();
-                _hasDownloadedStatusTable = true;
-            }
+                var tablePath = Services.UpdateService.GetLocalGamesTablePath();
 
-            if (!System.IO.File.Exists(tablePath))
-            {
-                var errorDialog = new ContentDialog
+                if (!_hasDownloadedStatusTable)
                 {
-                    Title = "Download Failed",
-                    Content = "Failed to download status table",
-                    CloseButtonText = "OK",
-                    XamlRoot = this.XamlRoot
-                };
-                await errorDialog.ShowAsync();
-                return;
-            }
-            
-            var html = await System.IO.File.ReadAllTextAsync(tablePath);
-            
-            var dataFolder = Path.Combine(Path.GetTempPath(), "UltraPlusWebView2");
-            var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateWithOptionsAsync(null, dataFolder, new Microsoft.Web.WebView2.Core.CoreWebView2EnvironmentOptions());
-            var webView = new Microsoft.UI.Xaml.Controls.WebView2 { Width = 1100, Height = 800 };
-            await webView.EnsureCoreWebView2Async(env);
-            webView.NavigateToString(html);
+                    if (await ViewModel.UpdateService.UpdateGamesTable())
+                        _hasDownloadedStatusTable = true;
+                }
 
-            var dialog = new ContentDialog
+                if (!File.Exists(tablePath))
+                {
+                    var errorDialog = new ContentDialog
+                    {
+                        Title = "Download Failed",
+                        Content = "Failed to download the supported games status table. Please check your internet connection and try again.",
+                        CloseButtonText = "OK",
+                        XamlRoot = this.XamlRoot
+                    };
+                    await errorDialog.ShowAsync();
+                    return;
+                }
+
+                var html = await File.ReadAllTextAsync(tablePath);
+                var entries = Services.GamesTableParser.Parse(html);
+                await GamesStatusDialog.ShowAsync(entries, this.XamlRoot);
+            }
+            catch (Exception ex)
             {
-                Title = $"U+ Status",
-                Content = webView,
-                CloseButtonText = "Close",
-                XamlRoot = App.MainWindow.Content.XamlRoot
-            };
-            dialog.Resources["ContentDialogMaxWidth"] = 1200.0;
-            dialog.Resources["ContentDialogMaxHeight"] = 900.0;
-            await dialog.ShowAsync();
+                System.Diagnostics.Debug.WriteLine($"ShowStatusTable_Click error: {ex.Message}");
+            }
         }
         
         private async void ShowPathIssues_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            await ViewModel.ShowPathIssuesDialogAsync();
+            try
+            {
+                await ViewModel.ShowPathIssuesDialogAsync();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"ShowPathIssues_Click error: {ex.Message}");
+            }
         }
     }
 }

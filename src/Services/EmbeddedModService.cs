@@ -26,21 +26,39 @@ namespace UltraPlusModManager.Services
         private const string StagedFileSuffix = ".incoming";
 
         private readonly IPathResolutionService _pathService;
-        private bool _skipUE4SS = false;
+        private readonly UpdateService _updateService;
+        private readonly ModVersionService _modVersionService;
+        private readonly S3ModService _s3ModService;
+        private readonly DataPersistenceService _dataService;
 
         public EmbeddedModService() : this(new PathResolutionService())
         {
         }
 
-        public EmbeddedModService(IPathResolutionService pathService)
+        public EmbeddedModService(
+            IPathResolutionService pathService,
+            UpdateService updateService = null,
+            ModVersionService modVersionService = null,
+            S3ModService s3ModService = null,
+            DataPersistenceService dataService = null)
         {
             _pathService = pathService ?? new PathResolutionService();
+            _updateService = updateService ?? new UpdateService();
+            _modVersionService = modVersionService ?? new ModVersionService();
+            _s3ModService = s3ModService ?? new S3ModService();
+            _dataService = dataService ?? new DataPersistenceService();
         }
 
         public async Task<bool> InstallMod(Game game)
         {
             if (!string.IsNullOrWhiteSpace(game.ModSourceError))
                 throw new InvalidOperationException(game.ModSourceError);
+
+            // Start refreshing manifests immediately when the user clicks Install/Update so the
+            // version list is ready when they pick Download Latest (and updates are still surfaced
+            // if they browse a local archive or cancel). Concurrent calls coalesce in UpdateService.
+            _ = PrefetchManifestsAsync();
+
             Windows.Storage.StorageFile file = null;
             bool skipUE4SS = false;
             bool downloadFromS3 = false;
@@ -112,31 +130,35 @@ namespace UltraPlusModManager.Services
                 }
             }
             
-            _skipUE4SS = skipUE4SS;
-            
             if (downloadFromS3)
             {
-                return await InstallFromS3(game);
+                return await InstallFromS3(game, skipUE4SS);
             }
             
-            return await InstallFromFileWithPicker(game, file);
+            return await InstallFromFileWithPicker(game, file, skipUE4SS);
         }
         
         public async Task<bool> InstallRayReconstructionDll(Game game)
         {
-            var dllDir = GamePathService.FindDlssDllDirectory(game);
+            var dllDir = GamePathService.FindDlssDllDirectory(game, _pathService);
             if (dllDir == null)
             {
                 throw new Exception("Could not locate DLSS directory in game files.");
             }
             
             var targetPath = Path.Combine(dllDir, "nvngx_dlssd.dll");
-            
-            using var client = new System.Net.Http.HttpClient();
-            client.DefaultRequestHeaders.Add("User-Agent", "UltraPlusModManager/1.0");
-            var dllData = await client.GetByteArrayAsync("https://d25cpafae92g0h.cloudfront.net/nvngx_dlssd.dll");
-            
-            await File.WriteAllBytesAsync(targetPath, dllData);
+            const string dllUrl = "https://d25cpafae92g0h.cloudfront.net/nvngx_dlssd.dll";
+            if (!AtomicFile.IsTrustedHttpsUrl(dllUrl, SharedHttpClient.TrustedDownloadHosts))
+                throw new InvalidOperationException("Untrusted DLSS download URL.");
+
+            using var timeoutCts = new System.Threading.CancellationTokenSource(TimeSpan.FromMinutes(2));
+            var dllData = await SharedHttpClient.Instance.GetByteArrayAsync(dllUrl, timeoutCts.Token);
+            if (dllData.Length < 64 || dllData[0] != (byte)'M' || dllData[1] != (byte)'Z')
+            {
+                throw new InvalidDataException("Downloaded Ray Reconstruction DLL is invalid or corrupted.");
+            }
+
+            await AtomicFile.WriteAllBytesAsync(targetPath, dllData, timeoutCts.Token);
             
             if (!string.IsNullOrEmpty(game.Config?.dlss_dll_path))
             {
@@ -146,15 +168,28 @@ namespace UltraPlusModManager.Services
             return true;
         }
         
-        public async Task<bool> InstallFromS3(Game game)
+        private async Task PrefetchManifestsAsync()
         {
             try
             {
-                var updateService = new UpdateService();
-                await updateService.UpdateManifests();
+                await _updateService.UpdateManifests().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Manifest prefetch error: {ex.Message}");
+            }
+        }
+
+        public async Task<bool> InstallFromS3(Game game, bool skipUE4SS = false)
+        {
+            try
+            {
+                await _updateService.UpdateManifests();
                 
-                var versionService = new ModVersionService();
-                var availableVersions = await versionService.GetLast5VersionsAsync(game.Name, game.Platform, game.Config?.mod_filename_prefixes?.FirstOrDefault());
+                var availableVersions = await _modVersionService.GetLast5VersionsAsync(
+                    game.Name,
+                    game.Platform,
+                    game.Config?.mod_filename_prefixes);
                 
                 if (!availableVersions.Any())
                 {
@@ -172,24 +207,23 @@ namespace UltraPlusModManager.Services
                 var selectedMod = await ShowVersionSelectionDialog(game, availableVersions);
                 if (selectedMod == null) return false;
                 
-                var transferDialog = new ArchiveTransferDialog(selectedMod.FileName, App.MainWindow.Content.XamlRoot);
+                using var transferDialog = new ArchiveTransferDialog(selectedMod.FileName, App.MainWindow.Content.XamlRoot);
                 transferDialog.ShowDownloading();
 
                 string tempFile;
                 try
                 {
-                    var s3Service = new S3ModService();
-                    tempFile = await Task.Run(() => s3Service.DownloadModToFileAsync(
+                    tempFile = await Task.Run(() => _s3ModService.DownloadModToFileAsync(
                         selectedMod, transferDialog.Progress, transferDialog.CancellationToken));
                 }
                 catch (OperationCanceledException) when (transferDialog.CancellationToken.IsCancellationRequested)
                 {
-                    transferDialog.Close();
+                    await transferDialog.CloseAsync();
                     return false;
                 }
                 catch
                 {
-                    transferDialog.Close();
+                    await transferDialog.CloseAsync();
                     throw;
                 }
 
@@ -198,17 +232,17 @@ namespace UltraPlusModManager.Services
                     // Cancel pressed as the last bytes arrived.
                     if (transferDialog.CancellationToken.IsCancellationRequested)
                     {
-                        transferDialog.Close();
+                        await transferDialog.CloseAsync();
                         return false;
                     }
 
                     // Installing from the temp file keeps a single install path, so staging and merging
                     // of the user's files behaves identically however the archive arrived.
-                    return await InstallModFromFile(game, tempFile, selectedMod.Version, transferDialog);
+                    return await InstallModFromFile(game, tempFile, selectedMod.Version, transferDialog, skipUE4SS);
                 }
                 finally
                 {
-                    try { if (File.Exists(tempFile)) File.Delete(tempFile); } catch { }
+                    AtomicFile.SafeDelete(tempFile);
                 }
             }
             catch (Exception ex)
@@ -225,7 +259,7 @@ namespace UltraPlusModManager.Services
             }
         }
         
-        public async Task<bool> InstallFromFileWithPicker(Game game, Windows.Storage.StorageFile file)
+        public async Task<bool> InstallFromFileWithPicker(Game game, Windows.Storage.StorageFile file, bool skipUE4SS = false)
         {
             try
             {
@@ -280,22 +314,30 @@ namespace UltraPlusModManager.Services
                 System.Diagnostics.Debug.WriteLine("Calling InstallModFromFile...");
                 
                 var version = ExtractVersionFromFilename(file.Name);
-                var transferDialog = new ArchiveTransferDialog(file.Name, App.MainWindow.Content.XamlRoot);
-                return await InstallModFromFile(game, file.Path, version, transferDialog);
+                using var transferDialog = new ArchiveTransferDialog(file.Name, App.MainWindow.Content.XamlRoot);
+                return await InstallModFromFile(game, file.Path, version, transferDialog, skipUE4SS);
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"InstallFromFile error: {ex.Message}\n{ex.StackTrace}");
-                App.MainWindow.DispatcherQueue.TryEnqueue(async () =>
+                App.MainWindow?.DispatcherQueue?.TryEnqueue(async () =>
                 {
-                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                    try
                     {
-                        Title = "File Installation Failed",
-                        Content = ex.Message,
-                        CloseButtonText = "OK",
-                        XamlRoot = App.MainWindow.Content.XamlRoot
-                    };
-                    await dialog.ShowAsync();
+                        if (App.MainWindow?.Content?.XamlRoot == null) return;
+                        var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                        {
+                            Title = "File Installation Failed",
+                            Content = ex.Message,
+                            CloseButtonText = "OK",
+                            XamlRoot = App.MainWindow.Content.XamlRoot
+                        };
+                        await dialog.ShowAsync();
+                    }
+                    catch (Exception dialogEx)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Failed to show install error dialog: {dialogEx.Message}");
+                    }
                 });
                 return false;
             }
@@ -306,7 +348,7 @@ namespace UltraPlusModManager.Services
         /// extraction progress in <paramref name="transferDialog"/> and closing it afterwards.
         /// Avoids loading the entire archive into memory.
         /// </summary>
-        private async Task<bool> InstallModFromFile(Game game, string archiveFilePath, string version, ArchiveTransferDialog transferDialog)
+        private async Task<bool> InstallModFromFile(Game game, string archiveFilePath, string version, ArchiveTransferDialog transferDialog, bool skipUE4SS)
         {
             try
             {
@@ -319,17 +361,17 @@ namespace UltraPlusModManager.Services
                 try
                 {
                     result = await Task.Run(() => InstallModFiles(
-                        game, archiveFilePath, version, transferDialog.Progress, transferDialog.CancellationToken));
+                        game, archiveFilePath, version, skipUE4SS, transferDialog.Progress, transferDialog.CancellationToken));
                 }
                 finally
                 {
                     // Closed before any warning or failure dialog: WinUI allows one at a time.
-                    transferDialog.Close();
+                    await transferDialog.CloseAsync();
                 }
 
                 // Apply only after the install's rollback scope has ended. A preference
                 // failure must not delete a successfully installed mod or its config.
-                if (result && !_skipUE4SS && game.Config?.install_root_only != true)
+                if (result && !skipUE4SS && game.Config?.install_root_only != true)
                 {
                     try
                     {
@@ -372,16 +414,24 @@ namespace UltraPlusModManager.Services
         /// </summary>
         private void ShowInstallationFailedDialog(string message)
         {
-            App.MainWindow.DispatcherQueue.TryEnqueue(async () =>
+            App.MainWindow?.DispatcherQueue?.TryEnqueue(async () =>
             {
-                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                try
                 {
-                    Title = "Installation Failed",
-                    Content = message,
-                    CloseButtonText = "OK",
-                    XamlRoot = App.MainWindow.Content.XamlRoot
-                };
-                await dialog.ShowAsync();
+                    if (App.MainWindow?.Content?.XamlRoot == null) return;
+                    var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
+                    {
+                        Title = "Installation Failed",
+                        Content = message,
+                        CloseButtonText = "OK",
+                        XamlRoot = App.MainWindow.Content.XamlRoot
+                    };
+                    await dialog.ShowAsync();
+                }
+                catch (Exception dialogEx)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Failed to show installation failed dialog: {dialogEx.Message}");
+                }
             });
         }
 
@@ -394,8 +444,8 @@ namespace UltraPlusModManager.Services
         {
             try
             {
-                var versionService = new ModVersionService();
-                var availableVersions = await versionService.GetLast5VersionsAsync(game.Name, game.Platform, game.Config?.mod_filename_prefixes?.FirstOrDefault());
+                var availableVersions = await _modVersionService.GetLast5VersionsAsync(
+                    game.Name, game.Platform, game.Config?.mod_filename_prefixes);
                 
                 if (!availableVersions.Any()) return false;
                 
@@ -557,6 +607,7 @@ namespace UltraPlusModManager.Services
             Game game,
             string archiveFilePath,
             string version,
+            bool skipUE4SS,
             IProgress<ArchiveTransferProgress> progress,
             System.Threading.CancellationToken cancellationToken)
         {
@@ -625,7 +676,7 @@ namespace UltraPlusModManager.Services
                     var relativePath = entry.FullName;
 
                     // Skip UE4SS files if user manages their own
-                    if (_skipUE4SS &&
+                    if (skipUE4SS &&
                         !UltraPlusArchiveFileFilter.ShouldInstallWithUserManagedUE4SS(relativePath, game.Config?.launch_script))
                     {
                         return null;
@@ -659,22 +710,33 @@ namespace UltraPlusModManager.Services
                     throw new Exception("No files were installed from the mod archive.");
                 }
 
-                if (incomingUE4SSSignatureFiles.Any())
-                {
-                    var deletedCount = UE4SSSignatureCleanup.SynchronizeSignatureDirectories(
-                        incomingUE4SSSignatureFiles,
-                        _pathService);
-
-                    System.Diagnostics.Debug.WriteLine(
-                        $"Removed {deletedCount} file(s) not included in the new UE4SS signatures.");
-                }
-
-                // Reconciled last, once nothing else can fail and delete files out from under it.
+                // Reconcile staged user-owned configs and record metadata before committing so
+                // archive rollback still has every .umm-backup intact if either step fails.
                 installedFiles = ApplyStagedUserOwnedFiles(installedFiles);
 
-                // Save install metadata
+                // Save install metadata and commit archive backups.
                 SaveInstallMetadata(game, installedFiles, version);
                 transaction.Commit();
+
+                // Clean stale UE4SS signatures strictly AFTER Commit() so .umm-backup files are
+                // never wiped prior to a potential rollback.
+                if (incomingUE4SSSignatureFiles.Any())
+                {
+                    try
+                    {
+                        var deletedCount = UE4SSSignatureCleanup.SynchronizeSignatureDirectories(
+                            incomingUE4SSSignatureFiles,
+                            _pathService);
+
+                        System.Diagnostics.Debug.WriteLine(
+                            $"Removed {deletedCount} file(s) not included in the new UE4SS signatures.");
+                    }
+                    catch (Exception cleanupEx)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Non-fatal UE4SS signature cleanup warning: {cleanupEx.Message}");
+                    }
+                }
+
                 return true;
             }
             catch (Exception ex)
@@ -722,7 +784,7 @@ namespace UltraPlusModManager.Services
                         using var entryStream = openEntry();
                         transaction.WriteFile(destPath, entryStream, cancellationToken);
                     }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    catch (Exception ex) when (ex is not OperationCanceledException && !cancellationToken.IsCancellationRequested)
                     {
                         System.Diagnostics.Debug.WriteLine($"Failed to extract {entry.FullName}: {ex.Message}");
                         throw new ArchiveExtractionException($"Failed to extract '{entry.FullName}' from the archive: {ex.Message}", ex);
@@ -730,7 +792,7 @@ namespace UltraPlusModManager.Services
                 }, progress, cancellationToken);
                 System.Diagnostics.Debug.WriteLine($"Successfully extracted {transaction.WrittenFiles.Count} files to disk");
             }
-            catch (Exception ex) when (ex is not ArchiveExtractionException and not OperationCanceledException)
+            catch (Exception ex) when (ex is not ArchiveExtractionException and not OperationCanceledException && !cancellationToken.IsCancellationRequested)
             {
                 System.Diagnostics.Debug.WriteLine($"Archive extraction failed: {ex.Message}");
                 throw new ArchiveExtractionException($"Invalid or corrupted archive: {ex.Message}", ex);
@@ -827,9 +889,7 @@ namespace UltraPlusModManager.Services
         /// </summary>
         private static void WriteAllLinesAtomically(string targetPath, IReadOnlyList<string> lines)
         {
-            var tempPath = targetPath + ".tmp";
-            File.WriteAllLines(tempPath, lines);
-            File.Move(tempPath, targetPath, overwrite: true);
+            AtomicFile.WriteAllLines(targetPath, lines);
         }
 
         
@@ -840,10 +900,10 @@ namespace UltraPlusModManager.Services
                 var configPath = game.GetConfigPath();
                 if (configPath != null)
                 {
-                    var defaultPath = configPath.Replace(".ini", ".default");
+                    var defaultPath = Path.ChangeExtension(configPath, ".default");
                     if (File.Exists(defaultPath))
                     {
-                        File.Copy(defaultPath, configPath, true);
+                        AtomicFile.CopyFileAtomically(defaultPath, configPath);
                         return Task.FromResult(true);
                     }
                 }
@@ -858,8 +918,7 @@ namespace UltraPlusModManager.Services
 
         private void SaveInstallMetadata(Game game, List<string> installedFiles, string version = "1.0")
         {
-            var dataService = new DataPersistenceService();
-            var registry = dataService.LoadData<InstallRegistry>("install_registry.json");
+            var registry = _dataService.LoadData<InstallRegistry>("install_registry.json");
             
             registry.Installations[game.Name] = new InstallMetadata
             {
@@ -869,7 +928,7 @@ namespace UltraPlusModManager.Services
                 Version = version
             };
             
-            dataService.SaveData("install_registry.json", registry);
+            _dataService.SaveData("install_registry.json", registry);
         }
         
         public async Task<bool> InstallAddon(Game game, Windows.Storage.StorageFile file = null)
@@ -884,7 +943,7 @@ namespace UltraPlusModManager.Services
             // error dialog. Handling it here as well would open two dialogs and crash WinUI,
             // so the progress dialog is closed before the error leaves this method.
             // Cancelling surfaces as OperationCanceledException after the install is rolled back.
-            var transferDialog = new ArchiveTransferDialog(file.Name, App.MainWindow.Content.XamlRoot);
+            using var transferDialog = new ArchiveTransferDialog(file.Name, App.MainWindow.Content.XamlRoot);
             transferDialog.ShowInstalling();
             try
             {
@@ -893,7 +952,7 @@ namespace UltraPlusModManager.Services
             }
             finally
             {
-                transferDialog.Close();
+                await transferDialog.CloseAsync();
             }
         }
 
@@ -1030,7 +1089,12 @@ namespace UltraPlusModManager.Services
                                     executableDirectory);
                             }
 
-                            return Path.Combine(targetPath, entry.FullName);
+                            return ModArchivePathMapper.ResolveDestinationPath(
+                                entry.FullName,
+                                targetPath,
+                                null,
+                                null,
+                                installRootOnly: true);
                         }
 
                         return AddonFilePlacement.ResolveDestinationPath(
@@ -1083,6 +1147,7 @@ namespace UltraPlusModManager.Services
                 
                 var deletedFiles = 0;
                 var failedFiles = new List<string>();
+                var remainingFiles = new List<string>();
                 
                 // Delete tracked files
                 foreach (var filePath in addonToRemove.InstalledFiles)
@@ -1091,6 +1156,7 @@ namespace UltraPlusModManager.Services
                     {
                         if (File.Exists(filePath))
                         {
+                            AtomicFile.ClearReadOnly(filePath);
                             File.Delete(filePath);
                             deletedFiles++;
                         }
@@ -1098,17 +1164,21 @@ namespace UltraPlusModManager.Services
                     catch (Exception ex)
                     {
                         failedFiles.Add($"{Path.GetFileName(filePath)}: {ex.Message}");
+                        remainingFiles.Add(filePath);
                     }
                 }
                 
-                // Remove from registry
-                gameAddons.Remove(addonToRemove);
-                dataService.SaveData("addon_registry.json", registry);
-                
-                if (failedFiles.Any())
+                if (remainingFiles.Any())
                 {
+                    // Keep failed files tracked in the registry so the user can retry uninstalling them.
+                    addonToRemove.InstalledFiles = remainingFiles;
+                    _dataService.SaveData("addon_registry.json", registry);
                     throw new Exception($"Partially uninstalled. Failed to delete {failedFiles.Count} files: {string.Join(", ", failedFiles.Take(3))}{(failedFiles.Count > 3 ? "..." : "")}");
                 }
+
+                // Remove from registry only after all tracked files were removed
+                gameAddons.Remove(addonToRemove);
+                _dataService.SaveData("addon_registry.json", registry);
                 
                 return true;
             }
@@ -1154,11 +1224,9 @@ namespace UltraPlusModManager.Services
         {
             try
             {
-                var updateService = new UpdateService();
-                await updateService.UpdateManifests();
+                await _updateService.UpdateManifests();
                 
-                var versionService = new ModVersionService();
-                var availableAddons = await versionService.GetAvailableAddonsAsync(game.Name, addonName);
+                var availableAddons = await _modVersionService.GetAvailableAddonsAsync(game.Name, addonName);
                 
                 if (!availableAddons.Any())
                 {
@@ -1176,25 +1244,24 @@ namespace UltraPlusModManager.Services
                 var selectedAddon = await ShowVersionSelectionDialog(game, availableAddons, "Add-on");
                 if (selectedAddon == null) return false;
                 
-                var transferDialog = new ArchiveTransferDialog(selectedAddon.FileName, App.MainWindow.Content.XamlRoot);
+                using var transferDialog = new ArchiveTransferDialog(selectedAddon.FileName, App.MainWindow.Content.XamlRoot);
                 transferDialog.ShowDownloading();
 
                 string tempFile;
                 try
                 {
                     // Off the UI thread; Progress<T> marshals updates back to the dialog.
-                    var s3Service = new S3ModService();
-                    tempFile = await Task.Run(() => s3Service.DownloadModToFileAsync(
+                    tempFile = await Task.Run(() => _s3ModService.DownloadModToFileAsync(
                         selectedAddon, transferDialog.Progress, transferDialog.CancellationToken));
                 }
                 catch (OperationCanceledException) when (transferDialog.CancellationToken.IsCancellationRequested)
                 {
-                    transferDialog.Close();
+                    await transferDialog.CloseAsync();
                     return false;
                 }
                 catch
                 {
-                    transferDialog.Close();
+                    await transferDialog.CloseAsync();
                     throw;
                 }
 
@@ -1214,8 +1281,8 @@ namespace UltraPlusModManager.Services
                 }
                 finally
                 {
-                    transferDialog.Close();
-                    try { if (File.Exists(tempFile)) File.Delete(tempFile); } catch { }
+                    await transferDialog.CloseAsync();
+                    AtomicFile.SafeDelete(tempFile);
                 }
             }
             catch (Exception ex)

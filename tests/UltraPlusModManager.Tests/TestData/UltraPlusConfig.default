@@ -1,0 +1,123 @@
+; Ultra+ Configuration File
+; This file supports both traditional enum settings and numeric settings
+; Numeric settings can be set to any value within their min/max range
+; Press F12 to reload configuration in-game
+
+; off/on; automatically reload settings when config changes - primarily to be used with the UPM overlay
+AutoApplyConfig=off
+
+; Bloom intensity (0.0 = off, 1.0 = default, 2.0 = double, game = use game default)
+Bloom=game
+
+; game/off/on; chromatic aberration control
+ChromaticAberration=game
+
+; game/on; reduces washed out look of game and increases intensity of highlights
+CustomLocalExposure=game
+
+; off/on; enable verbose debug logging to UE4SS console - use ALT+D to toggle at runtime
+DebugLogging=off
+
+; F2
+; game/none/none_temporalgihigh/temporal/temporal_high/rayreconstruction/rayreconstruction_temporalgihigh; primarily reflection denoising method - temporal high uses more temporal gi information to reduce flickering at the cost of potentially more ghosting, rayreconstruction_temporalgihigh does the same with GI and not reflections
+Denoiser=game
+
+; game/off/on/on_less_blurry; depth of field control - off reduces noise in cutscenes
+DepthOfField=game
+
+; Target FPS for dynamic adjustment (0 = off, 30-240 = target framerate) - press ALT + F12 to disable dynamic FPS and save current settings
+DynamicFPS=0
+
+; off/on; enable/disable keybinds - can be toggled in-game by setting to on and pressing F12
+EnableKeybinds=off
+
+; game/epic/ultra/insane; extended volumetric fog quality settings
+ExtendedFogQuality=game
+
+; game/epic/insane; epic matches in-game epic, insane is higher quality
+ExtendedShadowQuality=game
+
+; game/off/on; film grain effect control
+FilmGrain=game
+
+; game/off/on/on_with_lumen; fog mode control
+Fog=game
+
+; game/off/lighting_mode0/lighting_mode1/lighting_mode2/lighting_mode3; hardware ray traced lumen with scaled quality levels
+HardwareLumen=game
+
+; game/off/minuspoint5/minus1/minus1point5/minus2; biases texture LODs, helps with minor details
+LODBias=game
+
+; game/off/on; lens flare effect control
+LensFlare=game
+
+; game/x1_0/x1_5/x2_0/x2_5/x3_0; light draw distance scale
+LightDrawDistance=game
+
+; F7
+; lumen/lumen_less_noise/ssao/gtao; AO method - lumen is highest quality but may cause specular noise, lumen_less_noise will have less AO but will be cleaner and work better with lower settings
+LightingAO=lumen_less_noise
+
+; F8
+; standard/advanced; lighting mode - standard for default enhanced lighting, advanced for higher quality - game will disable and revert all lighting changes
+LightingMode=standard
+
+; game/standard/high/veryhigh/epic; focused on flickering - allows reducing noise at a cost without increasing lighting quality, will reduce noise and cost less than lighting quality
+LightingNoiseQuality=game
+
+; CTRL + F10
+; game/standard/high/veryhigh/epic/insane; lighting quality preset
+LightingQuality=standard
+
+; F6
+; low/medium/high/veryhigh/epic/insane; lighting resolution quality - higher quality is more accurate lighting at the cost of performance - standard in-game epic (the same as epic in this setting) is typically x16 downsampling which is usually not necessary, medium (x32) is the minimum recommended
+LightingResolution=high
+
+; default/high/epic/insane; speed of lighting gather and scene updates
+LightingUpdateSpeed=default
+
+; Boost particularly local light sources in diffuse intensity (0.0-5.0, game = use game default)
+LumenDiffuseColorBoost=game
+
+; Lumen trace distance (20000-60000, game = use game default)
+LumenTraceDistance=game
+
+; Motion blur intensity (0.0 = off, 1.0 = maximum, game = use game default)
+MotionBlur=game
+
+; controls ray tracing culling radius (10000 = minimum, 60000 = maximum, game = use game default)
+RayTracingCullingRadius=game
+
+; game/off/on; reduce input latency at potential FPS cost if not GPU bound
+ReduceInputLatency=game
+
+; Reflection surface smoothness bias (0.0 = none, 1.0 = maximum, game = use game default)
+ReflectionBias=game
+
+; F10
+; game/high/veryhigh/epic/insane; maximum roughness of surfaces considered reflective
+ReflectionQuality=game
+
+; game/off/on; controls screen space tracing for Lumen GI - causes flickering on certain lights
+ScreenSpaceGI=game
+
+; game/off/on; controls screen space tracing for Lumen reflections
+ScreenSpaceReflections=game
+
+; UE sharpness (0.0 = none, 1.0 = maximum, game = use game default)
+Sharpness=game
+
+; Skylight intensity multiplier (0.0 = off, 1.0 = default, 2.0 = double, game = use game default)
+SkylightIntensity=game
+
+; Indirect lighting intensity for sun and moon directional lights (0.0-20.0, game = use game default)
+SunMoonIndirectIntensity=game
+
+; F3
+; game/off/on; vignette effect control
+Vignette=game
+
+; F5
+; game/off/on/on_disable_emissive; volumetric fog control
+VolumetricFog=on
