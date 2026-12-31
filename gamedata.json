@@ -41,8 +41,7 @@
         }
       ],
       "launch_options": "",
-      "launch_script": "",
-      "install_folder": "Atomic Heart"
+      "launch_script": ""
     },
     "Avowed": {
       "game_name": "Avowed",
@@ -79,7 +78,7 @@
       "exe_path": "Alabama/Binaries/Win64/Avowed-Win64-Shipping.exe",
       "install_folder": "Avowed",
       "gamepass_install_folder": "Avowed",
-      "dlss_dll_path": "Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+      "dlss_dll_path": "Alabama/Binaries/Win64/nvngx_dlss.dll"
     },
     "BeastOfReincarnation": {
       "game_name": "BeastOfReincarnation",
@@ -115,7 +114,7 @@
       "launch_script": "",
       "exe_path": "BeastOfReincarnation/Binaries/Win64/BeastOfReincarnation-Win64-Shipping.exe",
       "install_folder": "BeastOfReincarnation",
-      "dlss_dll_path": "Engine/Plugins/Marketplace/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+      "dlss_dll_path": "BeastOfReincarnation/Binaries/Win64/nvngx_dlss.dll"
     },
     "Bellwright": {
       "game_name": "Bellwright",
@@ -214,7 +213,8 @@
       "launch_options": "",
       "launch_script": "",
       "exe_path": "CodeVein/Binaries/Win64/CodeVein-Win64-Shipping.exe",
-      "install_folder": "CODE VEIN"
+      "install_folder": "CodeVein2",
+      "dlss_dll_path": "Engine/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "CodeVein2": {
       "game_name": "CodeVein2",
@@ -337,7 +337,7 @@
       "full_name": "Cyberpunk 2077",
       "ue_game_path": "Cyberpunk2077",
       "nexus_url": "https://www.nexusmods.com/cyberpunk2077/mods/10490",
-      "wiki_url": "https://theultraplace.com/games/cyberpunk2077",
+      "wiki_url": "",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
@@ -347,7 +347,7 @@
         "Cyberpunk2077 UltraPlus"
       ],
       "mod_enabler_path": "",
-      "note": "If you have not installed prequisites, you will need to install them before using this mod. [Instructions on Nexus](https://www.nexusmods.com/cyberpunk2077/mods/10490)",
+      "note": "",
       "addons": [
         {
           "Name": "Ultra Skin",
@@ -602,7 +602,8 @@
       "launch_options": "",
       "launch_script": "",
       "exe_path": "SwGame/Binaries/Win64/SwGame-Win64-Shipping.exe",
-      "install_folder": "Jedi Fallen Order"
+      "install_folder": "Jedi Fallen Order",
+      "dlss_dll_path": "SwGame/Binaries/Win64/nvngx_dlss.dll"
     },
     "Fatekeeper": {
       "game_name": "Fatekeeper",
@@ -647,19 +648,19 @@
     "GearsOfWarEDay": {
       "game_name": "GearsOfWarEDay",
       "full_name": "Gears of War E-Day",
-      "ue_game_path": "FairlightConcept",
+      "ue_game_path": "GoWEDay",
       "nexus_url": "",
-      "wiki_url": "https://theultraplace.com/games/gearsofwareday",
+      "wiki_url": "",
       "gamepass": false,
       "no_pak": false,
       "no_ue4ss": false,
       "install_root_only": false,
       "mod_filename_prefixes": [],
       "mod_enabler_path": "",
-      "note": "U+ will launch the game without EAC - singleplayer only. Must launch with UPM to disable EAC. If you are a gamepass user and have a crash on launch see wiki.",
+      "note": "",
       "addons": [],
       "launch_options": "",
-      "launch_script": "EACbegone.bat",
+      "launch_script": "",
       "install_folder": "GoWEDay",
       "dlss_dll_path": "Engine/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
@@ -767,7 +768,7 @@
       "addons": [],
       "launch_options": "",
       "launch_script": "",
-      "exe_path": "Augusta/Binaries/WinGRTS/Grounded2-WinGRTS-Shipping.exe",
+      "exe_path": "Augusta/Binaries/Win64/Grounded2Steam-Win64-Shipping.exe",
       "install_folder": "Grounded2",
       "dlss_dll_path": "Engine/Plugins/Marketplace/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
@@ -783,7 +784,7 @@
       "install_root_only": false,
       "mod_filename_prefixes": [],
       "mod_enabler_path": "",
-      "note": "U+ will launch the game without EAC - singleplayer only. Must launch with UPM to disable EAC. Suggest trying 0.45 reflection roughness with 0.25 roughness fade length combined with ReflectionHitLighting, HighQualityTracing, no SSR, and Nanite RT fix for optimal performance and visual balance. Always use ultra reflections in game. RT presets are for full RT package",
+      "note": "Suggest trying 0.45 reflection roughness with 0.25 roughness fade length combined with ReflectionHitLighting, HighQualityTracing, no SSR, and Nanite RT fix for optimal performance and visual balance. Always use ultra reflections in game. RT presets are for full RT package",
       "addons": [
         {
           "Name": "InputLatencyFix",
@@ -807,7 +808,7 @@
         }
       ],
       "launch_options": "",
-      "launch_script": "EACbegone.bat",
+      "launch_script": "",
       "exe_path": "Meteorite/Binaries/Win64/HaloCampaignEvolved.exe",
       "install_folder": "Halo Campaign Evolved",
       "dlss_dll_path": "Engine/Plugins/Halo.External/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
@@ -909,7 +910,7 @@
       "launch_options": "",
       "launch_script": "",
       "exe_path": "x64/Windows/P3/Binaries/Win64/ImmortalsOfAveum-Win64-Shipping.exe",
-      "install_folder": "Immortals of Aveum",
+      "install_folder": "P3R",
       "dlss_dll_path": "x64/Windows/P3/Plugins/NVIDIA/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "IncursionRedRiver": {
@@ -1378,23 +1379,7 @@
       "mod_filename_prefixes": [],
       "mod_enabler_path": "",
       "note": "",
-      "addons": [
-        {
-          "Name": "HDNatureTextures",
-          "FileName": "HDNatureTextures",
-          "Description": ""
-        },
-        {
-          "Name": "RasterDetailedFoliageShadows",
-          "FileName": "RasterDetailedFoliageShadows",
-          "Description": ""
-        },
-        {
-          "Name": "RTDetailedThreads",
-          "FileName": "RTDetailedThreads",
-          "Description": ""
-        }
-      ],
+      "addons": [],
       "launch_options": "",
       "launch_script": "",
       "executable_directory": "platform/steam",
@@ -1672,13 +1657,7 @@
       "mod_filename_prefixes": [],
       "mod_enabler_path": "",
       "note": "",
-      "addons": [
-        {
-          "Name": "NaniteRayTracingBufferFix",
-          "FileName": "NaniteRayTracingBufferFix",
-          "Description": ""
-        }
-      ],
+      "addons": [],
       "launch_options": "",
       "launch_script": "",
       "exe_path": "Townfall/Binaries/Win64/Townfall-Win64-Shipping.exe",
@@ -1735,8 +1714,14 @@
       "install_root_only": false,
       "mod_filename_prefixes": [],
       "mod_enabler_path": "",
-      "note": "For easy configuration - set Upscaler according to what you are using and then select uplus_recommended preset. Strongly recommend applying lighting_overhaul_v2 preset for best possible visuals.",
-      "addons": [],
+      "note": "",
+      "addons": [
+        {
+          "Name": "FSR3-FG",
+          "FileName": "FSR3-FG",
+          "Description": ""
+        }
+      ],
       "launch_options": "",
       "launch_script": "",
       "exe_path": "Stalker2/Binaries/Win64/Stalker2-Win64-Shipping.exe",
@@ -1776,13 +1761,7 @@
       "mod_filename_prefixes": [],
       "mod_enabler_path": "",
       "note": "",
-      "addons": [
-        {
-          "Name": "NaniteRayTracingBufferFix",
-          "FileName": "NaniteRayTracingBufferFix",
-          "Description": ""
-        }
-      ],
+      "addons": [],
       "launch_options": "",
       "launch_script": "",
       "exe_path": "Griffin/Binaries/Win64/SWGR-Win64-Shipping.exe",
@@ -1873,7 +1852,7 @@
       "launch_script": "",
       "exe_path": "Subnautica2/Binaries/Win64/Subnautica2-Win64-Shipping.exe",
       "install_folder": "Subnautica2",
-      "dlss_dll_path": "Subnautica2/Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
+      "dlss_dll_path": "Subnautica2/Plugins/Nvidia/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll"
     },
     "Survivor": {
       "game_name": "Survivor",
@@ -2053,11 +2032,6 @@
         {
           "Name": "OptimizedCrowds",
           "FileName": "OptimizedCrowds",
-          "Description": ""
-        },
-        {
-          "Name": "Enhanced_RT",
-          "FileName": "Enhanced_RT",
           "Description": ""
         }
       ],
@@ -2447,7 +2421,8 @@
     ],
     "CodeVein": [
       "CODE VEIN",
-      "CODEVEIN"
+      "CODEVEIN",
+      "CodeVein2"
     ],
     "CodeVein2": [
       "CODE VEIN 2",
@@ -2506,6 +2481,10 @@
     "Everspace2": [
       "EVERSPACE 2",
       "Everspace2"
+    ],
+    "Exodus": [
+      "EXODUS Demo",
+      "Exodus"
     ],
     "Expedition33": [
       "Clair Obscur- Expedition 33",
@@ -2568,8 +2547,6 @@
     "Hellraiser": [
       "Clive Barker's Hellraiser Revival",
       "CliveBarker'sHellraiserRevival",
-      "Clive Barkers Hellraiser Revival",
-      "CliveBarkersHellraiserRevival",
       "Hellraiser"
     ],
     "HighOnLife2": [
@@ -2588,7 +2565,8 @@
     "IncursionRedRiver": [
       "IncursionRedRiver",
       "PROJECT QUARANTINE",
-      "PROJECTQUARANTINE"
+      "PROJECTQUARANTINE",
+      "ROMEO IS A DEAD MAN"
     ],
     "INDUSTRIA2": [
       "INDUSTRIA 2",

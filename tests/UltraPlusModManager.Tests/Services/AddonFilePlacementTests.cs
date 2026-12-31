@@ -14,6 +14,16 @@ namespace UltraPlusModManager.Tests.Services
             Assert.True(AddonFilePlacement.IsAsiFile(archivePath));
         }
 
+        [Theory]
+        [InlineData("MyReShadeAddon.addon64")]
+        [InlineData("optional/reshade/MYADDON.ADDON64")]
+        public void IsSupportedAddonFile_AcceptsReShadeAddonFiles(string archivePath)
+        {
+            Assert.True(AddonFilePlacement.IsSupportedAddonFile(archivePath));
+            Assert.True(AddonFilePlacement.IsReShadeAddonFile(archivePath));
+            Assert.False(AddonFilePlacement.IsAsiFile(archivePath));
+        }
+
         [Fact]
         public void ResolveDestinationPath_PlacesAsiNextToExecutable()
         {
@@ -26,6 +36,20 @@ namespace UltraPlusModManager.Tests.Services
                 executableDirectory);
 
             Assert.Equal(Path.Combine(executableDirectory, "MyAddon.asi"), destination);
+        }
+
+        [Fact]
+        public void ResolveDestinationPath_PlacesReShadeAddonNextToExecutable()
+        {
+            var pakDirectory = Path.Combine("Game", "Content", "Paks", "~mods");
+            var executableDirectory = Path.Combine("Game", "Binaries", "Win64");
+
+            var destination = AddonFilePlacement.ResolveDestinationPath(
+                "optional/reshade/MyAddon.addon64",
+                pakDirectory,
+                executableDirectory);
+
+            Assert.Equal(Path.Combine(executableDirectory, "MyAddon.addon64"), destination);
         }
 
         [Theory]

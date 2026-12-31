@@ -35,6 +35,7 @@ public class UserPreferencesService : IUserPreferencesService
                 if (loaded != null)
                 {
                     loaded.GenericModOverrides ??= new Dictionary<string, GenericModOverride>();
+                    loaded.SkipUE4SSByGame ??= new Dictionary<string, bool>();
                     return loaded;
                 }
             }
@@ -52,6 +53,7 @@ public class UserPreferencesService : IUserPreferencesService
         try
         {
             preferences.GenericModOverrides ??= new Dictionary<string, GenericModOverride>();
+            preferences.SkipUE4SSByGame ??= new Dictionary<string, bool>();
             var path = GetPreferencesPath();
             var json = JsonSerializer.Serialize(preferences, JsonOptions);
             AtomicFile.WriteAllText(path, json);

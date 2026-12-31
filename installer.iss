@@ -1,7 +1,7 @@
 [Setup]
 AppName=UltraPlus Manager
-AppVersion=2.1.1
-VersionInfoVersion=2.1.1.0
+AppVersion=2.1.2
+VersionInfoVersion=2.1.2.0
 DefaultDirName={autopf}\UltraPlus Manager
 DefaultGroupName=UltraPlus Manager
 OutputDir=installer
@@ -29,7 +29,7 @@ VersionInfoCompany=UltraPlus Manager
 VersionInfoDescription=UltraPlus Manager Setup
 VersionInfoCopyright=Copyright (C) 2024-2026
 VersionInfoProductName=UltraPlus Manager
-VersionInfoProductVersion=2.1.1.0
+VersionInfoProductVersion=2.1.2.0
 
 
 

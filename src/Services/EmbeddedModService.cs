@@ -69,6 +69,7 @@ namespace UltraPlusModManager.Services
                 var checkBox = new Microsoft.UI.Xaml.Controls.CheckBox()
                 {
                     Content = "I manage my own UE4SS, only install U+ files. Do not select this if you don't know what UE4SS is.",
+                    IsChecked = LoadSkipUE4SSPreference(game.Name),
                     Margin = new Microsoft.UI.Xaml.Thickness(0, 10, 0, 0)
                 };
                 stackPanel.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock() { Text = "Choose installation method:" });
@@ -88,6 +89,7 @@ namespace UltraPlusModManager.Services
                 if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.None) return false;
                 
                 skipUE4SS = checkBox.IsChecked == true;
+                SaveSkipUE4SSPreference(game.Name, skipUE4SS);
                 downloadFromS3 = result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary;
                 
                 if (!downloadFromS3)
@@ -168,6 +170,35 @@ namespace UltraPlusModManager.Services
             return true;
         }
         
+        private bool LoadSkipUE4SSPreference(string gameKey)
+        {
+            try
+            {
+                var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+                return preferences.GetSkipUE4SS(gameKey);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to load SkipUE4SS preference for {gameKey}: {ex.Message}");
+                return false;
+            }
+        }
+
+        private void SaveSkipUE4SSPreference(string gameKey, bool skipUE4SS)
+        {
+            try
+            {
+                // Reload preferences after the dialog so unrelated preference changes are preserved.
+                var preferences = _dataService.LoadData<UserPreferences>("preferences.json");
+                preferences.SetSkipUE4SS(gameKey, skipUE4SS);
+                _dataService.SaveData("preferences.json", preferences);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to save SkipUE4SS preference for {gameKey}: {ex.Message}");
+            }
+        }
+
         private async Task PrefetchManifestsAsync()
         {
             try
@@ -979,15 +1010,16 @@ namespace UltraPlusModManager.Services
                 // First pass: validate the archive contains expected file types
                 bool hasModFiles = false;
                 bool hasPakFiles = false;
-                bool hasAsiFiles = false;
+                bool hasExecutableDirFiles = false;
                 foreach (var entry in archive.Files)
                 {
                     if (installRootOnly)
                     {
                         hasModFiles = true;
-                        if (AddonFilePlacement.IsAsiFile(entry.FullName))
+                        if (AddonFilePlacement.IsAsiFile(entry.FullName) ||
+                            AddonFilePlacement.IsReShadeAddonFile(entry.FullName))
                         {
-                            hasAsiFiles = true;
+                            hasExecutableDirFiles = true;
                         }
                         continue;
                     }
@@ -997,16 +1029,17 @@ namespace UltraPlusModManager.Services
                         hasModFiles = true;
                         hasPakFiles = true;
                     }
-                    else if (AddonFilePlacement.IsAsiFile(entry.FullName))
+                    else if (AddonFilePlacement.IsAsiFile(entry.FullName) ||
+                             AddonFilePlacement.IsReShadeAddonFile(entry.FullName))
                     {
                         hasModFiles = true;
-                        hasAsiFiles = true;
+                        hasExecutableDirFiles = true;
                     }
                 }
                 
                 if (!hasModFiles)
                 {
-                    throw new Exception("The selected archive does not contain any PAK, UCAS, SIG, UTOC, or ASI files.");
+                    throw new Exception("The selected archive does not contain any PAK, UCAS, SIG, UTOC, ASI, or ADDON64 files.");
                 }
 
                 string targetPath = null;
@@ -1044,7 +1077,7 @@ namespace UltraPlusModManager.Services
                     throw new Exception("Could not resolve the PAK addon installation directory.");
                 }
 
-                if (hasAsiFiles)
+                if (hasExecutableDirFiles)
                 {
                     var executablePath = GamePathService.GetExecutablePath(game, _pathService);
                     executableDirectory = string.IsNullOrEmpty(executablePath)
@@ -1053,7 +1086,7 @@ namespace UltraPlusModManager.Services
 
                     if (string.IsNullOrEmpty(executableDirectory) || !Directory.Exists(executableDirectory))
                     {
-                        throw new Exception("Could not locate the game executable directory for ASI addon installation.");
+                        throw new Exception("Could not locate the game executable directory for ASI or ReShade addon installation.");
                     }
                 }
 
@@ -1081,7 +1114,8 @@ namespace UltraPlusModManager.Services
                     {
                         if (installRootOnly)
                         {
-                            if (AddonFilePlacement.IsAsiFile(entry.FullName))
+                            if (AddonFilePlacement.IsAsiFile(entry.FullName) ||
+                                AddonFilePlacement.IsReShadeAddonFile(entry.FullName))
                             {
                                 return AddonFilePlacement.ResolveDestinationPath(
                                     entry.FullName,

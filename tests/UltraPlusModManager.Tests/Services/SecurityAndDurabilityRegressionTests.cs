@@ -44,8 +44,10 @@ public class SecurityAndDurabilityRegressionTests : IDisposable
 
     [Theory]
     [InlineData("../escape.asi")]
+    [InlineData("../escape.addon64")]
     [InlineData("sub/../../escape.pak")]
     [InlineData(@"C:\evil.asi")]
+    [InlineData(@"C:\evil.addon64")]
     [InlineData("/evil.pak")]
     public void AddonFilePlacement_RejectsPathTraversalAndAbsolutePaths(string maliciousEntry)
     {

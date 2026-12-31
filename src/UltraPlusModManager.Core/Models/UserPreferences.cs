@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
@@ -8,6 +9,7 @@ namespace UltraPlusModManager.Models
         public string Theme { get; set; } = "Default"; // Default, Light, Dark
         public string LastSelectedGameKey { get; set; } = "";
         public Dictionary<string, GenericModOverride> GenericModOverrides { get; set; } = new();
+        public Dictionary<string, bool> SkipUE4SSByGame { get; set; } = new();
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public string DefaultGameKey { get; set; } // Legacy migration only
         public bool ShowCategorizedConfig { get; set; } = false; // Show categorized vs alphabetical config
@@ -28,6 +30,46 @@ namespace UltraPlusModManager.Models
         public uint OverlayHotkeyKey { get; set; } = 0x7A; // VK_F11
         public List<string> CustomGamePassPaths { get; set; } = new();
         public FirstTimeGuidance Guidance { get; set; } = new();
+
+        public bool GetSkipUE4SS(string gameKey)
+        {
+            if (SkipUE4SSByGame == null || string.IsNullOrWhiteSpace(gameKey))
+                return false;
+
+            if (SkipUE4SSByGame.TryGetValue(gameKey, out var exact))
+                return exact;
+
+            foreach (var pair in SkipUE4SSByGame)
+            {
+                if (string.Equals(pair.Key, gameKey, StringComparison.OrdinalIgnoreCase))
+                    return pair.Value;
+            }
+
+            return false;
+        }
+
+        public void SetSkipUE4SS(string gameKey, bool skipUE4SS)
+        {
+            if (string.IsNullOrWhiteSpace(gameKey))
+                return;
+
+            SkipUE4SSByGame ??= new Dictionary<string, bool>();
+
+            var targetKey = gameKey;
+            if (!SkipUE4SSByGame.ContainsKey(gameKey))
+            {
+                foreach (var key in SkipUE4SSByGame.Keys)
+                {
+                    if (string.Equals(key, gameKey, StringComparison.OrdinalIgnoreCase))
+                    {
+                        targetKey = key;
+                        break;
+                    }
+                }
+            }
+
+            SkipUE4SSByGame[targetKey] = skipUE4SS;
+        }
     }
 
     public class GenericModOverride

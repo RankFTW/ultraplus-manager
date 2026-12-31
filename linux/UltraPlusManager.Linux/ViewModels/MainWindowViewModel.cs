@@ -406,6 +406,14 @@ public partial class MainWindowViewModel : ViewModelBase
 
     partial void OnOverlayHotkeyEnabledChanged(bool value) => SavePreferences();
 
+    partial void OnSkipUE4SSChanged(bool value)
+    {
+        if (_suppressPreferenceSaves || SelectedGame == null || string.IsNullOrWhiteSpace(SelectedGame.Name) || SelectedGame.IsRootOnlyMod)
+            return;
+
+        SavePreferences(p => p.SetSkipUE4SS(SelectedGame.Name, value));
+    }
+
     partial void OnHighlightDurationIndexChanged(int value)
     {
         SavePreferences();
@@ -658,6 +666,17 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (value != null)
         {
+            var previousSuppress = _suppressPreferenceSaves;
+            _suppressPreferenceSaves = true;
+            try
+            {
+                SkipUE4SS = _userPreferencesService.Load().GetSkipUE4SS(value.Name);
+            }
+            finally
+            {
+                _suppressPreferenceSaves = previousSuppress;
+            }
+
             SavePreferences(p => p.LastSelectedGameKey = value.Name);
             LoadGameConfig(value);
             LoadPresets(value);
@@ -667,6 +686,17 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         else
         {
+            var previousSuppress = _suppressPreferenceSaves;
+            _suppressPreferenceSaves = true;
+            try
+            {
+                SkipUE4SS = false;
+            }
+            finally
+            {
+                _suppressPreferenceSaves = previousSuppress;
+            }
+
             UnsubscribeFromSettingChanges();
             ConfigSettings.Clear();
             ConfigCategories.Clear();

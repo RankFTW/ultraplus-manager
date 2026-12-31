@@ -20,9 +20,14 @@ namespace UltraPlusModManager.Services
             return archivePath.EndsWith(".asi", StringComparison.OrdinalIgnoreCase);
         }
 
+        public static bool IsReShadeAddonFile(string archivePath)
+        {
+            return archivePath.EndsWith(".addon64", StringComparison.OrdinalIgnoreCase);
+        }
+
         public static bool IsSupportedAddonFile(string archivePath)
         {
-            return IsPakFile(archivePath) || IsAsiFile(archivePath);
+            return IsPakFile(archivePath) || IsAsiFile(archivePath) || IsReShadeAddonFile(archivePath);
         }
 
         public static string? ResolveDestinationPath(
@@ -56,7 +61,7 @@ namespace UltraPlusModManager.Services
                 return null;
             }
 
-            if (IsAsiFile(archivePath))
+            if (IsAsiFile(archivePath) || IsReShadeAddonFile(archivePath))
             {
                 return CombineContained(executableDirectory, fileName);
             }

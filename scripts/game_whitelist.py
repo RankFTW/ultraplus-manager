@@ -99,5 +99,7 @@ GAME_WHITELIST = [
     "Hellraiser",
     "ValorMortis",
     "PhantomBladeZero",
-    "Gravhounds"
+    "Gravhounds",
+    "Exodus",
+    "AtomicHeart"
 ]

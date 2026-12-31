@@ -1,9 +1,65 @@
 #!/usr/bin/env python3
 import os
+import re
 import json
 import shutil
 from pathlib import Path
 from game_whitelist import GAME_WHITELIST
+
+def get_steam_roots():
+    """Return candidate Steam root directories, including the Windows registry entry."""
+    candidates = []
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as key:
+            steam_path, _ = winreg.QueryValueEx(key, "SteamPath")
+            if steam_path:
+                candidates.append(steam_path)
+    except (ImportError, OSError):
+        pass
+
+    candidates.extend([
+        r"C:\Program Files (x86)\Steam",
+        r"E:\Steam",
+        r"D:\Steam"
+    ])
+
+    roots = []
+    seen = set()
+    for path in candidates:
+        norm = os.path.normpath(path)
+        key = os.path.normcase(norm)
+        if key not in seen:
+            seen.add(key)
+            roots.append(norm)
+    return roots
+
+def get_steam_library_paths(steam_path):
+    """Return Steam library folders associated with steam_path via libraryfolders.vdf."""
+    libraries = []
+    seen = set()
+
+    def add_library(path):
+        norm = os.path.normpath(path)
+        key = os.path.normcase(norm)
+        if key not in seen:
+            seen.add(key)
+            libraries.append(norm)
+
+    add_library(steam_path)
+
+    vdf_path = os.path.join(steam_path, "steamapps", "libraryfolders.vdf")
+    if os.path.exists(vdf_path):
+        try:
+            with open(vdf_path, 'r', encoding='utf-8', errors='ignore') as f:
+                vdf_content = f.read()
+            for match in re.finditer(r'"path"\s*"([^"]+)"', vdf_content, re.IGNORECASE):
+                lib_path = match.group(1).replace('\\\\', '\\')
+                add_library(lib_path)
+        except OSError:
+            pass
+
+    return libraries
 
 def extract_steam_thumbnails():
     """Extract Steam thumbnails and copy to assets folder"""
@@ -13,12 +69,8 @@ def extract_steam_thumbnails():
     # Create assets directory
     os.makedirs(assets_dir, exist_ok=True)
     
-    # Steam paths to check
-    steam_paths = [
-        r"C:\Program Files (x86)\Steam",
-        r"E:\Steam",
-        r"D:\Steam"
-    ]
+    # Steam root paths to check (primary install holds appcache/librarycache)
+    steam_paths = get_steam_roots()
     
     for game_folder in os.listdir(games_dir):
         game_path = os.path.join(games_dir, game_folder)
@@ -42,18 +94,25 @@ def extract_steam_thumbnails():
             if not os.path.exists(steam_path):
                 continue
                 
-            steamapps_dir = os.path.join(steam_path, "steamapps")
             cache_dir = os.path.join(steam_path, "appcache", "librarycache")
-            
-            if not os.path.exists(steamapps_dir) or not os.path.exists(cache_dir):
+            if not os.path.exists(cache_dir):
                 continue
+
+            # Collect manifests from the root and all secondary library folders directly
+            # (do not trust libraryfolders.vdf's "apps" map, which may lag behind installs)
+            manifests = []
+            for lib_path in get_steam_library_paths(steam_path):
+                steamapps_dir = os.path.join(lib_path, "steamapps")
+                if not os.path.exists(steamapps_dir):
+                    continue
+                for manifest_file in os.listdir(steamapps_dir):
+                    if manifest_file.startswith("appmanifest_") and manifest_file.endswith(".acf"):
+                        manifests.append((os.path.join(steamapps_dir, manifest_file), manifest_file))
                 
             # Find appid by matching game folder in manifest files
             appid = None
-            manifest_files = [f for f in os.listdir(steamapps_dir) if f.startswith("appmanifest_") and f.endswith(".acf")]
             
-            for manifest_file in manifest_files:
-                manifest_path = os.path.join(steamapps_dir, manifest_file)
+            for manifest_path, manifest_file in manifests:
                 try:
                     with open(manifest_path, 'r', encoding='utf-8', errors='ignore') as f:
                         content = f.read()
@@ -62,8 +121,6 @@ def extract_steam_thumbnails():
                         game_name_lower = game_name.lower()
                         
                         # Filter special characters for better matching
-                        import re
-                                                
                         game_name_filtered = re.sub(r'[^a-z0-9]', '', game_name_lower)
                         content_filtered = re.sub(r'[^a-z0-9]', '', content_lower)
                                                 

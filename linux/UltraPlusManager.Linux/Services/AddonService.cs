@@ -101,12 +101,13 @@ public class AddonService : IAddonService
                 if (!AddonFilePlacement.IsSupportedAddonFile(entry.FullName))
                     return;
 
-                // .asi and RED archive/.xl files have their own fixed destination (next to
+                // .asi, .addon64, and RED archive/.xl files have their own fixed destination (next to
                 // the exe, or archive/pc/mod) that ResolveDestinationPath resolves correctly
-                // regardless of install_root_only, so both are excluded from that branch.
+                // regardless of install_root_only, so they are excluded from that branch.
                 string? destination;
                 if (installRootOnly
                     && !AddonFilePlacement.IsAsiFile(entry.FullName)
+                    && !AddonFilePlacement.IsReShadeAddonFile(entry.FullName)
                     && !AddonFilePlacement.IsRedArchiveFile(entry.FullName))
                 {
                     var installRoot = pakTargetDir ?? resolvedGamePath;

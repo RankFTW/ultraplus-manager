@@ -1,3 +1,7 @@
+## Version 2.1.2
+- Persist "I manage my own UE4SS" per game
+- Add reshade addon support
+
 ## Version 2.1.1
 - Fix clicking Update/Install not pulling the latest mod list or showing available updates
 - Add lightweight automatic update checks in the background and when returning to the app

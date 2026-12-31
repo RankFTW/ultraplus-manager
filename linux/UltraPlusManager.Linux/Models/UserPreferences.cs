@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace UltraPlusManager.Linux.Models;
@@ -17,6 +18,47 @@ public class UserPreferences
     public bool ShowCategories { get; set; } = true;
     public string LastSelectedGameKey { get; set; } = string.Empty;
     public Dictionary<string, GenericModOverride> GenericModOverrides { get; set; } = new();
+    public Dictionary<string, bool> SkipUE4SSByGame { get; set; } = new();
+
+    public bool GetSkipUE4SS(string? gameKey)
+    {
+        if (SkipUE4SSByGame == null || string.IsNullOrWhiteSpace(gameKey))
+            return false;
+
+        if (SkipUE4SSByGame.TryGetValue(gameKey, out var exact))
+            return exact;
+
+        foreach (var pair in SkipUE4SSByGame)
+        {
+            if (string.Equals(pair.Key, gameKey, StringComparison.OrdinalIgnoreCase))
+                return pair.Value;
+        }
+
+        return false;
+    }
+
+    public void SetSkipUE4SS(string? gameKey, bool skipUE4SS)
+    {
+        if (string.IsNullOrWhiteSpace(gameKey))
+            return;
+
+        SkipUE4SSByGame ??= new Dictionary<string, bool>();
+
+        var targetKey = gameKey;
+        if (!SkipUE4SSByGame.ContainsKey(gameKey))
+        {
+            foreach (var key in SkipUE4SSByGame.Keys)
+            {
+                if (string.Equals(key, gameKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    targetKey = key;
+                    break;
+                }
+            }
+        }
+
+        SkipUE4SSByGame[targetKey] = skipUE4SS;
+    }
 }
 
 /// <summary>
