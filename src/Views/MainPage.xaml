@@ -158,7 +158,7 @@
                                              SettingTemplate="{StaticResource ConfigSettingRowTemplate}"/>
         </ResourceDictionary>
     </Page.Resources>
-    <Grid>
+    <Grid Background="Transparent">
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="SidebarColumn" Width="400"/>
             <ColumnDefinition Width="*"/>
@@ -233,7 +233,7 @@
                     <Button Command="{Binding AddManualGameCommand}"
                             MinHeight="32" HorizontalAlignment="Stretch"
                             AutomationProperties.Name="Add Manual Game"
-                            ToolTipService.ToolTip="Select a game executable or Game Pass install folder. Unsupported games can use the UE4 or UE5 generic mod.">
+                            ToolTipService.ToolTip="Select a game or drop its .exe or installation folder anywhere in the main window. Unsupported games can use the UE4 or UE5 generic mod.">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE710;" FontSize="14"/>
                             <TextBlock Text="Add Manual Game"/>

@@ -15,6 +15,8 @@ using UltraPlusModManager.Models;
 using UltraPlusModManager.Services;
 using UltraPlusModManager.Data;
 using Microsoft.UI.Dispatching;
+using Windows.ApplicationModel.DataTransfer;
+using DesktopPickers = Microsoft.Windows.Storage.Pickers;
 
 namespace UltraPlusModManager.ViewModels
 {
@@ -3737,13 +3739,13 @@ namespace UltraPlusModManager.ViewModels
             }
         }
         
-        private async Task AddManualGame()
+        internal async Task AddManualGame(string selectedPath = null)
         {
             await _guidanceService.ShowManualGameGuidanceAsync();
             
             try
             {
-                var exePath = await PickManualGameExecutableAsync();
+                var exePath = await PickManualGameExecutableAsync(selectedPath);
                 if (exePath == null) return;
                 var platform = DetectManualGamePlatform(exePath);
 
@@ -3870,7 +3872,9 @@ namespace UltraPlusModManager.ViewModels
                 var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                 {
                     Title = "Error Adding Game",
-                    Content = $"An error occurred while adding the game: {ex.Message}",
+                    Content = string.IsNullOrWhiteSpace(ex.Message)
+                        ? $"An error occurred while adding the game ({ex.GetType().Name}, 0x{ex.HResult:X8})."
+                        : $"An error occurred while adding the game: {ex.Message}",
                     CloseButtonText = "OK",
                     XamlRoot = App.MainWindow.Content.XamlRoot
                 };
@@ -3878,59 +3882,137 @@ namespace UltraPlusModManager.ViewModels
             }
         }
 
-        private async Task<string> PickManualGameExecutableAsync()
+        internal static async Task<string> ReadManualGamePathAsync(DataPackageView data)
         {
+            string path = null;
+            if (data.Contains(StandardDataFormats.StorageItems))
+            {
+                var items = await data.GetStorageItemsAsync();
+                if (items.Count == 1) path = items[0].Path;
+            }
+            else if (data.Contains(StandardDataFormats.Text))
+            {
+                path = await data.GetTextAsync();
+            }
+            return await Task.Run(() => ManualGameFolderResolver.ValidateSelection(path));
+        }
+
+        private static async Task<string> PickManualGamePathAsync()
+        {
+            var panel = new StackPanel { Spacing = 12 };
+            panel.Children.Add(new TextBlock
+            {
+                Text = "Recommended: select the individual game's installation folder and let the manager find the executable. This also avoids Game Pass executable permission errors.\n\nIf selecting an executable, use the game file under <GameProject>\\Binaries\\Win64 (or WinGDK), usually ending in -Shipping.exe. The .exe in the top-level install folder is often only a launcher.\n\nExample: Stalker2\\Binaries\\Win64\\Stalker2-Win64-Shipping.exe, rather than the root Stalker2.exe. If a root launcher is selected, the manager will try to locate the real game executable automatically.",
+                TextWrapping = TextWrapping.Wrap
+            });
+            var hint = new TextBlock
+            {
+                Text = "Drag a game folder or .exe anywhere in the main window to add it. You can also drop it here or paste a copied item or path (Ctrl+V).",
+                TextWrapping = TextWrapping.Wrap
+            };
+            panel.Children.Add(hint);
+            var paste = new Button { Content = "Paste", AccessKey = "P" };
+            paste.KeyboardAccelerators.Add(new Microsoft.UI.Xaml.Input.KeyboardAccelerator
+            {
+                Key = Windows.System.VirtualKey.V,
+                Modifiers = Windows.System.VirtualKeyModifiers.Control
+            });
+            panel.Children.Add(paste);
             var choice = new ContentDialog
             {
                 Title = "Select Game Location",
-                Content = "Recommended: select the individual game's installation folder and let the manager find the executable. This also avoids Game Pass executable permission errors.\n\nIf selecting an executable, use the game file under <GameProject>\\Binaries\\Win64 (or WinGDK), usually ending in -Shipping.exe. The .exe in the top-level install folder is often only a launcher.\n\nExample: Stalker2\\Binaries\\Win64\\Stalker2-Win64-Shipping.exe, rather than the root Stalker2.exe. If a root launcher is selected, the manager will try to locate the real game executable automatically.",
+                Content = panel,
                 PrimaryButtonText = "Select Executable",
                 SecondaryButtonText = "Select Folder",
                 CloseButtonText = "Cancel",
                 XamlRoot = App.MainWindow.Content.XamlRoot
             };
-            var result = await choice.ShowAsync();
-            if (result == ContentDialogResult.None) return null;
 
-            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
-            if (result == ContentDialogResult.Secondary)
+            string transferred = null;
+            bool closed = false;
+            async Task TransferAsync(DataPackageView data)
             {
-                var picker = new Windows.Storage.Pickers.FolderPicker
+                if (!paste.IsEnabled || closed) return;
+                paste.IsEnabled = choice.IsPrimaryButtonEnabled = choice.IsSecondaryButtonEnabled = false;
+                try
                 {
-                    SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder
-                };
-                picker.FileTypeFilter.Add("*");
-                WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
-                var folder = await picker.PickSingleFolderAsync().AsTask();
-                if (folder == null) return null;
-                var selectedFolder = folder.Path;
-                return await Task.Run(() =>
+                    var path = await ReadManualGamePathAsync(data ?? Clipboard.GetContent());
+                    if (closed) return;
+                    transferred = path;
+                    choice.Hide();
+                }
+                catch (Exception ex)
                 {
-                    // Games whose executable lives outside Binaries\Win* are recognised by their executable_directory.
-                    foreach (var config in GameDatabase.SupportedGames.Values
-                                 .Where(candidate => ExecutableDirectoryLayout.IsConfigured(candidate.executable_directory)))
-                    {
-                        var executable = ManualGameFolderResolver.TryResolveExecutableInDirectory(
-                            selectedFolder,
-                            DetectManualGamePlatform(selectedFolder),
-                            config.executable_directory,
-                            config.exe_path,
-                            config.executable_name);
-                        if (executable != null) return executable;
-                    }
-
-                    return ManualGameFolderResolver.ResolveExecutable(selectedFolder);
-                });
+                    hint.Text = string.IsNullOrWhiteSpace(ex.Message) ? "Could not read the selection." : ex.Message;
+                }
+                finally
+                {
+                    paste.IsEnabled = choice.IsPrimaryButtonEnabled = choice.IsSecondaryButtonEnabled = true;
+                }
             }
 
-            var filePicker = new Windows.Storage.Pickers.FileOpenPicker
+            choice.Closing += (_, _) => closed = true;
+            paste.Click += async (_, _) => await TransferAsync(null);
+            choice.AllowDrop = true;
+            choice.DragOver += (_, args) =>
             {
-                SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder
+                if (!args.DataView.Contains(StandardDataFormats.StorageItems) && !args.DataView.Contains(StandardDataFormats.Text)) return;
+                args.AcceptedOperation = DataPackageOperation.Copy;
+                args.Handled = true;
+            };
+            choice.Drop += async (_, args) =>
+            {
+                args.Handled = true;
+                var deferral = args.GetDeferral();
+                try { await TransferAsync(args.DataView); }
+                finally { deferral.Complete(); }
+            };
+
+            var result = await choice.ShowAsync();
+            if (result == ContentDialogResult.None) return transferred;
+
+            // Windows.Storage.Pickers cannot open when UPM runs elevated.
+            var windowId = App.MainWindow.AppWindow.Id;
+            if (result == ContentDialogResult.Secondary)
+            {
+                var picker = new DesktopPickers.FolderPicker(windowId)
+                {
+                    SuggestedStartLocation = DesktopPickers.PickerLocationId.ComputerFolder
+                };
+                return (await picker.PickSingleFolderAsync())?.Path;
+            }
+            var filePicker = new DesktopPickers.FileOpenPicker(windowId)
+            {
+                SuggestedStartLocation = DesktopPickers.PickerLocationId.ComputerFolder
             };
             filePicker.FileTypeFilter.Add(".exe");
-            WinRT.Interop.InitializeWithWindow.Initialize(filePicker, hwnd);
-            var file = await filePicker.PickSingleFileAsync().AsTask();
-            return file?.Path;
+            return (await filePicker.PickSingleFileAsync())?.Path;
+        }
+
+        private static async Task<string> PickManualGameExecutableAsync(string selectedPath)
+        {
+            selectedPath ??= await PickManualGamePathAsync();
+            if (selectedPath == null) return null;
+
+            return await Task.Run(() =>
+            {
+                if (!Directory.Exists(selectedPath)) return selectedPath;
+
+                // Games whose executable lives outside Binaries\Win* are recognised by their executable_directory.
+                foreach (var config in GameDatabase.SupportedGames.Values
+                             .Where(candidate => ExecutableDirectoryLayout.IsConfigured(candidate.executable_directory)))
+                {
+                    var executable = ManualGameFolderResolver.TryResolveExecutableInDirectory(
+                        selectedPath,
+                        DetectManualGamePlatform(selectedPath),
+                        config.executable_directory,
+                        config.exe_path,
+                        config.executable_name);
+                    if (executable != null) return executable;
+                }
+
+                return ManualGameFolderResolver.ResolveExecutable(selectedPath);
+            });
         }
 
         private async Task AddUnsupportedGameAsync(string selectedExecutablePath)

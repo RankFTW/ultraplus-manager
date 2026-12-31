@@ -5,6 +5,25 @@ namespace UltraPlusModManager.Services
 {
     public static class ManualGameFolderResolver
     {
+        // File managers can supply a shell item or a quoted path via Copy as path.
+        public static string ValidateSelection(string input)
+        {
+            var path = input?.Trim();
+            if (path?.Length >= 2 && path[0] == '"' && path[^1] == '"')
+                path = path[1..^1];
+
+            if (!string.IsNullOrWhiteSpace(path) && path.IndexOfAny(new[] { '\r', '\n', '"', '\0' }) < 0
+                && Path.IsPathFullyQualified(path))
+            {
+                path = Path.GetFullPath(path);
+                if (Directory.Exists(path) && Directory.GetParent(path) != null) return path;
+                if (string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase)
+                    && File.Exists(path)) return path;
+            }
+
+            throw new InvalidOperationException("Choose one game installation folder or an existing .exe file.");
+        }
+
         /// <summary>
         /// Finds the executable that loads UE4SS under a user-selected install folder.
         /// When <paramref name="executableDirectory"/> is set (a game's <c>executable_directory</c>),

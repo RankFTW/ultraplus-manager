@@ -45,6 +45,12 @@ namespace UltraPlusModManager.Views
         public MainPage()
         {
             this.InitializeComponent();
+
+            // Receive file drops even over controls that handle drag events themselves.
+            AllowDrop = true;
+            AddHandler(DragOverEvent, new DragEventHandler(ManualGame_DragOver), true);
+            AddHandler(DropEvent, new DragEventHandler(ManualGame_Drop), true);
+
             this.DataContext = App.SharedViewModel ?? new MainViewModel();
 
             _fontViewReloadTimer = DispatcherQueue.CreateTimer();
@@ -865,11 +871,58 @@ namespace UltraPlusModManager.Views
             }
         }
 
+        private bool _addingDroppedGame;
+
+        private void ManualGame_DragOver(object sender, DragEventArgs args)
+        {
+            // Leave text drags to search and settings fields.
+            if (_addingDroppedGame || !args.DataView.Contains(StandardDataFormats.StorageItems)) return;
+            args.AcceptedOperation = DataPackageOperation.Copy;
+            args.DragUIOverride.Caption = "Add game";
+            args.Handled = true;
+        }
+
+        private async void ManualGame_Drop(object sender, DragEventArgs args)
+        {
+            if (_addingDroppedGame || !args.DataView.Contains(StandardDataFormats.StorageItems)) return;
+            args.Handled = true;
+            _addingDroppedGame = true;
+            try
+            {
+                string path;
+                var deferral = args.GetDeferral();
+                try { path = await MainViewModel.ReadManualGamePathAsync(args.DataView); }
+                finally { deferral.Complete(); }
+
+                await ViewModel.AddManualGame(path);
+            }
+            catch (Exception ex)
+            {
+                await new ContentDialog
+                {
+                    Title = "Error Adding Game",
+                    Content = string.IsNullOrWhiteSpace(ex.Message) ? "Could not read the selection." : ex.Message,
+                    CloseButtonText = "OK",
+                    XamlRoot = XamlRoot
+                }.ShowAsync();
+            }
+            finally { _addingDroppedGame = false; }
+        }
+
+        private static void OpenFolder(string path)
+        {
+            // Let the shell use the registered folder handler, including Directory Opus.
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.GetFullPath(path))
+            {
+                UseShellExecute = true
+            })?.Dispose();
+        }
+
         private void OpenGameFolder_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
             if (ViewModel.SelectedGame?.Path != null && System.IO.Directory.Exists(ViewModel.SelectedGame.Path))
             {
-                System.Diagnostics.Process.Start("explorer.exe", ViewModel.SelectedGame.Path);
+                OpenFolder(ViewModel.SelectedGame.Path);
             }
         }
 
@@ -884,7 +937,7 @@ namespace UltraPlusModManager.Views
 
             if (!string.IsNullOrEmpty(ue4ssPath) && System.IO.Directory.Exists(ue4ssPath))
             {
-                System.Diagnostics.Process.Start("explorer.exe", ue4ssPath);
+                OpenFolder(ue4ssPath);
             }
         }
 

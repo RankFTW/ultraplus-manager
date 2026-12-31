@@ -63,6 +63,26 @@ public sealed class ManualGameFolderResolverTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => ManualGameFolderResolver.ResolveExecutable(_root));
     }
 
+    [Fact]
+    public void AcceptsCopiedFolderAndQuotedExecutablePaths()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "Game & DLC")).FullName;
+        var exe = Path.Combine(folder, "Game.EXE");
+        File.WriteAllText(exe, "");
+        Assert.Equal(folder, ManualGameFolderResolver.ValidateSelection(folder));
+        Assert.Equal(exe, ManualGameFolderResolver.ValidateSelection($"\"{exe}\"\r\n"));
+    }
+
+    [Fact]
+    public void RejectsMultipleItemsNonExecutablesAndMissingPaths()
+    {
+        Directory.CreateDirectory(_root);
+        var doc = Path.Combine(_root, "readme.txt");
+        File.WriteAllText(doc, "");
+        foreach (var path in new[] { "", "Game.exe", Path.GetPathRoot(_root)!, doc, doc + ".exe", $"\"{_root}\"\r\n\"{_root}\"" })
+            Assert.Throws<InvalidOperationException>(() => ManualGameFolderResolver.ValidateSelection(path));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root)) Directory.Delete(_root, true);
