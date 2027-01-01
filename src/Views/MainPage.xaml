@@ -233,7 +233,7 @@
                     <Button Command="{Binding AddManualGameCommand}"
                             MinHeight="32" HorizontalAlignment="Stretch"
                             AutomationProperties.Name="Add Manual Game"
-                            ToolTipService.ToolTip="Select a game or drop its .exe or installation folder anywhere in the main window. Unsupported games can use the UE4 or UE5 generic mod.">
+                            ToolTipService.ToolTip="Drop a game .exe or folder to add it, or drop an Ultra+ ZIP or 7z from your PC or Discord to install it. Unsupported games can use the UE4 or UE5 generic mod.">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE710;" FontSize="14"/>
                             <TextBlock Text="Add Manual Game"/>
@@ -616,7 +616,7 @@
                                                                 Click="InstallAddon_Click" Tag="{Binding}"/>
                                                         <Button Content="Update" MinWidth="100" MinHeight="28" Padding="12,4" Margin="0,0,8,0"
                                                                 Background="{Binding HasVersionMismatch, Converter={StaticResource BoolToBrushConverter}}"
-                                                                Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                                Visibility="{Binding ShowUpdate, Converter={StaticResource BoolToVisibilityConverter}}"
                                                                 Tag="{Binding}">
                                                             <Button.Flyout>
                                                                 <MenuFlyout>

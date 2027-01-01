@@ -8,6 +8,8 @@ namespace UltraPlusModManager.Models
         public string FileName { get; set; }
         public string Description { get; set; }
         public bool IsInstalled { get; set; }
+        public bool IsStandalone { get; set; }
+        public bool ShowUpdate => IsInstalled && !IsStandalone;
         public string InstalledVersion { get; set; }
         public string AvailableVersion { get; set; }
         public bool HasVersionMismatch => IsInstalled && !string.IsNullOrEmpty(AvailableVersion) && IsNewerVersion(AvailableVersion, InstalledVersion);

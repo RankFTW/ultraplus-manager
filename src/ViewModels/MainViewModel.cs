@@ -1121,7 +1121,7 @@ namespace UltraPlusModManager.ViewModels
 
 
             RefreshGamesCommand = new RelayCommand(async () => await RefreshGamesAsync(reloadGameData: true));
-            InstallModCommand = new RelayCommand(() => InstallMod());
+            InstallModCommand = new RelayCommand(async () => await InstallModAsync());
             DismissNewSettingsCommand = new RelayCommand(() =>
             {
                 if (SelectedGame == null || _newSettingsTracker == null) return;
@@ -1862,24 +1862,80 @@ namespace UltraPlusModManager.ViewModels
             }
         }
 
-        private async void InstallMod()
+        internal async Task<Game> ResolveDropTargetAsync(DroppedMod archive)
         {
-            if (SelectedGame == null) return;
-            
-            await _guidanceService.ShowInstallModGuidanceAsync();
-            
+            var matches = _allGames.Where(archive.Matches).ToList();
+            if (matches.Count == 0 && _allGames.FirstOrDefault(g => archive.Matches(g, platformRequired: false)) is Game otherStore)
+            {
+                var variant = otherStore.Platform == "GamePass" ? "the -gamepass archive" : "the archive without -gamepass";
+                throw new InvalidDataException($"{otherStore.DisplayName} is installed through {otherStore.Platform}. Drop {variant} for this game.");
+            }
+            if (matches.Count == 0 && archive.CanInspectStandalone)
+            {
+                // Inspect the actual package before offering unrelated games. A full game
+                // build (including one for the wrong store) must never use this fallback.
+                IsLoading = true;
+                try
+                {
+                    if (!await _modService.PrepareDropAsync(archive)) return null;
+                    if (await Task.Run(archive.DetectStandalone))
+                    {
+                        var candidates = _allGames.Where(archive.Matches).ToArray();
+                        matches = await Task.Run(() => candidates.Where(g => DroppedMod.Ue4ssDirectory(g) != null).ToList());
+                        if (matches.Count == 0)
+                            throw new InvalidDataException("Install UE4SS for a game before adding this standalone mod.");
+                    }
+                }
+                finally { IsLoading = false; }
+            }
+            if (matches.Count == 0)
+                throw new InvalidDataException($"No installed game matches {archive.FileName}.\n\nCheck the game name, mod source and Game Pass version, or add the game first.");
+            if (matches.Count == 1 && archive.StandaloneName == null) return matches[0];
+
+            // Generic UE builds and standalone UE4SS add-ons can have many valid targets.
+            var choices = new ComboBox { PlaceholderText = "Select a game", HorizontalAlignment = HorizontalAlignment.Stretch };
+            foreach (var game in matches)
+                choices.Items.Add($"{game.DisplayName} ({game.Platform}) — {game.Path}");
+            var dialog = new ContentDialog
+            {
+                Title = archive.StandaloneName == null ? "Choose a game for this archive" : $"Choose a game for {archive.StandaloneName}",
+                Content = new StackPanel
+                {
+                    Spacing = 12,
+                    Children = { new TextBlock { Text = archive.FileName, TextWrapping = TextWrapping.Wrap }, choices }
+                },
+                PrimaryButtonText = "Continue",
+                IsPrimaryButtonEnabled = false,
+                CloseButtonText = "Cancel",
+                XamlRoot = App.MainWindow.Content.XamlRoot
+            };
+            choices.SelectionChanged += (_, _) => dialog.IsPrimaryButtonEnabled = choices.SelectedIndex >= 0;
+            return await dialog.ShowAsync() == ContentDialogResult.Primary ? matches[choices.SelectedIndex] : null;
+        }
+
+        internal async Task InstallModAsync(DroppedMod archive = null)
+        {
+            var target = SelectedGame;
+            if (target == null || IsLoading) return;
+            if (archive == null) await _guidanceService.ShowInstallModGuidanceAsync();
+
             IsLoading = true;
             try
             {
                 try
                 {
-                    var success = await _modService.InstallMod(SelectedGame);
+                    var success = await _modService.InstallMod(target, archive);
                     if (success)
                     {
-                        // Re-detect UltraPlus components
-                        var (hasPak, hasUE4SS, _) = _gameDetectionService.CheckUltraPlusComponents(SelectedGame, SelectedGame.Name);
-                        SelectedGame.UpdateUltraPlusStatus(hasPak, hasUE4SS);
-                        
+                        if (archive?.StandaloneName != null || archive?.FindAddon(target) != null)
+                        {
+                            await LoadAddonsAsync();
+                            return;
+                        }
+                        var (hasPak, hasUE4SS, _) = _gameDetectionService.CheckUltraPlusComponents(target, target.Name);
+                        target.UpdateUltraPlusStatus(hasPak, hasUE4SS);
+                        if (!ReferenceEquals(target, SelectedGame)) return;
+
                         OnPropertyChanged(nameof(SelectedGame));
                         OnPropertyChanged(nameof(CanInstall));
                         OnPropertyChanged(nameof(CanUpdate));
@@ -3309,7 +3365,7 @@ namespace UltraPlusModManager.ViewModels
                             if (addonRegistry != null && addonRegistry.TryGetValue(targetGame.Name, out var installedAddons))
                             {
                                 var installedAddon = installedAddons
-                                    .Where(a => a.Version != null &&
+                                    .Where(a => a.Ue4ssAddonName == null && a.Version != null &&
                                                 !string.IsNullOrEmpty(addon.FileName) &&
                                                 ModVersionService.VersionMatchesAddon(a.Version, addon.FileName))
                                     .OrderByDescending(a => a.InstallDate)
@@ -3359,6 +3415,22 @@ namespace UltraPlusModManager.ViewModels
 
                             if (currentVersion != _addonLoadVersion) return;
                             Addons.Add(newAddon);
+                        }
+                    }
+
+                    if (addonRegistry != null && addonRegistry.TryGetValue(targetGame.Name, out var records))
+                    {
+                        foreach (var entry in records.Where(r => !string.IsNullOrWhiteSpace(r.Ue4ssAddonName)))
+                        {
+                            Addons.Add(new GameAddon
+                            {
+                                Name = entry.Ue4ssAddonName,
+                                FileName = entry.Ue4ssAddonName,
+                                IsInstalled = true,
+                                IsStandalone = true,
+                                InstalledVersion = entry.Version,
+                                Description = "Standalone UE4SS add-on. Drop a newer archive to update it."
+                            });
                         }
                     }
 

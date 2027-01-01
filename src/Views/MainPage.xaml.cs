@@ -871,42 +871,103 @@ namespace UltraPlusModManager.Views
             }
         }
 
-        private bool _addingDroppedGame;
+        private bool _handlingDrop;
+
+        private bool CanReceiveDrop(DragEventArgs args)
+        {
+            var data = args.DataView;
+            return !_handlingDrop && !ViewModel.IsLoading &&
+                (data.Contains(StandardDataFormats.StorageItems) || data.Contains(StandardDataFormats.WebLink)
+                || (data.Contains(StandardDataFormats.Text) && !args.Handled));
+        }
 
         private void ManualGame_DragOver(object sender, DragEventArgs args)
         {
-            // Leave text drags to search and settings fields.
-            if (_addingDroppedGame || !args.DataView.Contains(StandardDataFormats.StorageItems)) return;
+            if (!CanReceiveDrop(args)) return;
             args.AcceptedOperation = DataPackageOperation.Copy;
-            args.DragUIOverride.Caption = "Add game";
+            args.DragUIOverride.Caption = "Add game or install Ultra+";
             args.Handled = true;
+        }
+
+        private static async Task<(string GamePath, Services.DroppedMod Mod)> ReadDropAsync(DataPackageView data)
+        {
+            // Discord can supply the same attachment as a virtual shortcut, a link and text.
+            Uri attachment = null;
+            if (data.Contains(StandardDataFormats.WebLink))
+                attachment = Services.DiscordArchive.Parse((await data.GetWebLinkAsync())?.AbsoluteUri);
+            if (attachment == null && data.Contains(StandardDataFormats.Text))
+                attachment = Services.DiscordArchive.Parse(await data.GetTextAsync());
+
+            // Discord may advertise a virtual file that cannot be materialized. Prefer
+            // its signed attachment URL before asking Windows to create that file.
+            if (attachment != null) return (null, new Services.DroppedMod(null, attachment));
+            if (data.Contains(StandardDataFormats.StorageItems))
+            {
+                var items = await data.GetStorageItemsAsync();
+                if (items.Count > 1) throw new InvalidDataException("Drop one game or Ultra+ archive at a time.");
+                if (items.Count == 1 && !string.IsNullOrEmpty(items[0].Path))
+                {
+                    var path = items[0].Path;
+                    bool folder = items[0] is Windows.Storage.StorageFolder;
+                    if (!folder && Services.ModArchive.HasSupportedExtension(path))
+                        return (null, new Services.DroppedMod(path));
+                    if (folder || !path.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
+                        return (await Task.Run(() => Services.ManualGameFolderResolver.ValidateSelection(path)), null);
+                    attachment = await Task.Run(() =>
+                    {
+                        using var stream = File.OpenRead(path);
+                        if (stream.Length > 65536) throw new InvalidDataException("Invalid Internet shortcut.");
+                        using var reader = new StreamReader(stream);
+                        return Services.DiscordArchive.Parse(reader.ReadToEnd());
+                    });
+                }
+            }
+
+            if (attachment != null) return (null, new Services.DroppedMod(null, attachment));
+            if (data.Contains(StandardDataFormats.WebLink) || data.Contains(StandardDataFormats.StorageItems))
+                throw new InvalidDataException("Drop the ZIP or 7z attachment from Discord, or download it and drop the local file.");
+            return (null, null); // Ordinary text belongs to the search and settings fields.
         }
 
         private async void ManualGame_Drop(object sender, DragEventArgs args)
         {
-            if (_addingDroppedGame || !args.DataView.Contains(StandardDataFormats.StorageItems)) return;
+            if (!CanReceiveDrop(args)) return;
             args.Handled = true;
-            _addingDroppedGame = true;
+            _handlingDrop = true;
             try
             {
-                string path;
+                (string GamePath, Services.DroppedMod Mod) drop;
                 var deferral = args.GetDeferral();
-                try { path = await MainViewModel.ReadManualGamePathAsync(args.DataView); }
+                try { drop = await ReadDropAsync(args.DataView); }
                 finally { deferral.Complete(); }
 
-                await ViewModel.AddManualGame(path);
+                if (drop.Mod != null)
+                {
+                    using var archive = drop.Mod;
+                    var target = await ViewModel.ResolveDropTargetAsync(archive);
+                    if (target == null) return;
+                    if (ContentFrame.Visibility == Visibility.Visible) NavigateBack();
+                    if (!ViewModel.Games.Contains(target)) ViewModel.SearchText = "";
+                    ViewModel.SelectedGame = target;
+                    GamesListView.ScrollIntoView(target);
+                    await ViewModel.InstallModAsync(archive);
+                }
+                else if (drop.GamePath != null)
+                {
+                    await ViewModel.AddManualGame(drop.GamePath);
+                }
             }
             catch (Exception ex)
             {
                 await new ContentDialog
                 {
-                    Title = "Error Adding Game",
+                    Title = "Could not open dropped item",
                     Content = string.IsNullOrWhiteSpace(ex.Message) ? "Could not read the selection." : ex.Message,
                     CloseButtonText = "OK",
                     XamlRoot = XamlRoot
                 }.ShowAsync();
             }
-            finally { _addingDroppedGame = false; }
+            finally { _handlingDrop = false; }
         }
 
         private static void OpenFolder(string path)

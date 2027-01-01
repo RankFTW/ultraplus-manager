@@ -9,6 +9,8 @@ namespace UltraPlusModManager.Models
         public DateTime InstallDate { get; set; }
         public List<string> InstalledFiles { get; set; } = new();
         public string Version { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string Ue4ssAddonName { get; set; }
     }
     
     public class InstallRegistry

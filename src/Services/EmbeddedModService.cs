@@ -49,7 +49,7 @@ namespace UltraPlusModManager.Services
             _dataService = dataService ?? new DataPersistenceService();
         }
 
-        public async Task<bool> InstallMod(Game game)
+        public async Task<bool> InstallMod(Game game, DroppedMod dropped = null)
         {
             if (!string.IsNullOrWhiteSpace(game.ModSourceError))
                 throw new InvalidOperationException(game.ModSourceError);
@@ -57,13 +57,16 @@ namespace UltraPlusModManager.Services
             // Start refreshing manifests immediately when the user clicks Install/Update so the
             // version list is ready when they pick Download Latest (and updates are still surfaced
             // if they browse a local archive or cancel). Concurrent calls coalesce in UpdateService.
-            _ = PrefetchManifestsAsync();
+            if (dropped == null) _ = PrefetchManifestsAsync();
 
             Windows.Storage.StorageFile file = null;
             bool skipUE4SS = false;
             bool downloadFromS3 = false;
             
-            if (game.Config?.install_root_only != true)
+            var addon = dropped?.FindAddon(game);
+            var addonName = dropped?.StandaloneName ?? addon?.Name;
+            bool supportsUE4SS = game.Config?.install_root_only != true && addonName == null;
+            if (supportsUE4SS || dropped != null)
             {
                 var stackPanel = new Microsoft.UI.Xaml.Controls.StackPanel();
                 var checkBox = new Microsoft.UI.Xaml.Controls.CheckBox()
@@ -72,15 +75,20 @@ namespace UltraPlusModManager.Services
                     IsChecked = LoadSkipUE4SSPreference(game.Name),
                     Margin = new Microsoft.UI.Xaml.Thickness(0, 10, 0, 0)
                 };
-                stackPanel.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock() { Text = "Choose installation method:" });
-                stackPanel.Children.Add(checkBox);
+                stackPanel.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock
+                {
+                    TextWrapping = TextWrapping.Wrap,
+                    Text = dropped == null ? "Choose installation method:" :
+                        $"{dropped.FileName}\n{dropped.Attachment?.Host ?? "Local file"}\n\n{game.DisplayName} ({game.Platform})\n{game.Path}\n\nOnly install archives from sources you trust."
+                });
+                if (supportsUE4SS) stackPanel.Children.Add(checkBox);
                 
                 var optionsDialog = new Microsoft.UI.Xaml.Controls.ContentDialog()
                 {
-                    Title = "Install Ultra+ Mod",
+                    Title = dropped == null ? "Install Ultra+ Mod" : $"Install {addonName ?? "Ultra+"} for {game.DisplayName}?",
                     Content = stackPanel,
-                    PrimaryButtonText = "Download Latest",
-                    SecondaryButtonText = "Browse File",
+                    PrimaryButtonText = dropped == null ? "Download Latest" : dropped.ArchivePath != null ? "Install" : "Download and install",
+                    SecondaryButtonText = dropped == null ? "Browse File" : "",
                     CloseButtonText = "Cancel",
                     XamlRoot = App.MainWindow.Content.XamlRoot
                 };
@@ -88,8 +96,9 @@ namespace UltraPlusModManager.Services
                 var result = await optionsDialog.ShowAsync();
                 if (result == Microsoft.UI.Xaml.Controls.ContentDialogResult.None) return false;
                 
-                skipUE4SS = checkBox.IsChecked == true;
-                SaveSkipUE4SSPreference(game.Name, skipUE4SS);
+                skipUE4SS = supportsUE4SS && checkBox.IsChecked == true;
+                if (supportsUE4SS) SaveSkipUE4SSPreference(game.Name, skipUE4SS);
+                if (dropped != null) return await InstallDroppedModAsync(game, dropped, skipUE4SS);
                 downloadFromS3 = result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary;
                 
                 if (!downloadFromS3)
@@ -140,6 +149,101 @@ namespace UltraPlusModManager.Services
             return await InstallFromFileWithPicker(game, file, skipUE4SS);
         }
         
+        internal async Task<bool> PrepareDropAsync(DroppedMod dropped)
+        {
+            if (dropped.ArchivePath != null) return true;
+            using var transfer = new ArchiveTransferDialog(dropped.FileName, App.MainWindow.Content.XamlRoot);
+            transfer.ShowDownloading();
+            try
+            {
+                var temp = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+                await Task.Run(() => DiscordArchive.DownloadAsync(dropped.Attachment, temp, transfer.CancellationToken, transfer.Progress));
+                dropped.DownloadedPath = temp;
+                return !transfer.CancellationToken.IsCancellationRequested;
+            }
+            catch (OperationCanceledException) when (transfer.CancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+            finally { await transfer.CloseAsync(); }
+        }
+
+        private async Task<bool> InstallDroppedModAsync(Game game, DroppedMod dropped, bool skipUE4SS)
+        {
+            if (!dropped.Matches(game)) throw new InvalidDataException("The archive does not match this game or platform.");
+            if (!await PrepareDropAsync(dropped)) return false;
+            using var transfer = new ArchiveTransferDialog(dropped.FileName, App.MainWindow.Content.XamlRoot);
+            try
+            {
+                if ((await Task.Run(game.ProbeStatus)).IsRunning)
+                    throw new InvalidOperationException($"Close {game.DisplayName} before installing Ultra+.");
+                transfer.CancellationToken.ThrowIfCancellationRequested();
+                var path = dropped.ArchivePath;
+                if (dropped.StandaloneName != null)
+                {
+                    transfer.ShowInstalling();
+                    return await Task.Run(() => InstallStandaloneAddon(game, dropped, transfer.Progress, transfer.CancellationToken));
+                }
+                var version = ExtractVersionFromFilename(dropped.FileName);
+                if (dropped.FindAddon(game) is GameAddon addon)
+                {
+                    // Keep the registry name recognizable even if Discord replaced spaces.
+                    var name = $"{game.Name} {addon.FileName} Ultra Plus v{version}{Path.GetExtension(dropped.FileName)}";
+                    transfer.ShowInstalling();
+                    return await InstallAddonFromArchive(game, path, name, transfer.Progress, transfer.CancellationToken);
+                }
+                return await InstallModFromFile(game, path, version, transfer, skipUE4SS, fromDrop: true);
+            }
+            catch (OperationCanceledException) when (transfer.CancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+            finally
+            {
+                await transfer.CloseAsync();
+            }
+        }
+
+        private bool InstallStandaloneAddon(Game game, DroppedMod dropped, IProgress<ArchiveTransferProgress> progress,
+            System.Threading.CancellationToken token)
+        {
+            var dir = DroppedMod.Ue4ssDirectory(game)
+                ?? throw new InvalidOperationException("UE4SS is no longer installed for this game.");
+            using var archive = ModArchive.Open(dropped.ArchivePath);
+            var layout = Ue4ssAddonLayout.Detect(archive.Files);
+            if (layout == null || layout.Name != dropped.StandaloneName)
+                throw new InvalidDataException("The add-on archive changed. Drop it again.");
+
+            var registry = _dataService.LoadData<Dictionary<string, List<InstallMetadata>>>("addon_registry.json");
+            if (!registry.TryGetValue(game.Name, out var records))
+                registry[game.Name] = records = new List<InstallMetadata>();
+            var previous = records.FirstOrDefault(r => string.Equals(r.Ue4ssAddonName, layout.Name, StringComparison.OrdinalIgnoreCase));
+            var tracked = new HashSet<string>(previous?.InstalledFiles ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
+            using var transaction = new ArchiveInstallTransaction();
+            var installed = ExtractArchiveToDisk(archive, entry =>
+            {
+                var target = layout.Destination(dir, entry);
+                if (target != null && File.Exists(target) && !tracked.Contains(target))
+                    throw new IOException($"This file is managed outside UPM. Back it up and remove it before installing.\n{target}");
+                return target;
+            }, transaction, progress, token);
+            token.ThrowIfCancellationRequested();
+            if (installed.Count == 0) throw new InvalidDataException("No add-on files found.");
+            tracked.UnionWith(installed);
+            if (previous != null) records.Remove(previous);
+            records.Add(new InstallMetadata
+            {
+                GameKey = game.Name,
+                Ue4ssAddonName = layout.Name,
+                Version = dropped.FileName,
+                InstallDate = DateTime.Now,
+                InstalledFiles = tracked.ToList()
+            });
+            _dataService.SaveData("addon_registry.json", registry);
+            transaction.Commit();
+            return true;
+        }
+
         public async Task<bool> InstallRayReconstructionDll(Game game)
         {
             var dllDir = GamePathService.FindDlssDllDirectory(game, _pathService);
@@ -379,7 +483,7 @@ namespace UltraPlusModManager.Services
         /// extraction progress in <paramref name="transferDialog"/> and closing it afterwards.
         /// Avoids loading the entire archive into memory.
         /// </summary>
-        private async Task<bool> InstallModFromFile(Game game, string archiveFilePath, string version, ArchiveTransferDialog transferDialog, bool skipUE4SS)
+        private async Task<bool> InstallModFromFile(Game game, string archiveFilePath, string version, ArchiveTransferDialog transferDialog, bool skipUE4SS, bool fromDrop = false)
         {
             try
             {
@@ -392,7 +496,7 @@ namespace UltraPlusModManager.Services
                 try
                 {
                     result = await Task.Run(() => InstallModFiles(
-                        game, archiveFilePath, version, skipUE4SS, transferDialog.Progress, transferDialog.CancellationToken));
+                        game, archiveFilePath, version, skipUE4SS, transferDialog.Progress, transferDialog.CancellationToken, fromDrop));
                 }
                 finally
                 {
@@ -640,7 +744,8 @@ namespace UltraPlusModManager.Services
             string version,
             bool skipUE4SS,
             IProgress<ArchiveTransferProgress> progress,
-            System.Threading.CancellationToken cancellationToken)
+            System.Threading.CancellationToken cancellationToken,
+            bool fromDrop)
         {
             // Rolls back on any exit without Commit: files written so far are removed and the
             // files they replaced are restored, so cancelling or failing leaves the prior install.
@@ -729,6 +834,9 @@ namespace UltraPlusModManager.Services
                 {
                     throw new Exception("The mod archive appears to be empty or corrupted.");
                 }
+
+                if (fromDrop && (!DroppedMod.ContainsUltraPlusFiles(archive.Files) || Ue4ssAddonLayout.Detect(archive.Files) != null))
+                    throw new InvalidDataException("This archive does not contain recognizable Ultra+ mod files.");
 
                 var incomingUE4SSSignatureFiles = GetArchiveUE4SSSignaturePaths(archive, ResolveInstallPath);
                 
@@ -1172,7 +1280,9 @@ namespace UltraPlusModManager.Services
                 }
                 
                 var gameAddons = registry[game.Name];
-                var addonToRemove = gameAddons.FirstOrDefault(a => ModVersionService.VersionMatchesAddon(a.Version, addon.FileName));
+                var addonToRemove = gameAddons.FirstOrDefault(a => addon.IsStandalone
+                    ? string.Equals(a.Ue4ssAddonName, addon.FileName, StringComparison.OrdinalIgnoreCase)
+                    : a.Ue4ssAddonName == null && ModVersionService.VersionMatchesAddon(a.Version, addon.FileName));
                 
                 if (addonToRemove == null)
                 {
@@ -1240,7 +1350,7 @@ namespace UltraPlusModManager.Services
             
             // Remove old versions that have the same installed files (same pak names)
             var newPakNames = installedFiles.Select(f => Path.GetFileNameWithoutExtension(f).Split('.')[0]).ToHashSet();
-            registry[game.Name].RemoveAll(a => 
+            registry[game.Name].RemoveAll(a => a.Ue4ssAddonName == null &&
                 a.InstalledFiles.Any(f => newPakNames.Contains(Path.GetFileNameWithoutExtension(f).Split('.')[0])));
             
             registry[game.Name].Add(new InstallMetadata
