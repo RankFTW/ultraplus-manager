@@ -2017,6 +2017,7 @@ namespace UltraPlusModManager.ViewModels
                     OnPropertyChanged(nameof(CanUpdate));
                     OnPropertyChanged(nameof(ShowConfig));
                     ConfigSettings.Clear();
+                    await LoadAddonsAsync();
                 }
                 else
                 {
@@ -3418,9 +3419,19 @@ namespace UltraPlusModManager.ViewModels
                         }
                     }
 
-                    if (addonRegistry != null && addonRegistry.TryGetValue(targetGame.Name, out var records))
+                    if (currentVersion != _addonLoadVersion) return;
+                    if (addonRegistry != null && addonRegistry.TryGetValue(targetGame.Name, out var records)
+                        && records.Any(r => !string.IsNullOrWhiteSpace(r.Ue4ssAddonName)))
                     {
-                        foreach (var entry in records.Where(r => !string.IsNullOrWhiteSpace(r.Ue4ssAddonName)))
+                        var standalone = await Task.Run(() =>
+                        {
+                            var dir = DroppedMod.Ue4ssDirectory(targetGame);
+                            return records.Where(r => !string.IsNullOrWhiteSpace(r.Ue4ssAddonName) &&
+                                r.InstalledFiles.Any(path => Ue4ssAddonLayout.IsTrackedPathSafe(dir, r.Ue4ssAddonName, path)
+                                    && File.Exists(path))).ToList();
+                        });
+                        if (currentVersion != _addonLoadVersion) return;
+                        foreach (var entry in standalone)
                         {
                             Addons.Add(new GameAddon
                             {
@@ -5184,7 +5195,7 @@ namespace UltraPlusModManager.ViewModels
                                 if (addonRegistry != null && addonRegistry.TryGetValue(item.Name, out var installedAddons))
                                 {
                                     var installed = installedAddons
-                                        .Where(a => a.Version != null && ModVersionService.VersionMatchesAddon(a.Version, addonFileName))
+                                        .Where(a => a.Ue4ssAddonName == null && a.Version != null && ModVersionService.VersionMatchesAddon(a.Version, addonFileName))
                                         .OrderByDescending(a => a.InstallDate)
                                         .FirstOrDefault();
                                     if (installed != null)

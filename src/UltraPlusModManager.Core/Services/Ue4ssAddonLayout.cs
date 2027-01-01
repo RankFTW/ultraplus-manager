@@ -38,9 +38,7 @@ namespace UltraPlusModManager.Services
             {
                 var path = file.FullName.Replace('\\', '/');
                 var segments = path.Split('/');
-                if (segments.Any(part => part.Length == 0 || part.EndsWith('.') || part.EndsWith(' ')
-                    || part.Any(c => char.IsControl(c) || "<>:\"|?*".Contains(c)) || DeviceName.IsMatch(part)))
-                    return null;
+                if (segments.Any(UnsafeSegment)) return null;
 
                 if (segments.Length <= 2 && RootDocument.IsMatch(segments[^1]))
                 {
@@ -82,6 +80,48 @@ namespace UltraPlusModManager.Services
                 RejectLink(path);
             }
             return path;
+        }
+
+        private static bool UnsafeSegment(string part) =>
+            string.IsNullOrEmpty(part) || part.EndsWith('.') || part.EndsWith(' ')
+            || part.Any(c => char.IsControl(c) || "<>:\"/\\|?*".Contains(c)) || DeviceName.IsMatch(part);
+
+        // Registry paths come from a previous install and may point to a different game,
+        // a renamed folder or a location now redirected by a junction.
+        internal static bool IsTrackedPathSafe(string ue4ssDir, string modName, string path)
+        {
+            if (string.IsNullOrWhiteSpace(ue4ssDir) || string.IsNullOrWhiteSpace(path)
+                || UnsafeSegment(modName) || modName.Equals("UltraPlusExtensions", StringComparison.OrdinalIgnoreCase)
+                || !Path.IsPathFullyQualified(ue4ssDir) || !Path.IsPathFullyQualified(path))
+                return false;
+
+            try
+            {
+                var root = Path.GetFullPath(ue4ssDir);
+                if (!Directory.Exists(root) || root.StartsWith(@"\\?\", StringComparison.Ordinal)
+                    || root.StartsWith(@"\\.\", StringComparison.Ordinal)) return false;
+
+                var prefix = Path.Combine(root, "Mods", modName) + Path.DirectorySeparatorChar;
+                path = path.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+                var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+                if (!path.StartsWith(prefix, comparison)) return false;
+                var parts = path[prefix.Length..].Split(Path.DirectorySeparatorChar);
+                if (parts.Any(UnsafeSegment)) return false;
+
+                RejectLink(root);
+                var current = root;
+                foreach (var part in new[] { "Mods", modName }.Concat(parts))
+                {
+                    current = Path.Combine(current, part);
+                    RejectLink(current);
+                }
+                return !Directory.Exists(current);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException
+                or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException)
+            {
+                return false;
+            }
         }
 
         private static void RejectLink(string path)

@@ -70,6 +70,20 @@ namespace UltraPlusModManager.Services
             content.CopyTo(output);
         }
 
+        /// <summary>Stages an obsolete file for removal. It stays recoverable until commit.</summary>
+        public void RemoveFile(string destinationPath)
+        {
+            if (_finished) throw new InvalidOperationException("The install transaction has already finished.");
+            if (_writtenSet.Contains(destinationPath))
+                throw new InvalidOperationException("Cannot remove a file installed by this transaction.");
+
+            var backupPath = destinationPath + _backupSuffix;
+            try { File.Move(destinationPath, backupPath); }
+            catch (FileNotFoundException) { return; }
+            catch (DirectoryNotFoundException) { return; }
+            _backups.Add((destinationPath, backupPath));
+        }
+
         public void Commit()
         {
             if (_finished) return;
@@ -115,7 +129,6 @@ namespace UltraPlusModManager.Services
                     if (File.Exists(backupPath))
                     {
                         ClearReadOnly(originalPath);
-                        ClearReadOnly(backupPath);
                         File.Move(backupPath, originalPath, overwrite: true);
                     }
                 }

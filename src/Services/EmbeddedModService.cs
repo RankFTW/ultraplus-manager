@@ -218,18 +218,39 @@ namespace UltraPlusModManager.Services
             if (!registry.TryGetValue(game.Name, out var records))
                 registry[game.Name] = records = new List<InstallMetadata>();
             var previous = records.FirstOrDefault(r => string.Equals(r.Ue4ssAddonName, layout.Name, StringComparison.OrdinalIgnoreCase));
-            var tracked = new HashSet<string>(previous?.InstalledFiles ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
+            // Previous paths may belong to another installation after a game moves.
+            // Never overwrite or remove a file on the strength of a stale record alone.
+            var tracked = (previous?.InstalledFiles ?? new List<string>())
+                .Where(path => Ue4ssAddonLayout.IsTrackedPathSafe(dir, layout.Name, path))
+                .Select(path => path.Replace('/', Path.DirectorySeparatorChar))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var preserved = new List<string>();
             using var transaction = new ArchiveInstallTransaction();
             var installed = ExtractArchiveToDisk(archive, entry =>
             {
                 var target = layout.Destination(dir, entry);
-                if (target != null && File.Exists(target) && !tracked.Contains(target))
-                    throw new IOException($"This file is managed outside UPM. Back it up and remove it before installing.\n{target}");
+                if (target != null && File.Exists(target))
+                {
+                    if (!tracked.Contains(target))
+                        throw new IOException($"This file is managed outside UPM. Back it up and remove it before installing.\n{target}");
+                    if (target.EndsWith(".ini", StringComparison.OrdinalIgnoreCase))
+                    {
+                        preserved.Add(target);
+                        return null;
+                    }
+                }
                 return target;
             }, transaction, progress, token);
             token.ThrowIfCancellationRequested();
             if (installed.Count == 0) throw new InvalidDataException("No add-on files found.");
-            tracked.UnionWith(installed);
+            installed.AddRange(preserved);
+            foreach (var obsolete in tracked.Except(installed, StringComparer.OrdinalIgnoreCase))
+            {
+                // Keep removed settings files for the user, but retire obsolete runtime files.
+                if (!obsolete.EndsWith(".ini", StringComparison.OrdinalIgnoreCase))
+                    transaction.RemoveFile(obsolete);
+            }
+            token.ThrowIfCancellationRequested();
             if (previous != null) records.Remove(previous);
             records.Add(new InstallMetadata
             {
@@ -237,7 +258,7 @@ namespace UltraPlusModManager.Services
                 Ue4ssAddonName = layout.Name,
                 Version = dropped.FileName,
                 InstallDate = DateTime.Now,
-                InstalledFiles = tracked.ToList()
+                InstalledFiles = installed
             });
             _dataService.SaveData("addon_registry.json", registry);
             transaction.Commit();
@@ -673,6 +694,10 @@ namespace UltraPlusModManager.Services
                     if (ue4ssPath != null && Directory.Exists(ue4ssPath))
                     {
                         Directory.Delete(ue4ssPath, true);
+                        var addons = dataService.LoadData<Dictionary<string, List<InstallMetadata>>>("addon_registry.json");
+                        if (addons.TryGetValue(game.Name, out var records) &&
+                            records.RemoveAll(record => record.Ue4ssAddonName != null) > 0)
+                            dataService.SaveData("addon_registry.json", addons);
                         System.Diagnostics.Debug.WriteLine($"Deleted UE4SS folder: {ue4ssPath}");
                     }
                     
@@ -1289,6 +1314,16 @@ namespace UltraPlusModManager.Services
                     throw new Exception($"No installation data found for addon '{addon.Name}'.");
                 }
                 
+                if (addon.IsStandalone)
+                {
+                    var dir = DroppedMod.Ue4ssDirectory(game);
+                    if (dir == null || addonToRemove.InstalledFiles.Any(path =>
+                        !Ue4ssAddonLayout.IsTrackedPathSafe(dir, addon.FileName, path)))
+                        throw new InvalidDataException("The saved add-on paths no longer match this game's UE4SS folder. No files were removed.");
+                    if ((await Task.Run(game.ProbeStatus)).IsRunning)
+                        throw new InvalidOperationException($"Close {game.DisplayName} before removing this add-on.");
+                }
+
                 var deletedFiles = 0;
                 var failedFiles = new List<string>();
                 var remainingFiles = new List<string>();

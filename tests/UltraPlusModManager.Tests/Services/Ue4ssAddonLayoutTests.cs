@@ -67,7 +67,46 @@ public sealed class Ue4ssAddonLayoutTests : IDisposable
         catch (IOException ex) when (OperatingSystem.IsWindows() && (ex.HResult & 0xffff) == 1314) { return; }
 
         Assert.Throws<InvalidDataException>(() => layout.Destination(_root, file));
+        Assert.False(Ue4ssAddonLayout.IsTrackedPathSafe(_root, "Addon", Path.Combine(link, "Addon", "dlls", "main.dll")));
     }
+
+    [Fact]
+    public void TrackedPathsMustReferToFilesInsideTheExactModFolder()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "Mods", "Addon", "dlls")).FullName;
+        var file = Path.Combine(folder, "main.dll");
+        File.WriteAllText(file, "existing");
+        Assert.True(Ue4ssAddonLayout.IsTrackedPathSafe(_root, "Addon", file));
+        Assert.True(Ue4ssAddonLayout.IsTrackedPathSafe(_root, "Addon", Path.Combine(folder, "missing.dll")));
+        Assert.False(Ue4ssAddonLayout.IsTrackedPathSafe(_root, "Addon", folder));
+        Assert.False(Ue4ssAddonLayout.IsTrackedPathSafe(_root, "Other", file));
+        Assert.False(Ue4ssAddonLayout.IsTrackedPathSafe(_root, "Addon", "Mods/Addon/dlls/main.dll"));
+        if (OperatingSystem.IsWindows())
+            Assert.True(Ue4ssAddonLayout.IsTrackedPathSafe(_root, "ADDON", file.Replace('\\', '/')));
+    }
+
+    [Theory]
+    [InlineData("Mods/AddonOther/main.dll")]
+    [InlineData("Mods/Addon/../Other/main.dll")]
+    [InlineData("Mods/Addon/dlls/../../Addon/main.dll")]
+    [InlineData("Mods/Addon/./main.dll")]
+    [InlineData("Mods/Addon/main.dll:Zone.Identifier")]
+    [InlineData("Mods/Addon/CON.txt")]
+    [InlineData("Mods/Addon/subdir./main.dll")]
+    [InlineData("Mods/Addon/main.dll ")]
+    [InlineData("Mods/Addon/NUL:")]
+    [InlineData("Mods/Addon/")]
+    [InlineData("UE4SS.dll")]
+    public void RejectsUnsafeRegistryPaths(string relative)
+        => Assert.False(Ue4ssAddonLayout.IsTrackedPathSafe(_root, "Addon", Path.Combine(_root, relative)));
+
+    [Theory]
+    [InlineData("../Other")]
+    [InlineData("Addon/nested")]
+    [InlineData("UltraPlusExtensions")]
+    [InlineData("CON")]
+    public void RejectsUnsafeRegistryModNames(string name)
+        => Assert.False(Ue4ssAddonLayout.IsTrackedPathSafe(_root, name, Path.Combine(_root, "Mods", name, "main.dll")));
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 }

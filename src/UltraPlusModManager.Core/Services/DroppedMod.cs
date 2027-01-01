@@ -65,8 +65,12 @@ namespace UltraPlusModManager.Services
             files.Any(file =>
             {
                 var path = file.FullName.Replace('\\', '/');
-                return path.Contains("UltraPlusExtensions/", StringComparison.OrdinalIgnoreCase)
-                    || Normalize(Path.GetFileName(path)).Contains("ultraplus");
+                // A readme or changelog alone is not a mod, even when named UltraPlus.
+                var extension = Path.GetExtension(path).ToLowerInvariant();
+                if (extension is "" or ".txt" or ".md" or ".rst" or ".pdf" or ".url") return false;
+                return path.StartsWith("UltraPlusExtensions/", StringComparison.OrdinalIgnoreCase)
+                    || path.Contains("/UltraPlusExtensions/", StringComparison.OrdinalIgnoreCase)
+                    || Normalize(Path.GetFileNameWithoutExtension(path)).Contains("ultraplus");
             });
 
         // Only route named add-ons explicitly listed for this game to the add-on installer.
@@ -78,10 +82,10 @@ namespace UltraPlusModManager.Services
         internal bool Matches(Game game, bool platformRequired)
         {
             if (StandaloneName != null)
-                return !_normalizedName.Contains("gamepass") || game.Platform == "GamePass";
+                return !platformRequired || !_normalizedName.Contains("gamepass") || game.Platform == "GamePass";
             if (string.IsNullOrEmpty(_gameKey) || game.Config == null) return false;
             if (FindAddon(game) != null)
-                return !_normalizedName.Contains("gamepass") || game.Platform == "GamePass";
+                return !platformRequired || !_normalizedName.Contains("gamepass") || game.Platform == "GamePass";
             var prefixes = game.Config.mod_filename_prefixes;
             if (prefixes?.Count > 0)
             {

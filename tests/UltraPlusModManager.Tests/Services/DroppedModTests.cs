@@ -60,6 +60,9 @@ public class DroppedModTests
         game.Config.addons.Add(addon);
         Assert.True(drop.Matches(game));
         Assert.Same(addon, drop.FindAddon(game));
+        var storeSpecific = new DroppedMod("AtomicHeart_DLSSRRReShadeFix_Ultra_Plus_v1.0.0-gamepass.zip");
+        Assert.False(storeSpecific.Matches(game));
+        Assert.True(storeSpecific.Matches(game, platformRequired: false));
         Assert.Null(new DroppedMod("AtomicHeart Ultra Plus v1.0.0.zip").FindAddon(game));
         Assert.False(new DroppedMod("UltraPlusLumenEnhance_HWRT_Addon_alpha12.zip").Matches(game));
     }
@@ -67,7 +70,11 @@ public class DroppedModTests
     [Fact]
     public void RejectsUnrelatedPackageContents()
     {
-        Assert.False(DroppedMod.ContainsUltraPlusFiles(new[] { new ModArchiveFile("other.dll", 12) }));
+        Assert.False(DroppedMod.ContainsUltraPlusFiles(new[]
+        {
+            new ModArchiveFile("other.dll", 12), new ModArchiveFile("UltraPlus_README.txt", 52),
+            new ModArchiveFile("NotUltraPlusExtensions/scripts/main.lua", 64)
+        }));
         Assert.True(DroppedMod.ContainsUltraPlusFiles(new[] { new ModArchiveFile("Content/Paks/~UltraPlus_Avowed_P.pak", 12) }));
         Assert.True(DroppedMod.ContainsUltraPlusFiles(new[] { new ModArchiveFile(@"ue4ss\Mods\UltraPlusExtensions\scripts\main.lua", 12) }));
     }

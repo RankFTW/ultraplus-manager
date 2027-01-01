@@ -889,14 +889,27 @@ namespace UltraPlusModManager.Views
             args.Handled = true;
         }
 
+        private static async Task<Uri> ReadAttachmentAsync(Func<Task<string>> read)
+        {
+            try { return Services.DiscordArchive.Parse(await read()); }
+            catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException
+                or IOException or ArgumentException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                // A virtual format can disappear even though another representation is valid.
+                // Avoid logging the signed link.
+                System.Diagnostics.Debug.WriteLine($"Unavailable drop format (0x{ex.HResult:X8})");
+                return null;
+            }
+        }
+
         private static async Task<(string GamePath, Services.DroppedMod Mod)> ReadDropAsync(DataPackageView data)
         {
             // Discord can supply the same attachment as a virtual shortcut, a link and text.
             Uri attachment = null;
             if (data.Contains(StandardDataFormats.WebLink))
-                attachment = Services.DiscordArchive.Parse((await data.GetWebLinkAsync())?.AbsoluteUri);
+                attachment = await ReadAttachmentAsync(async () => (await data.GetWebLinkAsync())?.AbsoluteUri);
             if (attachment == null && data.Contains(StandardDataFormats.Text))
-                attachment = Services.DiscordArchive.Parse(await data.GetTextAsync());
+                attachment = await ReadAttachmentAsync(async () => await data.GetTextAsync());
 
             // Discord may advertise a virtual file that cannot be materialized. Prefer
             // its signed attachment URL before asking Windows to create that file.
@@ -959,35 +972,57 @@ namespace UltraPlusModManager.Views
             }
             catch (Exception ex)
             {
-                await new ContentDialog
-                {
-                    Title = "Could not open dropped item",
-                    Content = string.IsNullOrWhiteSpace(ex.Message) ? "Could not read the selection." : ex.Message,
-                    CloseButtonText = "OK",
-                    XamlRoot = XamlRoot
-                }.ShowAsync();
+                await ShowFileErrorAsync("Could not open dropped item", ex);
             }
             finally { _handlingDrop = false; }
         }
 
-        private static void OpenFolder(string path)
+        private async Task ShowFileErrorAsync(string title, Exception error)
         {
-            // Let the shell use the registered folder handler, including Directory Opus.
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.GetFullPath(path))
+            if (XamlRoot == null) return;
+            try
             {
-                UseShellExecute = true
-            })?.Dispose();
-        }
-
-        private void OpenGameFolder_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
-        {
-            if (ViewModel.SelectedGame?.Path != null && System.IO.Directory.Exists(ViewModel.SelectedGame.Path))
+                await new ContentDialog
+                {
+                    Title = title,
+                    Content = string.IsNullOrWhiteSpace(error.Message) ? $"Error 0x{error.HResult:X8}" : error.Message,
+                    CloseButtonText = "OK",
+                    XamlRoot = XamlRoot
+                }.ShowAsync();
+            }
+            catch (System.Runtime.InteropServices.COMException ex) when (ex.HResult == unchecked((int)0x80000019))
             {
-                OpenFolder(ViewModel.SelectedGame.Path);
+                // An update or startup notice already owns the window. Opening another
+                // ContentDialog from an async event handler would terminate the app.
+                System.Diagnostics.Debug.WriteLine($"{title} while another dialog was open (0x{error.HResult:X8})");
             }
         }
 
-        private void OpenUE4SSFolder_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        private async Task OpenFolderAsync(string path)
+        {
+            try
+            {
+                // Let the shell use the registered folder handler, including Directory Opus.
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.GetFullPath(path))
+                {
+                    UseShellExecute = true
+                })?.Dispose();
+            }
+            catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
+            {
+                await ShowFileErrorAsync("Could not open folder", ex);
+            }
+        }
+
+        private async void OpenGameFolder_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        {
+            if (ViewModel.SelectedGame?.Path != null && System.IO.Directory.Exists(ViewModel.SelectedGame.Path))
+            {
+                await OpenFolderAsync(ViewModel.SelectedGame.Path);
+            }
+        }
+
+        private async void OpenUE4SSFolder_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
             if (ViewModel.SelectedGame == null) return;
 
@@ -998,7 +1033,7 @@ namespace UltraPlusModManager.Views
 
             if (!string.IsNullOrEmpty(ue4ssPath) && System.IO.Directory.Exists(ue4ssPath))
             {
-                OpenFolder(ue4ssPath);
+                await OpenFolderAsync(ue4ssPath);
             }
         }
 
